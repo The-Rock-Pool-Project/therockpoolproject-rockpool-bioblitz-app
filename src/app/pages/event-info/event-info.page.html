@@ -1,0 +1,92 @@
+<ion-header>
+  <div class="header header--black round-box">
+    <ion-grid>
+      <ion-row>
+        <ion-col>
+          <ion-toolbar>
+            <ion-buttons slot="start">
+              <ion-back-button defaultHref="/event-list" color="light" text="" icon="arrow-back"></ion-back-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <span>Rockpool Challenge</span>
+          <h2>{{ event?.fieldData?.name }}</h2>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col *ngIf="event">
+          <p><ion-icon name="calendar-outline"></ion-icon> {{ formatDate() }}</p>
+          <p><ion-icon name="location-outline"></ion-icon> {{event.fieldData.location}}</p>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-header>
+
+<ion-content class="ion-padding-start ion-padding-end ion-padding-bottom">
+
+  <ng-container *ngIf="isJoiningGame; else normalContent">
+    <div class="rolling-loader ion-text-center ion-margin-top">
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+      <p class="rolling-message">{{ currentMessage }}</p>
+    </div>
+  </ng-container>
+
+  <ng-template #normalContent>
+    <h3 class="subheading">What happens</h3>
+    <p class="body">Work in teams to discover and identify as many species as possible within 90 minutes. No experience is needed - we will provide guidance, equipment, and expert help. Happy rock pooling!</p>
+
+    <h3 class="subheading">Be prepared</h3>
+    <ul class="body">
+      <li>Wear suitable footwear for going on rocks</li>
+      <li>Bring a coat and sunscreen (if sunny)</li>
+      <li>Charge your phone before hand</li>
+      <li>Don't forget to setup or join a team</li>
+    </ul>
+
+    <div class="info">
+      <h3>Rules for rock pooling:</h3>
+      <ul class="body">
+        <li>Ensure children are supervised at all times</li>
+        <li>Treat all animals, habitats, and other beach users with respect</li>
+        <li>Check tide times and weather conditions before heading out</li>
+        <li>Listen carefully to the briefing given by the event director</li>
+      </ul>
+    </div>
+
+    <ion-button
+      [disabled]="isJoiningGame"
+      color="tertiary"
+      shape="round"
+      expand="block"
+      (click)="joinGame()"
+      *ngIf="!(isMember | async) && canJoin"
+    >
+      Join the game
+    </ion-button>
+
+    <ion-button
+      color="secondary"
+      shape="round"
+      expand="block"
+      (click)="navigateToTeam()"
+      *ngIf="(isMember | async) && !hasTeam && !hasResults"
+    >
+      Join a team
+    </ion-button>
+
+    <ion-button
+      [disabled]="!hasResults"
+      color="primary"
+      shape="round"
+      expand="block"
+      fill="outline"
+      (click)="goToResults()"
+    >
+      Results
+    </ion-button>
+  </ng-template>
+</ion-content>

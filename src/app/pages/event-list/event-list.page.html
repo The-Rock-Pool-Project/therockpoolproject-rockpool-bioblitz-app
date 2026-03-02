@@ -1,0 +1,81 @@
+<ion-header>
+  <div class="header header--blue ion-text-center round-box">
+    <ion-grid>
+      <ion-row>
+        <ion-toolbar>
+          <ion-buttons slot="end">
+            <ion-button fill="clear" class="profile-icon" [routerLink]="['/profile']">
+              <ion-icon color="light" slot="icon-only" name="person-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <ion-img class="logo" src="/assets/logo-white.svg"></ion-img>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <div class="stats">
+            <div>
+              <h2>{{ gamesPlayed }}</h2>
+              <span>Games played</span>
+            </div>
+            <div>
+              <h2>{{ bestScore }}</h2>
+              <span>Best score</span>
+            </div>
+            <div>
+              <h2>{{ totalObservations }}</h2>
+              <span>Observations</span>
+            </div>
+          </div>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-header>
+
+<ion-content>
+  <ion-segment [(ngModel)]="selectedTab" mode="md">
+    <ion-segment-button value="upcoming">
+      Upcoming events
+    </ion-segment-button>
+    <ion-segment-button value="past">
+      Past events
+    </ion-segment-button>
+  </ion-segment>
+
+  <div *ngIf="loadingEvents" class="loading-container">
+    <ion-spinner name="crescent" color="primary" style="display:block;margin:16px auto"></ion-spinner>
+  </div>
+
+  <ng-container *ngIf="!loadingEvents">
+    <div *ngIf="selectedTab === 'upcoming'">
+      <ion-list *ngIf="upcomingEvents.length; else noUpcoming">
+        <app-event-item
+          *ngFor="let event of upcomingEvents"
+          [routerLink]="['/event/' + event.fieldData.slug + '/event-info/']"
+          [event]="event">
+        </app-event-item>
+      </ion-list>
+      <ng-template #noUpcoming>
+        <p class="ion-text-center">No upcoming events</p>
+      </ng-template>
+    </div>
+
+    <div *ngIf="selectedTab === 'past'">
+      <ion-list *ngIf="pastEvents.length; else noPast">
+        <app-event-item
+          *ngFor="let event of pastEvents"
+          [routerLink]="['/event/' + event.fieldData.slug + '/event-info/']"
+          [event]="event">
+        </app-event-item>
+      </ion-list>
+      <ng-template #noPast>
+        <p class="ion-text-center">No past events</p>
+      </ng-template>
+    </div>
+  </ng-container>
+</ion-content>

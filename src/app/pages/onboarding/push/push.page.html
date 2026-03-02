@@ -1,0 +1,21 @@
+<ion-content [fullscreen]="true">
+  <ion-grid [fixed]="true" class="ion-padding ion-align-items-center">
+    <ion-row>
+      <ion-col size="12" class="ion-text-center">
+        <ion-title size="large">Push notifications</ion-title>
+        <p>For the best experience we need to be able to send you push notifications to remind you to measure your experience.</p>
+        <p>You can agree or deny push notifications below.</p>
+      </ion-col>
+      <ion-col>
+        <ion-toolbar>
+          <ion-buttons slot="start">
+            <ion-button shape="round" fill="clear" [routerLink]="['/dashboard']">Skip</ion-button>
+          </ion-buttons>
+          <ion-buttons slot="end">
+            <ion-button shape="round" fill="solid" (click)="requestPush()">Agree</ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

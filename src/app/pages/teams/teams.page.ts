@@ -1,0 +1,96 @@
+import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { EventService } from 'src/app/services/event/event.service';
+import { TeamService } from 'src/app/services/team/team.service';
+import { StatsService } from 'src/app/services/stats/stats.service';
+import { WebflowEvent } from 'src/app/models/event';
+import { Team } from 'src/app/models/team';
+import { UserStats } from 'src/app/models/stats.model';
+import { AlertController, ModalController } from '@ionic/angular';
+import { TeamModalPage } from '../team-modal/team-modal.page';
+import { skipWhile } from 'rxjs';
+
+@Component({
+  selector: 'app-teams',
+  templateUrl: './teams.page.html',
+  styleUrls: ['./teams.page.scss'],
+})
+export class TeamsPage implements OnInit {
+  event: WebflowEvent | undefined;
+  userTeam: Team | undefined;
+  statsArray: UserStats[] = [];
+  loading = true;
+  currentUserId: string = '';
+  canLeaveTeam: boolean = false;
+
+  constructor(
+    private eventService: EventService,
+    private teamService: TeamService,
+    private statsService: StatsService,
+    private modalCtrl: ModalController,
+    private alertCtrl: AlertController,
+    private route: ActivatedRoute
+  ) {}
+
+  async ngOnInit() {
+    const slug = this.route.snapshot.paramMap.get('event');
+    this.event = slug
+      ? await this.eventService.getCurrentEvent(slug)
+      : await this.eventService.getCurrentEvent();
+
+    if (!this.event) return;
+
+    this.currentUserId = await this.statsService.getCurrentUserId();
+
+    this.teamService.currentTeam.pipe(skipWhile((v) => !v)).subscribe(async (team) => {
+      this.userTeam = team;
+
+      if (team?.members?.length && this.event?.fieldData.slug) {
+        this.statsService.getStatsForUserIds(team.members, this.event.fieldData.slug).subscribe((data) => {
+          this.statsArray = data;
+          const myStats = this.statsArray.find(stat => stat.userId === this.currentUserId);
+          this.canLeaveTeam = myStats?.observationCount === 0;
+        });
+      }
+      this.loading = false;
+    });
+  }
+
+  async leaveTeam() {
+    if (!this.userTeam || !this.event) return;
+
+    const alert = await this.alertCtrl.create({
+      header: 'Please confirm',
+      message: 'Are you sure you want to leave the team?',
+      buttons: [
+        {
+          text: 'Cancel',
+          role: 'cancel'
+        },
+        {
+          text: 'Ok',
+          handler: async() => {
+            if (!this.userTeam || !this.event) return;
+            try {
+            await this.teamService.removeUserFromTeam(this.currentUserId, this.userTeam.code, this.event.fieldData.slug);
+            this.userTeam = undefined;
+            this.statsArray = [];
+            } catch (error) {
+              console.error('Failed to leave team:', error);
+            }
+          }
+        }
+      ]
+    })
+    alert.present();
+  }
+
+  async openTeamModal(action: 'create' | 'join') {
+    const modal = await this.modalCtrl.create({
+      component: TeamModalPage,
+      componentProps: { mode: action, eventId: this.event?.fieldData.slug },
+      cssClass: 'full-screen-modal'
+    });
+    await modal.present();
+  }
+}

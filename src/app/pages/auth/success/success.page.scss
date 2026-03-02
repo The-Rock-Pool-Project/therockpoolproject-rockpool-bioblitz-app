@@ -1,0 +1,11 @@
+.loading {
+    height: calc(90vh - 54px);
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    p {
+        max-width: 300px;
+        color: var(--ion-color-danger);
+    }
+}

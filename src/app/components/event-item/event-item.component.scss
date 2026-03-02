@@ -1,0 +1,36 @@
+@import '../../../theme/mixins.scss';
+
+.event {
+    --padding-start: 0;
+    --inner-padding-end: 20px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    .icon {
+        width: 92px;
+        aspect-ratio: 1/1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--rockpool-w4);
+        border-radius: 10px;
+        overflow: hidden;
+        ion-icon {
+            font-size: 1.8em;
+        }
+    }
+    > div {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    h3 {
+        margin: 0;
+        line-height: 1rem;
+    }
+    p {
+        margin: 0;
+        font-size: rem(14);
+        font-family: var(--rockpool-heading);
+        color: var(--ion-color-primary);
+    }
+}

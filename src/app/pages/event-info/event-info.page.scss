@@ -1,0 +1,31 @@
+.info {
+    background: var(--rockpool-w4);
+    padding: 20px;
+    margin: 20px 0;
+    border-radius: 10px;
+    ul {
+        color: var(--ion-text-color);
+    }
+    h3 {
+        margin-top: 0;
+    }
+}
+
+.rolling-loader {
+  margin-top: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  ion-spinner {
+    width: 48px;
+    height: 48px;
+  }
+
+  .rolling-message {
+    margin-top: 10px;
+    font-size: 16px;
+    color: var(--ion-color-dark);
+    font-weight: 500;
+  }
+}

@@ -1,0 +1,46 @@
+@import '../../../theme/mixins.scss';
+
+.animal-card {
+  margin-bottom: 10px;
+  ion-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  h3 {
+    margin: 0;
+    line-height: 1.2rem;
+  }
+  p {
+      margin: 0;
+      font-size: rem(14);
+  }
+  &__text {
+    padding: 0 8px;
+  }
+  &__img {
+    background: var(--rockpool-w2);
+    aspect-ratio: 190/180;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 4px solid var(--ion-color-light);
+    &.restricted {
+      background: url('/assets/icon/taxon/taxonomy-other.svg') var(--rockpool-w2) no-repeat center;
+    
+    }
+    .selected & {
+      border-color: var(--ion-color-primary);
+      &::after {
+        content: '';
+        width: 34px;
+        height: 34px;
+        background: url('/assets/check-icon.svg') no-repeat center;
+        background-size: 100% auto;
+        position: absolute;
+        right: 15px;
+        top: 15px;
+      }
+    }
+  }
+}

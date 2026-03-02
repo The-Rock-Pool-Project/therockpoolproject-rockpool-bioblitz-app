@@ -1,0 +1,88 @@
+<ion-header class="header--full header--cyan">
+  <ion-toolbar color="secondary">
+    <ion-buttons slot="end">
+      <ion-button (click)="closeModal()">
+        <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <div class="ion-padding-bottom">
+    <h2 *ngIf="step < 4">{{ mode === 'create' ? 'Create Team' : 'Join Team' }}</h2>
+    <h2 *ngIf="step === 4">Team Created 🎉</h2>
+  </div>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <!-- Step 2: Create team form -->
+  <ng-container *ngIf="step === 2">
+    <div class="form-section">
+      <ion-label>Team Name</ion-label>
+      <ion-input
+        [(ngModel)]="teamName"
+        placeholder="Enter Name"
+        fill="outline"
+        mode="md"
+      ></ion-input>
+    </div>
+  </ng-container>
+
+  <!-- Step 3: Join team form -->
+  <ng-container *ngIf="step === 3 && !joining">
+    <div class="form-section">
+      <ion-label>Join Code</ion-label>
+      <ion-input
+        [(ngModel)]="joinCode"
+        placeholder="Enter code"
+        fill="outline"
+        mode="md"
+      ></ion-input>
+    </div>
+  </ng-container>
+
+  <!-- Rolling loader for joining -->
+  <ng-container *ngIf="joining">
+    <div class="rolling-loader ion-text-center">
+      <ion-spinner color="primary" name="crescent"></ion-spinner>
+      <p class="rolling-message">{{ currentMessage }}</p>
+    </div>
+  </ng-container>
+
+  <!-- Step 4: Show join code -->
+  <ng-container *ngIf="step === 4">
+    <div class="code-box ion-text-center">
+      <p>Share this join code with your team:</p>
+      <span>{{ joinCode }}</span>
+      <a [class.complete]="copied" (click)="copy()">Copy code<ion-img src="/assets/check-icon.svg"></ion-img></a>
+    </div>
+
+  </ng-container>
+</ion-content>
+
+<ion-footer>
+  <ion-toolbar color="light">
+    <ion-button
+      *ngIf="step === 2 || step === 3"
+      expand="block"
+      color="tertiary"
+      shape="round"
+      (click)="mode === 'create' ? createTeam() : joinTeam()"
+      [disabled]="isCreating"
+    >
+      {{
+        mode === 'create'
+          ? isCreating
+            ? 'Creating...'
+            : 'Create Team'
+          : 'Join Team'
+      }}
+    </ion-button>
+    <ion-button
+      *ngIf="step === 4"
+      expand="block"
+      color="tertiary"
+      shape="round"
+      (click)="closeModal()"
+    >Close</ion-button
+    >
+  </ion-toolbar>
+</ion-footer>

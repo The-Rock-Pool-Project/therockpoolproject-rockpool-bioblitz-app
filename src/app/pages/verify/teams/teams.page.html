@@ -1,0 +1,14 @@
+<ion-header class="header--full header--cyan">
+  <ion-toolbar color="secondary">
+    <ion-buttons slot="start">
+      <ion-back-button color="light" text="" icon="arrow-back"></ion-back-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <div class="header__title">
+    <h2>{{ team?.teamName }}</h2>
+  </div>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <app-observation-card *ngFor="let obs of observations$ | async" [observation]="obs" [verify]="true"></app-observation-card>
+</ion-content>

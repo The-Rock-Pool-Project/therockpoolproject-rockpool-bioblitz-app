@@ -1,0 +1,50 @@
+@import '../../../theme/mixins.scss';
+
+.observation {
+    --padding-start: 0;
+    --inner-padding-end: 10px;
+    margin-bottom: 12px;
+    ion-img {
+        width: 92px;
+        height: 92px;
+        border-radius: 10px;
+        overflow: hidden;
+        object-fit: cover;
+    }
+    > div {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding-right: 5px;
+        width: 100%;
+    }
+    h3 {
+        margin: 0;
+        line-height: 1rem;
+    }
+    p {
+        margin: 0;
+        font-size: rem(14);
+        font-family: var(--rockpool-heading);
+    }
+    &__latin {
+        color: var(--ion-color-primary);
+        font-style: italic;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+    &__user {
+        color: var(--rockpool-grey);
+        line-height: 1em;
+    }
+    ion-button {
+        font-size: 0.8em;
+        min-height: 40px;
+        --padding-start: 15px;
+        --padding-end: 15px;
+    }
+    &.verify {
+        --inner-padding-end: 0px;
+    }
+}

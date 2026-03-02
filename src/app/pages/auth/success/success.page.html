@@ -1,0 +1,13 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="light">
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="loading ion-text-center">
+        <ion-spinner name="crescent" color="primary" *ngIf="!hasError"></ion-spinner>
+        <h2 *ngIf="!hasError">Signing in...</h2>
+        <p *ngIf="hasError">There seems to be a problem signing into your iNat account</p>
+        <ion-button *ngIf="hasError" shape="round" expand="block" color="tertiary" (click)="authenticateInat()">Try again</ion-button>
+  </div>
+</ion-content>

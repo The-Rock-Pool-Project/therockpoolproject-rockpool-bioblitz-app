@@ -1,0 +1,27 @@
+/**
+ * Import function triggers from their respective submodules:
+ *
+ * import {onCall} from "firebase-functions/v2/https";
+ * import {onDocumentWritten} from "firebase-functions/v2/firestore";
+ * import {onSchedule} from "firebase-functions/v2/scheduler";
+ *
+ * See a full list of supported triggers at https://firebase.google.com/docs/functions
+ */
+
+import { initializeApp } from "firebase-admin/app";
+import { createCustomToken, getINatToken } from "./token";
+import { getEvents } from "./events";
+import { syncObservations } from "./syncObservations";
+import { sendFinalResults } from "./sendFinalResults";
+
+import { deleteAccount } from "./deleteAccount";
+
+initializeApp();
+
+exports.getINatToken = getINatToken;
+exports.createCustomToken = createCustomToken;
+exports.getEvents = getEvents;
+exports.syncObservations = syncObservations;
+exports.deleteAccount = deleteAccount;
+exports.sendFinalResults = sendFinalResults;
+

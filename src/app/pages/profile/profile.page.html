@@ -1,0 +1,36 @@
+
+<ion-content [fullscreen]="true">
+  <ion-header class="header--full header--cyan" [translucent]="true">
+    <ion-toolbar color="secondary">
+      <ion-buttons slot="start">
+        <ion-back-button color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
+      </ion-buttons>
+    </ion-toolbar>
+    <div class="header__title">
+      <h2>My profile</h2>
+    </div>
+  </ion-header>
+  <ion-grid>
+    <ion-row>
+      <ion-col>
+        <ion-list>
+          <ion-item lines="none" detail="true" (click)="openLink('https://www.inaturalist.org/people/' + user?.inat_user_id)">
+            <p>iNat Profile</p>
+          </ion-item>
+          <ion-item lines="none" detail="true">
+            <p>Data and privacy</p>
+          </ion-item>
+          <ion-item lines="none" detail="true" (click)="openLink('https://www.therockpoolproject.co.uk/contact-us')">
+            <p>Help and contact</p>
+          </ion-item>
+        </ion-list>
+        <div class="ion-padding">
+          <ion-button color="primary" shape="round" expand="block" fill="outline" (click)="logout()">Logout</ion-button>
+        </div>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>
+<ion-footer class="ion-padding">
+  <ion-button color="tertiary" shape="round" expand="block" (click)="removeAccount()">Remove account</ion-button>
+</ion-footer>

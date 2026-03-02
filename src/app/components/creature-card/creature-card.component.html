@@ -1,0 +1,37 @@
+<ion-item class="creature" *ngIf="type == 'taxonomy'">
+  <div class="creature__img" [class.restricted]="!creature?.default_photo?.license_code" slot="start">
+    <ion-img *ngIf="creature?.default_photo?.license_code" [src]="creature?.default_photo?.medium_url"></ion-img>
+  </div>
+  <div>
+    <h3>{{creature?.display_name}}</h3>
+    <p class="creature__latin italic-blue">{{ creature?.name }}</p>
+    <p class="creature__obs"><ion-icon name="search-sharp"></ion-icon><span>{{ ukCount }} observation{{ ukCount > 1 ? 's' : '' }}</span></p>
+  </div>
+  <app-points-circle *ngIf="creature" [score]="ukScore" slot="end"></app-points-circle>
+</ion-item>
+
+<ion-item
+  *ngIf="type == 'stats'"
+  class="creature creature--stats"
+  [href]="inatUrl"
+  target="_blank"
+  rel="noopener noreferrer"
+  detail="true"
+
+>
+<div class="creature__img" [class.restricted]="!creature?.imageUrl" slot="start">
+  <ion-img *ngIf="creature?.imageUrl" [src]="creature?.imageUrl"></ion-img>
+</div>
+<div>
+  <h3>{{ creature?.commonName }}</h3>
+  <p class="creature__obs">
+    Observed by: {{ creature?.count }} {{ creature?.count === 1 ? 'person' : 'people' }}
+  </p>
+</div>
+<app-points-circle [score]="ukScore" slot="end"></app-points-circle>
+</ion-item>
+
+
+
+
+

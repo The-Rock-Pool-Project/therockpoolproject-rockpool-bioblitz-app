@@ -1,0 +1,88 @@
+<ion-header>
+  <div class="header header--orange ion-text-center round-box timer">
+    <ion-grid>
+      <ion-row class="timer__time">
+        <ion-col>
+          <h1>{{ timerDisplay }}</h1>
+          <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
+          <span *ngIf="timerDisplay === '00:00'">Time's up!</span>
+          <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '00:00'">Time remaining</span>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <ion-button
+            expand="block"
+            color="primary"
+            class="inat-button"
+            shape="round"
+            (click)="openINatApp()"
+          >
+            Go to iNat App
+          </ion-button>
+
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-header>
+
+<ion-content>
+  <ion-segment [(ngModel)]="selectedTab" mode="md">
+    <ion-segment-button value="me">
+      <ng-container *ngIf="userObservations$ | async as userObservations; else loadingMe">
+        <span>Me ({{ userObservations.length }})</span>
+      </ng-container>
+      <ng-template #loadingMe>
+        <span>Me</span>
+      </ng-template>
+    </ion-segment-button>
+
+    <ion-segment-button value="team">
+      <ng-container *ngIf="teamObservations$ | async as teamObservations; else loadingTeam">
+        <span>Team ({{ teamObservations.length }})</span>
+      </ng-container>
+      <ng-template #loadingTeam>
+        <span>Team</span>
+      </ng-template>
+    </ion-segment-button>
+  </ion-segment>
+
+  <!-- Progress bar -->
+  <div class="progress-bar-wrapper" *ngIf="canObserve">
+    <div class="progress-bar">
+      <div class="progress-bar-fill" [style.width.%]="(60 - updateCountdown) * 100 / 60"></div>
+    </div>
+    <div class="progress-countdown">
+      Updating in {{ updateCountdown }} sec...
+    </div>
+  </div>
+
+  <!-- Me Tab -->
+  <div *ngIf="selectedTab === 'me'" class="ion-padding-start ion-padding-end">
+    <ng-container *ngIf="userObservations$ | async as userObservations">
+      <ion-row>
+        <ion-col size="12" *ngFor="let observation of userObservations">
+          <app-observation-card [observation]="observation"></app-observation-card>
+        </ion-col>
+      </ion-row>
+    </ng-container>
+  </div>
+
+  <!-- Team Tab -->
+  <div *ngIf="selectedTab === 'team'" class="ion-padding-start ion-padding-end">
+    <ng-container *ngIf="teamObservations$ | async as teamObservations">
+      <ion-row>
+        <ion-col size="12" *ngFor="let observation of teamObservations">
+          <app-observation-card [observation]="observation"></app-observation-card>
+        </ion-col>
+      </ion-row>
+    </ng-container>
+  </div>
+<!--Old observation button-->
+<!--  <ion-fab slot="fixed" vertical="bottom" horizontal="end" *ngIf="canObserve">-->
+<!--    <ion-fab-button color="primary" (click)="openDiscoveryFlow()">-->
+<!--      <ion-icon name="camera-outline"></ion-icon>-->
+<!--    </ion-fab-button>-->
+<!--  </ion-fab>-->
+</ion-content>

@@ -1,0 +1,161 @@
+<ion-header class="header--full" [class]="step !== 3 ? 'header--white' : 'header--cyan'">
+  <ion-toolbar [color]="step !== 3 ? 'light' : 'secondary'">
+    <ion-buttons slot="end">
+      <ion-button shape="round" (click)="closeModal()">
+        <ion-img slot="icon-only" src="/assets/icon/close.svg"></ion-img>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <h2 class="ion-text-center" *ngIf="step == 1">What have you discovered?</h2>
+  <div class="header__title" *ngIf="step == 3">
+    <h2>We think it might be one of these</h2>
+    <p>Please select a creature</p>
+    <ion-searchbar
+      [debounce]="500"
+      [(ngModel)]="searchQuery"
+      placeholder="Search by name or species..."
+      (ionInput)="searchTaxa()"
+    ></ion-searchbar>
+  </div>
+</ion-header>
+
+<ion-content #content class="ion-padding-start ion-padding-end ion-padding-top">
+  <!-- Step 1: Choose category -->
+  <div *ngIf="step === 1">
+    <ion-grid>
+      <ion-row>
+        <ion-col size="4" *ngFor="let category of categories">
+          <app-category-card
+            [category]="category"
+            [selected]="selectedCategory === category"
+            (click)="selectCategory(category)"
+          ></app-category-card>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+
+  <!-- Step 2: Upload method -->
+  <div *ngIf="step === 2" class="upload">
+    <h2>Upload a picture of your observation</h2>
+    <ion-grid>
+      <ion-row>
+        <ion-col size="5">
+          <div class="upload-option" (click)="handleImageSelection('gallery')">
+            <div class="upload-option__circle upload-option__circle--gallery">
+              <ion-icon color="light" name="image-outline"></ion-icon>
+            </div>
+            <span>Upload from gallery</span>
+          </div>
+        </ion-col>
+        <ion-col size="2" class="or-text">Or</ion-col>
+        <ion-col size="5">
+          <div class="upload-option" (click)="handleImageSelection('camera')">
+            <div class="upload-option__circle upload-option__circle--camera">
+              <ion-icon color="light" name="camera-outline"></ion-icon>
+            </div>
+            <span>Take a <br>picture</span>
+          </div>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+
+  <!-- Step 3: Suggestions and manual search -->
+  <div *ngIf="step === 3">
+
+    <div *ngIf="visionError && !isSearching && !searchMatches.length" class="ion-padding vision-error ion-text-center">
+      {{ visionError }}
+    </div>
+
+    <div *ngIf="isSearching || (isScanning && !searchMatches.length)">
+      <ion-grid>
+        <ion-row>
+          <ion-col>
+            <p class="ion-text-center" *ngIf="isSearching">Searching for species...</p>
+            <p class="ion-text-center" *ngIf="!isSearching">Searching for recommendations...</p>
+            <p
+              class="ion-text-center loading-message-orange"
+              *ngIf="showLoadingMessages"
+            >{{ loadingMessageText }}</p>
+          </ion-col>
+        </ion-row>
+        <ion-row>
+          <ion-col size="6"><app-animal-card></app-animal-card></ion-col>
+          <ion-col size="6"><app-animal-card></app-animal-card></ion-col>
+          <ion-col size="6"><app-animal-card></app-animal-card></ion-col>
+          <ion-col size="6"><app-animal-card></app-animal-card></ion-col>
+        </ion-row>
+      </ion-grid>
+    </div>
+
+    <div *ngIf="!isSearching && isLoading" class="custom-loading">
+      <div class="spinner-circle"></div>
+      <p>Uploading...</p>
+      <p class="ion-text-center loading-message-orange" *ngIf="showLoadingMessages">{{ loadingMessageText }}</p>
+    </div>
+
+    <div *ngIf="!isLoading && !isSearching">
+      <ion-grid *ngIf="(!searchMatches.length || searchQuery == '')">
+        <ion-row>
+          <ion-col size="6" *ngFor="let match of animalMatches">
+            <app-animal-card
+              [animal]="match"
+              [isSelected]="selectedMatch?.id === match.id"
+              (click)="selectMatch(match)"
+            ></app-animal-card>
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+      <ion-grid *ngIf="searchMatches.length > 0">
+        <ion-row>
+          <ion-col size="6" *ngFor="let match of searchMatches">
+            <app-animal-card
+              [animal]="match"
+              [isSelected]="selectedMatch?.id === match.id"
+              (click)="selectMatch(match)"
+            ></app-animal-card>
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+    </div>
+  </div>
+
+  <!-- Step 4: Confirmation -->
+  <div *ngIf="step === 4 && observation" class="observation ion-text-center">
+    <div class="observation__image">
+      <ion-img [src]="selectedUri"></ion-img>
+    </div>
+    <h2>{{ observation.taxon.preferred_common_name || "Unknown Species" }}</h2>
+    <p class="observation__latin italic-blue">{{ observation.taxon.name || "Unknown Scientific Name" }}</p>
+    <p class="observation__status">
+      Status: <strong>
+      {{ observation.quality_grade === 'research' ? 'Verified' : 'Unverified' }}
+    </strong>
+    </p>
+    <p>Potential points: <strong>{{ calculateScore(observation.taxon.observations_count) }}</strong></p>
+    <p *ngIf="speciesStatus">Species Status: <strong>{{ speciesStatus }}</strong></p>
+    <ion-button
+      *ngIf="observation?.uri"
+      expand="full"
+      fill="clear"
+      (click)="openiNaturalist(observation.uri)">
+      View on iNaturalist
+    </ion-button>
+  </div>
+</ion-content>
+
+<ion-footer *ngIf="step == 1 || step == 3 || step == 4">
+  <ion-toolbar color="light">
+    <ion-button
+      expand="block"
+      shape="round"
+      color="tertiary"
+      class="next-button"
+      [disabled]="(step === 1 && !selectedCategory) || (step == 3 && !selectedMatch) || (step == 3 && isLoading)"
+      (click)="step == 1 ? nextStep() : ( step == 3 ? confirmObservation() : closeModal(true) )"
+    >
+      {{ step == 4 ? 'Close' : 'Next' }}
+    </ion-button>
+  </ion-toolbar>
+</ion-footer>

@@ -1,0 +1,20 @@
+{
+  "projects": {
+    "default": "rookpool-challenge-dev",
+    "staging": "rockpool-challenge-staging",
+    "prod": "rockpool-challenge"
+  },
+  "targets": {},
+  "etags": {
+    "rookpool-challenge-dev": {
+      "extensionInstances": {}
+    },
+    "rookpool-challenge-staging": {
+      "extensionInstances": {}
+    },
+    "rookpool-challenge": {
+      "extensionInstances": {}
+    }
+  },
+  "dataconnectEmulatorConfig": {}
+}

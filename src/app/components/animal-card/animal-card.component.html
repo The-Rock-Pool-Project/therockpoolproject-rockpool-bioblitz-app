@@ -1,0 +1,16 @@
+<div class="animal-card" *ngIf="animal" [class.selected]="isSelected">
+  <div class="animal-card__img" [class.restricted]="!animal.default_photo?.license_code">
+    <ion-img *ngIf="animal.default_photo?.license_code" [src]="animal.default_photo?.medium_url"></ion-img>
+  </div>
+  <div class="animal-card__text">
+    <h3>{{ animal.name }}</h3>
+    <p class="italic-blue">{{ animal.scientificName }}</p>
+  </div>
+</div>
+<div class="animal-card" *ngIf="!animal">
+  <div class="animal-card__img"></div>
+  <div class="animal-card__text">
+    <ion-skeleton-text animated></ion-skeleton-text>
+    <ion-skeleton-text animated></ion-skeleton-text>
+  </div>
+</div>

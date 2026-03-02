@@ -1,0 +1,50 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button></ion-back-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content [fullscreen]="true">
+  <form [formGroup]="loginForm" (ngSubmit)="onSubmit($event)">
+  <ion-grid [fixed]="true" class="ion-padding ion-justify-content-center">
+    <ion-row>
+      <ion-col class="ion-text-center">
+        <ion-title size="large">Login</ion-title>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col size="12" class="ion-text-center">
+          <ion-item>
+            <ion-input formControlName="email" label="Your Email" labelPlacement="stacked" type="email"></ion-input>
+          </ion-item>
+          <ng-container *ngFor="let error of validationMessages.email">
+            <div class="error ion-padding" *ngIf="loginForm.get('email')?.hasError(error.type) && (loginForm.get('email')?.dirty)">
+              {{ error.message }}
+            </div>
+          </ng-container>
+          <ion-item>
+            <ion-input formControlName="password" label="Password" labelPlacement="stacked" type="password"></ion-input>
+          </ion-item>
+          <ng-container *ngFor="let error of validationMessages.password">
+            <div class="error ion-padding" *ngIf="loginForm.get('password')?.hasError(error.type) && (loginForm.get('password')?.dirty)">
+              {{ error.message }}
+            </div>
+          </ng-container>
+      </ion-col>
+    </ion-row>
+    <ion-row *ngIf="loginError">
+      <ion-col>
+        {{ loginError }}
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col class="ion-text-center">
+        <ion-button shape="round" type="submit" [disabled]="!loginForm.valid">Sign in</ion-button>
+        <br><br>
+        <a [routerLink]="['/forgot-password']">I've forgotten my password</a>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+  </form>
+</ion-content>

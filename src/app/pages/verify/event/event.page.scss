@@ -1,0 +1,42 @@
+@import '../../../../theme/mixins.scss';
+
+ion-list {
+    padding: 20px 0;
+}
+
+.team {
+    --inner-padding-bottom: 6px;
+    --inner-padding-top: 6px;
+    margin-bottom: 10px;
+    p {
+        margin: 0;
+        font-size: rem(14);
+    }
+    &__code {
+        color: var(--ion-color-primary);
+        font-style: italic;
+    }
+    &__count {
+        color: var(--rockpool-grey);
+    }
+    h3 {
+        margin: 0;
+        line-height: 1rem;
+    }
+}
+
+.taxon {
+    margin-bottom: 10px;
+    --inner-padding-bottom: 10px;
+    --inner-padding-top: 6px;
+    ion-img {
+        max-width: 50px;
+    }
+}
+
+.no-data {
+    padding: 28px;
+    border-radius: 10px;
+    background: var(--rockpool-w3);
+    margin-top: 20px;
+}

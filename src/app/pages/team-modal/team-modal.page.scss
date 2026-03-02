@@ -1,0 +1,76 @@
+@import "../../../theme/mixins.scss";
+
+.selection-box {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.help-text {
+  font-size: 0.85rem;
+  color: #666;
+  margin-top: 10px;
+}
+
+.code-box {
+  padding: 28px;
+  border-radius: 10px;
+  background: var(--rockpool-w3);
+  p, span {
+    font-size: rem(21);
+    font-weight: bold;
+    margin-top: 0;
+  }
+  span {
+    display: block;
+    padding: 24px;
+    border-radius: 8px;
+    color: var(--ion-color-light);
+    background: var(--rockpool-grey);
+    margin-bottom: 24px;
+  }
+  a {
+    text-decoration: underline;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    ion-img {
+      width: 20px;
+      margin-left: 10px;
+      display: none;
+    }
+    &.complete ion-img {
+      display: block;
+    }
+  }
+}
+
+.form-label {
+  font-size: 24px;
+  font-weight: bold;
+  margin-top: 40px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.input-wrapper {
+  border-top: 1px solid #ccc;
+  border-bottom: 1px solid #ccc;
+  padding: 8px 0;
+  margin-bottom: 24px;
+}
+
+.rolling-loader {
+  padding: 30px 0;
+  ion-spinner {
+    width: 40px;
+    height: 40px;
+  }
+  .rolling-message {
+    margin-top: 12px;
+    font-weight: bold;
+    font-size: 16px;
+    color: var(--ion-color-dark);
+  }
+}

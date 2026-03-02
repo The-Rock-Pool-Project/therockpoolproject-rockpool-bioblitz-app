@@ -1,0 +1,25 @@
+<ion-header class="header--full header--cyan">
+  <ion-toolbar color="secondary"></ion-toolbar>
+  <div class="header__title">
+    <h2>What you might see</h2>
+    <ion-button fill="clear" color="light" (click)="openFilter()">
+      <ion-icon name="funnel-outline"></ion-icon>
+    </ion-button>
+  </div>
+</ion-header>
+
+<ion-content class="ion-padding-start ion-padding-end">
+  <app-score-head [isGuide]="true"></app-score-head>
+  <ion-spinner *ngIf="isLoading" name="crescent" color="primary"></ion-spinner>
+  <app-creature-card
+    *ngFor="let creature of displayedTaxa"
+    [creature]="creature">
+  </app-creature-card>
+
+  <ion-infinite-scroll #infinite (ionInfinite)="loadMore($event)" threshold="100px">
+    <ion-infinite-scroll-content
+      loadingSpinner="crescent"
+      loadingText="Loading more creatures...">
+    </ion-infinite-scroll-content>
+  </ion-infinite-scroll>
+</ion-content>

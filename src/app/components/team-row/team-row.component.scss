@@ -1,0 +1,51 @@
+@import '../../../theme/mixins.scss';
+
+.scoreitem {
+  --min-height: 62px;
+  font-family: var(--rockpool-heading);
+  display: grid;
+  padding: 12px 5px;
+  align-items: center;
+  border-bottom: 1px solid var(--rockpool-w3);
+  grid-template-columns: 1fr 1fr 0.75fr;
+
+  > div {
+    min-width: 50px;
+  }
+
+  &__num {
+    color: var(--ion-color-primary);
+    margin-right: 5px;
+  }
+
+  &__name {
+    font-weight: bold;
+  }
+
+  &__obs {
+    white-space: nowrap;
+    font-size: rem(14);
+    text-align: center;
+
+    ion-icon {
+      font-size: rem(12);
+      margin-right: 3px;
+    }
+  }
+
+  &__potential {
+    text-align: center;
+  }
+
+  &__title,
+  &__points {
+    flex: 1 1 100%;
+  }
+  &__points {
+    text-align: right;
+  }
+
+  &.potential {
+    grid-template-columns: 2fr 0.5fr 0.75fr 0.75fr;
+  }
+}

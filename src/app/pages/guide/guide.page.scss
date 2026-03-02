@@ -1,0 +1,31 @@
+
+.header-row {
+  font-weight: bold;
+  text-align: center;
+  background-color: #f4f4f4;
+  padding: 10px;
+  border-bottom: 2px solid #ddd;
+}
+
+.clickable {
+  cursor: pointer;
+  transition: background 0.2s ease-in-out;
+}
+
+.clickable:hover {
+  background-color: #e0e0e0;
+}
+
+app-score-head {
+  margin-bottom: 10px;
+  display: block;
+}
+
+ion-spinner {
+  margin: 20px auto;
+  display: block;
+}
+
+ion-infinite-scroll-content {
+  --color: var(--ion-color-primary);
+}

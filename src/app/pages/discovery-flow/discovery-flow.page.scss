@@ -1,0 +1,164 @@
+@import "../../../theme/mixins.scss";
+
+
+ion-header {
+  ion-button {
+    --background: var(--rockpool-w2);
+    width: 40px;
+    height: 40px;
+  }
+  .header__title {
+    flex-wrap: wrap;
+    padding-left: 26px;
+    h2 {
+      margin-bottom: 0;
+    }
+  }
+  p {
+    margin: 0;
+  }
+}
+.upload {
+  h2 {
+    max-width: 200px;
+    margin: 0 auto;
+  }
+  ion-grid {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: calc(50vh);
+  }
+}
+.upload-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  border-radius: 8px;
+  height: 150px;
+  border: 2px solid var(--rockpool-w2);
+  background-color: var(--rockpool-w2);
+  padding: 12px;
+  width: 100%;
+  font-size: rem(12);
+  cursor: pointer;
+  &__circle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    margin-bottom: 10px;
+    &--camera {
+      background: var(--ion-color-primary);
+    }
+    &--gallery {
+      background: var(--ion-color-secondary);
+    }
+  }
+}
+
+.upload-option ion-icon {
+  font-size: 30px;
+}
+
+.or-text {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+}
+h2 {
+  text-align: center;
+  font-weight: bold;
+  margin-top: 20px;
+  margin-bottom: 10px;
+  margin-left: 0;
+}
+
+.placeholder-image {
+  background: #f5f5f5;
+  border-radius: 10px;
+  padding: 60px;
+  text-align: center;
+  color: #777;
+  font-size: 14px;
+}
+
+.custom-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+
+  p {
+    margin-top: 1rem;
+    margin-bottom: 0;
+    font-weight: bold;
+    font-size: 1.2rem;
+    color: #1e1e1e;
+  }
+  .loading-message-orange {
+    font-weight: 500;
+    font-size: 1rem;
+    height: 50px;
+    color: var(--ion-color-warning);
+  }
+
+  .spinner-circle {
+    width: 64px;
+    height: 64px;
+    border: 6px solid #f0f0f0;
+    border-top-color: #377dff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.prompt {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ion-color-primary);
+  margin-bottom: 0.5em;
+}
+
+.loading-message-orange {
+  color: var(--ion-color-warning);
+  font-weight: 500;
+}
+
+.vision-error {
+  color: var(--ion-color-warning);
+  font-weight: 500;
+  line-height: 1.4rem;
+}
+
+
+.observation {
+  &__image {
+    ion-img {
+      aspect-ratio: 190/180;
+      border-radius: 10px;
+      object-fit: cover;
+      object-position: center;
+      overflow: hidden;
+    }
+    margin-top: 10px;
+  }
+  p {
+    margin-bottom: 6px;
+    margin-top: 0;
+  }
+
+}

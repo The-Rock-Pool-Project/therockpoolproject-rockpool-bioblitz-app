@@ -1,0 +1,22 @@
+<ion-header>
+  <ion-toolbar color="light"></ion-toolbar>
+</ion-header>
+<ion-content [fullscreen]="true">
+  <ion-grid class="ion-padding">
+    <ion-row>
+      <ion-col class="land-head ion-text-center">
+        <ion-img class="logo" src="/assets/logo-color.svg"></ion-img>
+        <p>Powered by</p>
+        <ion-img class="inat" src="/assets/inat-logo.webp"></ion-img>
+      </ion-col>
+    </ion-row>
+    <ion-row class="ion-justify-content-center ion-align-items-center">
+      <ion-col size="12" class="ion-text-center">
+        <p>Welcome! To participate in The Rock Pool Project events and become a part of our community, please log in using your iNaturalist account or create an iNaturalist account.</p>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>
+<ion-footer>
+    <ion-button color="tertiary" shape="round" expand="block" (click)="authenticateInat()">Login using iNat</ion-button>
+</ion-footer>

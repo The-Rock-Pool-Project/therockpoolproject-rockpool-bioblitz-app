@@ -1,0 +1,49 @@
+<ion-header class="header--full header--cyan">
+  <ion-toolbar color="secondary">
+ <ion-buttons slot="start">
+      <ion-back-button color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <div class="header__title">
+    <h2>Verify list</h2>
+  </div>
+</ion-header>
+
+<ion-content>
+  <ion-segment [(ngModel)]="selectedTab" mode="md">
+    <ion-segment-button value="upcoming">Upcoming events</ion-segment-button>
+    <ion-segment-button value="past">Past events</ion-segment-button>
+  </ion-segment>
+
+  <div *ngIf="loadingEvents" class="loading-container">
+    <ion-spinner name="crescent" color="primary" style="display:block;margin:16px auto"></ion-spinner>
+  </div>
+
+  <ng-container *ngIf="!loadingEvents">
+    <div *ngIf="selectedTab === 'upcoming'">
+      <ion-list *ngIf="upcomingEvents.length; else noUpcoming">
+        <app-event-item
+          *ngFor="let event of upcomingEvents"
+          [routerLink]="['/verify/' + event.fieldData.slug]"
+          [event]="event">
+        </app-event-item>
+      </ion-list>
+      <ng-template #noUpcoming>
+        <p class="ion-text-center">No upcoming events</p>
+      </ng-template>
+    </div>
+
+    <div *ngIf="selectedTab === 'past'">
+      <ion-list *ngIf="pastEvents.length; else noPast">
+        <app-event-item
+          *ngFor="let event of pastEvents"
+          [routerLink]="['/verify/' + event.fieldData.slug]"
+          [event]="event"
+        ></app-event-item>
+      </ion-list>
+      <ng-template #noPast>
+        <p class="ion-text-center">No past events</p>
+      </ng-template>
+    </div>
+  </ng-container>
+</ion-content>

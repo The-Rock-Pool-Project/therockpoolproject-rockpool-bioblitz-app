@@ -1,0 +1,78 @@
+<ion-header>
+  <div class="header header--blue round-box">
+    <ion-grid>
+      <ion-row>
+        <ion-toolbar>
+          <ion-buttons slot="start">
+            <ion-back-button text="" icon="arrow-back"></ion-back-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-row>
+      <ion-row>
+        <ion-col></ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col><span>10</span><span>Games played</span></ion-col>
+        <ion-col><span>15</span><span>Best score</span></ion-col>
+        <ion-col><span>20</span><span>Observations</span></ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-grid>
+    <ion-row>
+      <ion-col>
+        <ion-button color="tertiary" shape="round" expand="block">Button</ion-button>
+        <ion-button color="tertiary" shape="round" expand="block" disabled>Button</ion-button>
+
+        <ion-button color="tertiary" shape="round" fill="outline">Button</ion-button>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col>
+        <form>
+          <ion-label>Text</ion-label>
+            <ion-input placeholder="Test please" fill="outline" mode="md"></ion-input>
+            <ion-label>Text</ion-label>
+          <ion-textarea placeholder="Test please" fill="outline" mode="md"></ion-textarea>
+          <ion-searchbar></ion-searchbar>
+        </form>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col>
+        <ion-segment color="tertiary" mode="md">
+          <ion-segment-button>My events</ion-segment-button>
+          <ion-segment-button>Upcoming events</ion-segment-button>
+        </ion-segment>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col>
+        <ion-list>
+          <app-score-head></app-score-head>
+          <app-score-row></app-score-row>
+        </ion-list>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col>
+        <ion-list>
+          <app-score-head [withPotential]="true"></app-score-head>
+          <app-score-row [withPotential]="true"></app-score-row>
+        </ion-list>
+      </ion-col>
+    </ion-row>
+    <ion-row>
+      <ion-col>
+        <app-creature-card></app-creature-card>
+        <app-observation-card></app-observation-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button color="tertiary"><ion-icon name="camera-outline"></ion-icon></ion-fab-button>
+  </ion-fab>
+</ion-content>

@@ -1,0 +1,45 @@
+
+<ion-header class="header--full header--cyan">
+  <ion-toolbar color="secondary">
+    <ion-buttons slot="start">
+      <ion-back-button color="light" text="" icon="arrow-back"></ion-back-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <div class="header__title">
+    <h2>{{ event?.fieldData?.name }}</h2>
+  </div>
+</ion-header>
+<ion-content class="ion-padding-start ion-padding-end">
+  <ion-segment [(ngModel)]="tabValue" mode="md">
+    <ion-segment-button value="teams">
+      <ion-label>Teams</ion-label>
+    </ion-segment-button>
+    <ion-segment-button value="taxons">
+      <ion-label>Taxons</ion-label>
+    </ion-segment-button>
+  </ion-segment>
+  <div *ngIf="tabValue == 'teams'">
+    <ion-list *ngIf="teams.length">
+      <ion-item class="team" *ngFor="let team of teams" [routerLink]="'/verify/' + event?.fieldData?.slug + '/' + tabValue + '/' + team.id">
+        <div>
+          <h3>{{ team.teamName }}</h3>
+          <p class="team__code"><strong>Code:</strong> {{ team.id }}</p>
+          <p class="team__count">{{ team.members.length }} members</p>
+        </div>
+      </ion-item>
+    </ion-list>
+    <div class="no-data ion-text-center" *ngIf="!teams.length">
+      <p>No teams yet</p>
+    </div>
+  </div>
+  <div *ngIf="tabValue == 'taxons'">
+    <ion-list>
+      <ion-item class="taxon" *ngFor="let taxon of taxons" [routerLink]="'/verify/' + event?.fieldData?.slug + '/' + tabValue + '/' + taxon.slug">
+        <ion-img [src]="'/assets/icon/taxon/' + taxon?.img" slot="start"></ion-img>
+        <div>
+          <span>{{ taxon?.name }}</span>
+        </div>
+      </ion-item>
+    </ion-list>
+  </div>
+</ion-content>

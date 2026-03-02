@@ -1,0 +1,33 @@
+@import "../../../theme/mixins.scss";
+
+ion-tab {
+    &-bar {
+        --background: var(--ion-color-light);
+        height: 80px;
+    }
+    &-button {
+        font-family: var(--rockpool-heading);
+        font-size: rem(12);
+        svg {
+            color: var(--ion-color-dark);
+            margin-bottom: 6px;
+        }
+        &.tab-selected {
+            position: relative;
+            svg {
+                color: var(--ion-color-primary);
+            }
+            &::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 50%;
+                width: 50px;
+                transform: translateX(-50%);
+                height: 2px;
+                background: var(--ion-color-primary);
+
+            }
+        }
+    }
+}

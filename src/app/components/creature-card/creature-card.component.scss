@@ -1,0 +1,77 @@
+@import '../../../theme/mixins.scss';
+
+.creature {
+  --padding-start: 0;
+  --inner-padding-end: 5px;
+  margin-bottom: 12px;
+
+  ion-img {
+    width: 92px;
+    height: 92px;
+    border-radius: 10px;
+    overflow: hidden;
+
+    &::part(image) {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 5px;
+    width: 100%;
+  }
+
+  h3 {
+    margin: 0;
+    line-height: 1rem;
+  }
+
+  p {
+    margin: 6px 0 0;
+    font-size: rem(14);
+    font-family: var(--rockpool-heading);
+    line-height: 1.2em;
+  }
+
+  &__obs {
+    display: flex;
+    align-items: center;
+    color: var(--rockpool-grey);
+    text-overflow: ellipsis;
+    overflow: hidden;
+
+    ion-icon {
+      font-size: rem(12);
+      margin-right: 3px;
+      min-width: 12px;
+    }
+  }
+
+  &__user {
+    color: var(--rockpool-grey);
+  }
+
+  &--stats {
+    --inner-padding-end: 10px;
+  }
+
+  > .creature__img {
+    background: var(--rockpool-w2);
+    aspect-ratio: 1/1;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    padding: 0;
+    width: auto;
+    min-width: 92px;
+
+    &.restricted {
+      background: url('/assets/icon/taxon/taxonomy-other.svg') var(--rockpool-w2) no-repeat center;
+    }
+  }
+}

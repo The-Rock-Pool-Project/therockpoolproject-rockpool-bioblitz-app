@@ -1,0 +1,32 @@
+<ion-header>
+  <ion-toolbar color="light">
+    <ion-buttons slot="end">
+      <ion-button shape="round" (click)="closeModal()">
+        <ion-img slot="icon-only" src="/assets/icon/close.svg"></ion-img>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <h2 class="header-title">Filter by type</h2>
+</ion-header>
+
+<ion-content>
+  <ion-grid>
+    <ion-row>
+      <ion-col size="4" *ngFor="let category of categories">
+        <app-category-card
+          [category]="category"
+          [selected]="isSelected(category.slug)"
+          (click)="toggleCategory(category.slug)">
+        </app-category-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>
+
+<ion-footer class="ion-no-border">
+  <ion-toolbar color="light">
+    <ion-button expand="full" shape="round" color="tertiary" (click)="applyFilter()">
+      Confirm
+    </ion-button>
+  </ion-toolbar>
+</ion-footer>

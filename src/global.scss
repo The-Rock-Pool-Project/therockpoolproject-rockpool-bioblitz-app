@@ -1,0 +1,301 @@
+/*
+ * App Global CSS
+ * ----------------------------------------------------------------------------
+ * Put style rules here that you want to apply globally. These styles are for
+ * the entire app and not just one component. Additionally, this file can be
+ * used as an entry point to import other CSS/Sass files to be included in the
+ * output CSS.
+ * For more information on global stylesheets, visit the documentation:
+ * https://ionicframework.com/docs/layout/global-stylesheets
+ */
+
+/* Core CSS required for Ionic components to work properly */
+@import "@ionic/angular/css/core.css";
+
+/* Basic CSS for apps built with Ionic */
+@import "@ionic/angular/css/normalize.css";
+@import "@ionic/angular/css/structure.css";
+@import "@ionic/angular/css/typography.css";
+@import "@ionic/angular/css/display.css";
+
+/* Optional CSS utils that can be commented out */
+@import "@ionic/angular/css/padding.css";
+@import "@ionic/angular/css/float-elements.css";
+@import "@ionic/angular/css/text-alignment.css";
+@import "@ionic/angular/css/text-transformation.css";
+@import "@ionic/angular/css/flex-utils.css";
+
+/**
+ * Ionic Dark Mode
+ * -----------------------------------------------------
+ * For more info, please see:
+ * https://ionicframework.com/docs/theming/dark-mode
+ */
+
+/* @import "@ionic/angular/css/palettes/dark.always.css"; */
+/* @import "@ionic/angular/css/palettes/dark.class.css"; */
+//@import "@ionic/angular/css/palettes/dark.system.css";
+@import "theme/mixins.scss";
+
+.full-screen-modal {
+  --width: 100vw;
+  --height: 100svh;
+  --border-radius: 0;
+}
+
+body {
+    background: #ccc;
+}
+
+
+h1 {
+    line-height: rem(39);
+    font-size: rem(24);
+    font-family: var(--rockpool-heading);
+    font-weight: 600;
+}
+
+h2 {
+    font-family: var(--rockpool-heading);
+    line-height: rem(32);
+    font-size: rem(20);
+    font-weight: 500;
+}
+
+h3 {
+    font-family: var(--rockpool-heading);
+    line-height: rem(26);
+    font-size: rem(16);
+    font-weight: 600;
+}
+
+h3.light {
+    font-weight: 400;
+}
+
+h3.subheading {
+    font-size: rem(18);
+    color: var(--ion-color-tertiary);
+}
+
+p {
+    line-height: rem(26);
+    font-size: rem(16);
+}
+
+ul {
+    margin: 0;
+    padding: 0 0 0 24px;
+    li {
+        line-height: rem(26);
+    }
+}
+
+.body {
+    color: var(--rockpool-grey);
+}
+
+ion-button {
+    text-transform: none;
+    letter-spacing: 0;
+    font-family: var(--rockpool-heading);
+    font-size: rem(18);
+    font-weight: 500;
+    --border-width: 2px;
+    min-height: 60px;
+    margin-bottom: 10px;
+    &[disabled] {
+        opacity: 1;
+        --ion-color-base: var(--rockpool-w3) !important;
+        --ion-color-contrast: var(--rockpool-disabled) !important;
+    }
+}
+
+ion-input.input-fill-outline.sc-ion-input-md-h, ion-textarea.textarea-fill-outline.sc-ion-textarea-md-h {
+    --background: var(--rockpool-w2);
+    --placeholder-color: var(--rockpool-disabled);
+    --border-radius: 8px;
+    --padding-start: 16px;
+    --padding-end: 16px;
+    --padding-top: 12px;
+    --padding-bottom: 12px;
+    font-size: rem(16);
+    --border-width: 1px;
+    --border-color: var(--rockpool-w2);
+    --highlight-color: var(--rockpool-input-border);
+    --highlight-height: 1px;
+    line-height: rem(29);
+    margin-bottom: 20px;
+}
+
+ion-searchbar.sc-ion-searchbar-ios-h {
+    --background: var(--rockpool-w2);
+    --placeholder-color: var(--rockpool-disabled);
+    --border-radius: 8px;
+    padding-inline-start: 0px;
+    padding-inline-end: 26px;
+    --padding-top: 12px;
+    --padding-bottom: 12px;
+    font-size: rem(16);
+}
+
+ion-label {
+    font-family: var(--rockpool-heading);
+    font-weight: 400;
+    font-size: rem(16);
+    margin-bottom: 6px;
+    display: block;
+}
+
+ion-segment {
+    font-family: var(--rockpool-heading);
+    display: flex;
+    justify-content: center;
+    border-bottom: 1px solid var(--rockpool-w3);
+    &-button {
+        text-transform: capitalize;
+        min-width: 0;
+        width: auto;
+        letter-spacing: 0;
+        --color: var(--rockpool-grey);
+        font-weight: 500;
+    }
+}
+
+ion-segment-button {
+    --indicator-color: var(--ion-color-tertiary);
+    --color-checked: var(--ion-color-tertiary);
+}
+
+ion-fab-button {
+    width: 68px;
+    height: 68px;
+    ion-icon {
+        font-size: 2.6em;
+    }
+}
+
+ion-chip {
+    background: var(--ion-color-tertiary);
+    color: var(--ion-color-light);
+    border-radius: 8px;
+    font-family: var(--rockpool-heading);
+    font-weight: 500;
+    font-size: rem(12);
+    margin: 0;
+}
+
+ion-title {
+    font-size: 1em;
+}
+
+ion-header {
+    .header-background {
+        backdrop-filter: none;
+    }
+    ion-toolbar {
+        --background: var(--ion-color-tertiary);
+        --border-width: 0 !important;
+        ion-back-button {
+            color: var(--ion-color-light);
+        }
+    }
+}
+
+ion-list {
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+ion-content, ion-header {
+    background: var(--ion-color-light);
+}
+
+p.error {
+    color: var(--ion-color-danger);
+    font-size: 0.8rem;
+    padding-left: 20px;
+}
+
+.round-box {
+    border-radius: 8px;
+}
+
+.header {
+    color: var(--ion-color-light);
+    padding: 10px 20px 20px;
+    margin: 10px;
+    min-height: 210px;
+    font-family: var(--rockpool-heading);
+    > ion-grid {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        justify-content: space-between;
+    }
+    ion-toolbar {
+        --background: transparent;
+        --border-width: 0;
+        --padding-top: 0;
+        --padding-bottom: 0;
+    }
+    &--orange {
+        background: var(--ion-color-tertiary);
+    }
+    &--blue {
+        background: var(--ion-color-primary);
+    }
+    &--cyan {
+        background: var(--ion-color-secondary);
+        color: var(--ion-color-light);
+    }
+    &--black {
+        background: var(--ion-color-dark);
+    }
+    &--white {
+        background: var(--ion-color-light);
+        color: var(--ion-text-color);
+        ion-icon {
+            color: var(--ion-color-tertiary);
+        }
+    }
+    &--full {
+        // overflow: auto;
+        padding-bottom: 1px;
+        ion-toolbar {
+            --padding-start: 20px;
+        }
+        h2 {
+            margin: 0 0 0 26px;
+        }
+    }
+    h1 {
+        margin: 0;
+        line-height: 1em;
+        font-size: rem(47);
+    }
+    h2 {
+        margin: 0;
+    }
+    p {
+        margin: 0;
+        font-size: rem(14);
+        ion-icon {
+            margin-right: 5px;
+        }
+    }
+    &__title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+}
+
+.italic-blue {
+    color: var(--ion-color-primary);
+    font-style: italic;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}

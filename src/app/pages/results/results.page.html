@@ -1,0 +1,89 @@
+
+<ion-content>
+  <ion-header>
+    <div class="header header--black round-box">
+      <ion-grid>
+        <ion-row>
+          <ion-col>
+            <ion-toolbar>
+              <ion-buttons slot="start">
+                <ion-back-button [defaultHref]="'/event/' + event?.fieldData?.slug + '/event-info'" color="light" text="" icon="arrow-back"></ion-back-button>
+              </ion-buttons>
+            </ion-toolbar>
+          </ion-col>
+        </ion-row>
+        <ion-row>
+          <ion-col>
+            <span>Rockpool Challenge</span>
+            <h2>{{ event?.fieldData?.name }}</h2>
+          </ion-col>
+        </ion-row>
+        <ion-row>
+          <ion-col>
+            <p>All points are estimates while we wait for discoveries to be validated. Only entries that reach "Research Grade" will go towards your score</p>
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+    </div>
+  </ion-header>
+  <div>
+    <ion-segment [(ngModel)]="activeTab" mode="md">
+      <ion-segment-button value="teams">Teams</ion-segment-button>
+      <ion-segment-button value="blitzers">Blitzers</ion-segment-button>
+      <ion-segment-button value="creatures">Creatures</ion-segment-button>
+    </ion-segment>
+
+    <ng-container *ngIf="activeTab === 'teams'">
+      <div class="ion-padding-start ion-padding-end">
+      <ion-grid>
+        <ion-row>
+          <ion-col><app-team-head [withPotential]="withPotential"></app-team-head></ion-col>
+        </ion-row>
+        <ion-row *ngFor="let stat of teamStats; let i = index">
+          <ion-col>
+            <app-team-row
+              [stat]="stat"
+              [index]="i + 1"
+              [withPotential]="withPotential">
+            </app-team-row>
+
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'blitzers'">
+      <div class="ion-padding-start ion-padding-end">
+      <ion-grid>
+        <ion-row>
+          <ion-col><app-score-head [withPotential]="withPotential"></app-score-head></ion-col>
+        </ion-row>
+        <ion-row *ngFor="let stat of userStats$ | async; let i = index">
+          <ion-col>
+            <app-score-row
+              [stat]="stat"
+              [index]="i + 1"
+              [withPotential]="withPotential">
+            </app-score-row>
+          </ion-col>
+        </ion-row>
+
+      </ion-grid>
+      </div>
+    </ng-container>
+
+    <!-- Creatures Tab -->
+    <ng-container *ngIf="activeTab === 'creatures'">
+      <div class="ion-padding-start ion-padding-end">
+      <ion-grid>
+        <ion-row *ngFor="let stat of creatureStats; let i = index">
+          <ion-col>
+            <app-creature-card [creature]="stat"></app-creature-card>
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+      </div>
+    </ng-container>
+  </div>
+</ion-content>

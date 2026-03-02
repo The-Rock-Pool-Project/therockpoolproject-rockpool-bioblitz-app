@@ -1,0 +1,9 @@
+<ion-item lines="none" [detail]="true" class="event">
+  <div class="icon" slot="start">
+    <ion-icon name="calendar-outline"></ion-icon>
+  </div>
+  <div>
+    <h3>{{ event.fieldData.name }}</h3>
+    <p>{{ formatDate() }}</p>
+  </div>
+</ion-item>

@@ -1,0 +1,24 @@
+@import "../../../theme/mixins.scss";
+
+.full-screen-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+}
+
+ion-header {
+  text-align: center;
+  ion-button {
+    --background: var(--rockpool-w2);
+    width: 40px;
+    height: 40px;
+  }
+}
+
+ion-content {
+  --padding-start: 8px;
+  --padding-end: 8px;
+  h2 {
+    font-weight: bold;
+  }
+}

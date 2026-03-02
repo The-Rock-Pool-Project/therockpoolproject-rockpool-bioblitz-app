@@ -1,0 +1,33 @@
+@import "../../../theme/mixins.scss";
+
+.category-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  height: 150px;
+  border-radius: 8px;
+  border: 2px solid var(--rockpool-w2);
+  background-color: var(--rockpool-w2);
+  padding: 12px;
+
+  ion-img {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 8px;
+    object-fit: contain;
+  }
+
+  span {
+    font-size: rem(12);
+    line-height: 1.2;
+    word-wrap: break-word;
+    max-width: 100%;
+  }
+
+  &.selected {
+    border-color: var(--ion-color-primary);
+  }
+}
+
