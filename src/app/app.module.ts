@@ -16,26 +16,73 @@ import { getMessaging, provideMessaging } from '@angular/fire/messaging';
 import { getStorage, provideStorage } from '@angular/fire/storage';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
+import { AuthService } from './services/auth/auth.service';
+import { UserService } from './services/user/user.service';
+import { EventService } from './services/event/event.service';
+import { TeamService } from './services/team/team.service';
+import { InatDataService } from './services/inat-data/inat-data.service';
+import { InatAuthService } from './services/inat-auth/inat-auth.service';
+import { StatsService } from './services/stats/stats.service';
+import { PushService } from './services/push/push.service';
+import { OfflineQueueService } from './services/offline-queue/offline-queue.service';
+
+import {
+  MockAuthService,
+  MockUserService,
+  MockEventService,
+  MockTeamService,
+  MockInatDataService,
+  MockInatAuthService,
+  MockStatsService,
+  MockPushService,
+  MockOfflineQueueService,
+} from './mocks';
+
+const firebaseProviders = [
+  provideFirebaseApp(() => initializeApp(environment.firebase)),
+  provideAuth(() => getAuth()),
+  provideFirestore(() => getFirestore()),
+  provideFunctions(() => getFunctions(getApp(), 'europe-west2')),
+  provideStorage(() => getStorage()),
+  provideHttpClient(withInterceptorsFromDi()),
+];
+
+const prodOnlyProviders = environment.isFake
+  ? []
+  : [
+      provideAnalytics(() => getAnalytics()),
+      ScreenTrackingService,
+      provideMessaging(() => getMessaging()),
+    ];
+
+const mockProviders = environment.isFake
+  ? [
+      { provide: AuthService, useClass: MockAuthService },
+      { provide: UserService, useClass: MockUserService },
+      { provide: EventService, useClass: MockEventService },
+      { provide: TeamService, useClass: MockTeamService },
+      { provide: InatDataService, useClass: MockInatDataService },
+      { provide: InatAuthService, useClass: MockInatAuthService },
+      { provide: StatsService, useClass: MockStatsService },
+      { provide: PushService, useClass: MockPushService },
+      { provide: OfflineQueueService, useClass: MockOfflineQueueService },
+    ]
+  : [];
+
 @NgModule({
   declarations: [AppComponent],
   imports: [
-    BrowserModule, 
+    BrowserModule,
     IonicModule.forRoot({
     mode: 'ios'
-    }), 
+    }),
     AppRoutingModule
   ],
   providers: [
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
-    provideFirebaseApp(() => initializeApp(environment.firebase)), 
-    provideAuth(() => getAuth()), 
-    provideAnalytics(() => getAnalytics()), 
-    ScreenTrackingService,
-    provideFirestore(() => getFirestore()), 
-    provideFunctions(() => getFunctions(getApp(), 'europe-west2')), 
-    provideMessaging(() => getMessaging()), 
-    provideStorage(() => getStorage()),
-    provideHttpClient(withInterceptorsFromDi()),
+    ...firebaseProviders,
+    ...prodOnlyProviders,
+    ...mockProviders,
  ],
   bootstrap: [AppComponent],
 })

@@ -1,0 +1,34 @@
+import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+
+@Injectable()
+export class MockInatAuthService {
+  private _userId: number | null = 99001;
+
+  constructor(private router: Router) {}
+
+  public get userId(): number | null {
+    return this._userId;
+  }
+
+  public getAPIToken(_access_token: string): Promise<string> {
+    return Promise.resolve('mock-api-token');
+  }
+
+  public getiNatDetails(_token: string): Promise<any> {
+    return Promise.resolve({
+      login: 'mock-user',
+      email: 'rockpooler@example.com',
+      id: 99001,
+      observations_count: 12,
+    });
+  }
+
+  public async getAuthToken(_code: string): Promise<string> {
+    return 'mock-access-token';
+  }
+
+  public requestAccess(): void {
+    this.router.navigate(['/event-list']);
+  }
+}

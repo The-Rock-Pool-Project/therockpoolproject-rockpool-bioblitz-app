@@ -2,10 +2,12 @@ import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { NgModule } from '@angular/core';
 import { userDataGuard } from './guards/user-data.guard';
+import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
 const redirectLoggedInToHome = () => redirectLoggedInTo(['/tabs/dashboard']);
 
+const isFake = environment.isFake;
 
 export const routes: Routes = [
   {
@@ -15,26 +17,22 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectLoggedInToHome },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectLoggedInToHome } }),
     loadChildren: () => import('./pages/login/login.module').then( m => m.LoginModule)
   },
   {
     path: 'forgot-password',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectLoggedInToHome },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectLoggedInToHome } }),
     loadChildren: () => import('./pages/forgot-password/forgot-password.module').then( m => m.ForgotPasswordModule)
   },
   {
     path: 'landing',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectLoggedInToHome },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectLoggedInToHome } }),
     loadChildren: () => import('./pages/landing/landing.module').then( m => m.LandingModule)
   },
   {
     path: 'onboarding/push',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectToLogin },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/onboarding/push/push.module').then( m => m.PushPageModule)
   },
   {
@@ -47,8 +45,7 @@ export const routes: Routes = [
   },
   {
     path: 'event-list',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectToLogin },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/event-list/event-list.module').then( m => m.EventListPageModule)
   },
   {
@@ -57,8 +54,7 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectToLogin },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/profile/profile.module').then( m => m.ProfilePageModule)
   },
   {
@@ -75,8 +71,7 @@ export const routes: Routes = [
   },
   {
     path: 'verify',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectToLogin },
+    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/verify/verify.module').then( m => m.VerifyPageModule)
   },
   {
