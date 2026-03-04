@@ -4,8 +4,13 @@ import { Routes, RouterModule } from '@angular/router';
 import { TabsPage } from './tabs.page';
 import { AuthGuard, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { teamGuard } from 'src/app/guards/team-guard.guard';
+import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
+
+const isFake = environment.isFake;
+const tabGuards = isFake ? [] : [AuthGuard, teamGuard];
+const tabData = isFake ? {} : { authGuardPipe: redirectToLogin };
 
 const routes: Routes = [
   {
@@ -19,26 +24,26 @@ const routes: Routes = [
       },
       {
         path: 'event-info',
-        canActivate: [AuthGuard, teamGuard],
-        data: { authGuardPipe: redirectToLogin },
+        canActivate: tabGuards,
+        data: tabData,
         loadChildren: () => import('../event-info/event-info.module').then(m => m.EventInfoPageModule),
       },
       {
         path: 'observations',
-        canActivate: [AuthGuard, teamGuard],
-        data: { authGuardPipe: redirectToLogin },
+        canActivate: tabGuards,
+        data: tabData,
         loadChildren: () => import('../observations/observations.module').then(m => m.ObservationsPageModule),
       },
       {
         path: 'team',
-        canActivate: [AuthGuard, teamGuard],
-        data: { authGuardPipe: redirectToLogin },
+        canActivate: tabGuards,
+        data: tabData,
         loadChildren: () => import('../teams/teams.module').then(m => m.TeamsPageModule),
       },
       {
         path: 'guide',
-        canActivate: [AuthGuard, teamGuard],
-        data: { authGuardPipe: redirectToLogin },
+        canActivate: tabGuards,
+        data: tabData,
         loadChildren: () => import('../guide/guide.module').then(m => m.GuidePageModule),
       }
     ]

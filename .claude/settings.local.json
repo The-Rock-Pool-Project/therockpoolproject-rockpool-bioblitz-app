@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm start 2>&1)"
+    ]
+  }
+}
