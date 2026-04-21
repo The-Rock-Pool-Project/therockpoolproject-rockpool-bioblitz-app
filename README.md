@@ -70,6 +70,45 @@ To learn more about the component parts of the Rockpool Biolblitz app review the
 
 The game is time-dependent, so local testing can be easier with a dummy event. In your environment config, set `useFake: true` and configure the `dummyEvent` object (including the blitz start time in 24h format). Use the current date and time so the test event behaves as if it’s running now. **Note:** times are UTC—adjust for BST (e.g. subtract 1 hour) if needed.
 
+### PWA (service worker + manifest)
+
+The app ships as an installable Progressive Web App. The service worker is **enabled in production builds only** (`environment.production`); `npm start` / dev builds run without it so you don't cache stale bundles locally.
+
+Config locations:
+
+| File | Purpose |
+|------|---------|
+| `src/manifest.webmanifest` | Name, icons (192/512), theme colour, standalone display |
+| `ngsw-config.json` | SW asset groups (precache) and data groups (iNat REST caching) |
+| `src/assets/icons/icon-{192,512}.png` | Brand icons rendered from `src/assets/logo-color.svg` |
+| `src/app/services/sw-update/sw-update.service.ts` | Shows "Refresh to update" toast when a new version is deployed |
+
+Caching strategy (see `ngsw-config.json`):
+
+- **Static assets** (JS/CSS/fonts/icons): prefetch, cache-first.
+- **iNat observation REST** (`api.inaturalist.org/v1/observations*`, `/observation_photos*`): `freshness` (network-first, 5s timeout, 1h max-age, 100 entries).
+- **iNat taxa REST** (`api.inaturalist.org/v1/taxa*`): `performance` (cache-first, 24h max-age, 200 entries).
+- **Firestore reads**: not cached by the SW — the Firestore SDK maintains its own IndexedDB cache.
+- **iNat auth endpoints**: deliberately excluded (user-specific, must hit network).
+
+Regenerate icons after logo changes:
+
+```bash
+rsvg-convert -w 192 -h 192 src/assets/logo-color.svg -o src/assets/icons/icon-192.png
+rsvg-convert -w 512 -h 512 src/assets/logo-color.svg -o src/assets/icons/icon-512.png
+```
+
+Test the SW locally against a production build:
+
+```bash
+npm run build -- --configuration=production
+npx http-server www -p 8080 -c-1
+```
+
+Then open `http://localhost:8080` in Chrome → DevTools → **Application** tab → **Service Workers** (confirm `ngsw-worker.js` is activated) and **Manifest** (confirm name/icons/theme).
+
+**Cache-Control headers** for `/ngsw-worker.js`, `/ngsw.json`, and `/index.html` are set to `no-cache` in `firebase.json` so new deploys are picked up immediately; don't remove them.
+
 ---
 
 ## Deployment
