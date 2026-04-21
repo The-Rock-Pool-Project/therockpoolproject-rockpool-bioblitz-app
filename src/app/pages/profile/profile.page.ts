@@ -3,7 +3,6 @@ import { AuthService } from 'src/app/services/auth/auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { AlertController, LoadingController } from '@ionic/angular';
 import { Router } from '@angular/router';
-import { Browser } from '@capacitor/browser';
 import { UserData } from 'src/app/models/user';
 
 @Component({
@@ -30,9 +29,7 @@ export class ProfilePage implements OnInit {
   }
 
   public openLink(url: string) {
-    Browser.open({
-      url: url,
-    })
+    window.open(url, '_blank', 'noopener');
   }
 
   public async logout(): Promise<void> {
