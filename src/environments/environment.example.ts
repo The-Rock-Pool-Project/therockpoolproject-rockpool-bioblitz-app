@@ -26,10 +26,6 @@ export const environment = {
       app_id: "",
       redirect_uri: "http://localhost:8100/auth/success"
     },
-    rapidapi: {
-      vision_api_url: "https://visionapi.p.rapidapi.com/v1/rapidapi/score_image",
-      api_key: ""
-    },
     ALLOWED_PHOTO_LICENSES: [
       'cc0', // public domain
       'cc-by', // attribution

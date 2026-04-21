@@ -34,10 +34,6 @@ export class MockInatDataService {
     return found || { id: observationId, taxon: {}, photos: [] };
   }
 
-  public async getSpeciesSuggestions(_blob: Blob, _lat?: number, _lng?: number, _taxonId?: number): Promise<number[]> {
-    return [117932, 52391, 117845];
-  }
-
   public async getTaxaByIds(taxonIds: number[]): Promise<any[]> {
     return taxonIds.map(id => ({
       id,
