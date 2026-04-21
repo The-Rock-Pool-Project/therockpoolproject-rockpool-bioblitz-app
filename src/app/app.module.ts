@@ -23,7 +23,6 @@ import { TeamService } from './services/team/team.service';
 import { InatDataService } from './services/inat-data/inat-data.service';
 import { InatAuthService } from './services/inat-auth/inat-auth.service';
 import { StatsService } from './services/stats/stats.service';
-import { PushService } from './services/push/push.service';
 import { OfflineQueueService } from './services/offline-queue/offline-queue.service';
 
 import {
@@ -34,7 +33,6 @@ import {
   MockInatDataService,
   MockInatAuthService,
   MockStatsService,
-  MockPushService,
   MockOfflineQueueService,
 } from './mocks';
 
@@ -64,7 +62,6 @@ const mockProviders = environment.isFake
       { provide: InatDataService, useClass: MockInatDataService },
       { provide: InatAuthService, useClass: MockInatAuthService },
       { provide: StatsService, useClass: MockStatsService },
-      { provide: PushService, useClass: MockPushService },
       { provide: OfflineQueueService, useClass: MockOfflineQueueService },
     ]
   : [];

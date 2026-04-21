@@ -1,6 +1,5 @@
 import { Component, ViewChild, ElementRef } from '@angular/core';
 import { AlertController, IonContent, ModalController } from '@ionic/angular';
-import { Camera, CameraResultType } from '@capacitor/camera';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { AnimalMatch } from 'src/app/models/animal-match.model';
@@ -46,7 +45,8 @@ export class DiscoveryFlowPage {
 
   visionError: string | null = null;
 
-  @ViewChild('fileInput', { static: false }) fileInput!: ElementRef;
+  @ViewChild('cameraInput', { static: false }) cameraInput!: ElementRef<HTMLInputElement>;
+  @ViewChild('galleryInput', { static: false }) galleryInput!: ElementRef<HTMLInputElement>;
   @ViewChild('content') contentElem!: IonContent;
 
   loadingMessages = [
@@ -113,39 +113,34 @@ export class DiscoveryFlowPage {
     this.step++;
   }
 
-  async handleImageSelection(source: 'gallery' | 'camera') {
+  handleImageSelection(source: 'gallery' | 'camera') {
+    if (source === 'camera') {
+      this.cameraInput?.nativeElement.click();
+    } else {
+      this.galleryInput?.nativeElement.click();
+    }
+  }
+
+  async onCameraSelected(event: Event) {
+    this.livePhotoTime = new Date();
+    await this.handleFile(event);
+  }
+
+  async onGallerySelected(event: Event) {
+    await this.handleFile(event);
+  }
+
+  private async handleFile(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
     try {
       navigator.geolocation.getCurrentPosition((res) => {
         this.lat = res.coords.latitude;
         this.lng = res.coords.longitude;
       });
-      let images;
-      let selected;
-      let original;
-      if (source == 'gallery') {
-        images = await Camera.pickImages({ quality: 90, limit: 1 }).catch((err) => console.log('pick photo error', err));
-        if (!images) return;
-        if (images?.photos.length > 1) {
-          const alert = await this.alertController.create({
-            header: 'Too many images',
-            message: 'You have selected ' + images.photos.length + ' images.  Please only choose one.',
-            buttons: ['Ok']
-          });
-          alert.present();
-          return;
-        }
-        original = images.photos[0].webPath;
-        selected = await this.compressImage(images?.photos[0]?.webPath, 10)
-    } else {
-        images = await Camera.getPhoto({ resultType: CameraResultType.Uri, quality: 90, saveToGallery: true });
-        this.livePhotoTime = new Date();
-        if (images.webPath) {
-          original = images.webPath;
-          selected = await this.compressImage(images?.webPath, 10);
-        }
-      }
-
-      const isValidDate = original ? await this.validateImageDate(original) : false;
+      const objectUrl = URL.createObjectURL(file);
+      const isValidDate = await this.validateImageDate(objectUrl);
 
       if (!isValidDate) {
         const alert = await this.alertController.create({
@@ -155,17 +150,21 @@ export class DiscoveryFlowPage {
         });
         alert.present();
         this.step = 2;
+        input.value = '';
         return;
       }
 
+      const selected = await this.compressImage(objectUrl, 10);
       if (selected) {
         this.selectedImage = selected;
-        this.selectedUri = original;
+        this.selectedUri = objectUrl;
         this.step = 3;
         await this.processImage();
       }
     } catch (err) {
       console.error('Image selection failed:', err);
+    } finally {
+      input.value = '';
     }
   }
 

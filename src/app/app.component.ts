@@ -1,8 +1,6 @@
 import { Component } from '@angular/core';
 import { AuthService } from './services/auth/auth.service';
-import { PushService } from './services/push/push.service';
 import { OfflineQueueService } from './services/offline-queue/offline-queue.service';
-import { App } from '@capacitor/app';
 
 @Component({
   selector: 'app-root',
@@ -15,9 +13,12 @@ export class AppComponent {
     private offlineQueueService: OfflineQueueService,
   ) {
     this.authService.init();
-    
-    App.addListener('appStateChange', (isActive) => {
-      if (isActive) this.offlineQueueService.retryPendingQueue();
-    })
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.offlineQueueService.retryPendingQueue();
+      }
+    });
+    window.addEventListener('online', () => this.offlineQueueService.retryPendingQueue());
   }
 }
