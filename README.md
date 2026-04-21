@@ -21,7 +21,7 @@ Rockpool works on Bioblitz events in connection with [INaturalist](https://inatu
 
 - Ionic 8
 - Angular 18
-- Capacitor 7
+- Progressive Web App (PWA)
 - Firebase Authentication, Firestore and Functions
 
 ### 1. Clone and install
