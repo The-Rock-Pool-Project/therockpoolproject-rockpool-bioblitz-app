@@ -25,6 +25,7 @@
     "@angular/platform-browser": "^18.0.0",
     "@angular/platform-browser-dynamic": "^18.0.0",
     "@angular/router": "^18.0.0",
+    "@angular/service-worker": "^18.0.0",
     "@google-cloud/storage": "^7.16.0",
     "@ionic/angular": "^8.0.0",
     "exifreader": "^4.28.0",
