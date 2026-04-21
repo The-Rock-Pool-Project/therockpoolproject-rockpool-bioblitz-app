@@ -1,7 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Functions, httpsCallable } from '@angular/fire/functions';
-import { Browser } from '@capacitor/browser';
 import { first, lastValueFrom, Observable, tap } from 'rxjs';
 import { AuthResponse } from 'src/app/models/auth';
 import { INatUser, RP_TIMEZONE, UserKeys } from 'src/app/models/user';
@@ -67,11 +66,9 @@ export class InatAuthService {
   }
 
   public requestAccess() {
-    Browser.open({
-      url: environment.inat.auth_url + '/oauth/authorize?client_id=' 
+    const url = environment.inat.auth_url + '/oauth/authorize?client_id='
       + environment.inat.app_id + '&redirect_uri=' + environment.inat.redirect_uri
-      + '&response_type=code',
-      windowName: '_self'
-    })
+      + '&response_type=code';
+    window.location.href = url;
   }
 }

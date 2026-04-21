@@ -1,6 +1,5 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { App } from '@capacitor/app';
 import { CATEGORIES } from 'src/app/constants/taxa.constants';
 import { FbEvent, WebflowEvent } from 'src/app/models/event';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
@@ -36,11 +35,11 @@ export class TaxonPage implements OnInit {
       if (this.event && this.event.inatIds.length)
       this.observations = await this.inatDatService.getObservations(this.event.inatIds, this.eventService.startTime, this.eventService.obsEndTime, taxonIds);
     })
-    App.addListener('appStateChange', async (state) => {
-      if (state.isActive && this.event && this.event.inatIds.length) {
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && this.event && this.event.inatIds.length) {
         this.observations = await this.inatDatService.getObservations(this.event.inatIds, this.eventService.startTime, this.eventService.obsEndTime, taxonIds);
       }
-    })
+    });
   }
 
 }

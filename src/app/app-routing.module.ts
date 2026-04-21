@@ -31,11 +31,6 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/landing/landing.module').then( m => m.LandingModule)
   },
   {
-    path: 'onboarding/push',
-    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
-    loadChildren: () => import('./pages/onboarding/push/push.module').then( m => m.PushPageModule)
-  },
-  {
     path: 'event',
     loadChildren: () => import('./pages/tabs/tabs.module').then( m => m.TabsPageModule)
   },

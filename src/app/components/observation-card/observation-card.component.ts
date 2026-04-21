@@ -1,5 +1,4 @@
 import { Component, Input, OnInit } from '@angular/core';
-import { Browser } from '@capacitor/browser';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
 import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
@@ -22,9 +21,7 @@ export class ObservationCardComponent implements OnInit {
 
   public openInat() {
     if (!this.observation?.inatUrl) return;
-    Browser.open({
-      url: this.observation?.inatUrl,
-    })
+    window.open(this.observation.inatUrl, '_blank', 'noopener');
   }
 
   get ukCount(): number {

@@ -19,6 +19,9 @@
   </div>
 </ion-header>
 
+<input #cameraInput type="file" accept="image/*" capture="environment" hidden (change)="onCameraSelected($event)">
+<input #galleryInput type="file" accept="image/*" hidden (change)="onGallerySelected($event)">
+
 <ion-content #content class="ion-padding-start ion-padding-end ion-padding-top">
   <!-- Step 1: Choose category -->
   <div *ngIf="step === 1">
