@@ -18,7 +18,7 @@ import {
 } from '@angular/fire/firestore';
 import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
-import { Observation, ResultWrap, Taxonomy, Vision } from 'src/app/models/inat';
+import { Observation, ResultWrap, Taxonomy } from 'src/app/models/inat';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
 import { InatAuthService } from '../inat-auth/inat-auth.service';
 import { GUIDE_TAXON_IDS } from '../../constants/taxa.constants'
@@ -191,36 +191,6 @@ export class InatDataService {
     return await lastValueFrom(
       this.httpClient.get<Observation>(`${environment.inat.api_url}/observations/${observationId}`, { headers }).pipe(map((data) => data['results'][0]))
     );
-  }
-
-  public async getSpeciesSuggestions(blob:Blob, lat?: number, lng?: number, taxonId?: number) {
-    const formData = new FormData();
-    formData.append("image", blob, "observation.jpg");
-
-    if (lat && lng) {
-      formData.append("lat", lat.toString());
-      formData.append("lng", lng.toString());
-    }
-
-    if (taxonId) {
-      formData.append("taxon_id", taxonId.toString());
-    }
-
-    const headers = new HttpHeaders({
-      "X-RapidAPI-Key": environment.rapidapi.api_key,
-      "X-RapidAPI-Host": "visionapi.p.rapidapi.com"
-    });
-
-    const response: any = await lastValueFrom(
-      this.httpClient.post(environment.rapidapi.vision_api_url, formData, { headers }).pipe(timeout(25000))
-    );
-
-    if (response.results?.length > 0) {
-      const results = response.results as Vision[];
-      return results.map((res: any) => res.taxon.id );
-    } else {
-      throw new Error("No species suggestions found.");
-    }
   }
 
   public async getTaxaByIds(taxonIds: number[]): Promise<Taxonomy[]> {

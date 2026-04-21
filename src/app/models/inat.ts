@@ -69,16 +69,4 @@ export interface ResultWrap {
     results: Taxonomy[] | Observation[];
 }
 
-export interface Vision {
-    original_combined_score: number,
-    original_geo_score: number,
-    seen_nearby: boolean,
-    taxon: {
-        id: number,
-        name: string,
-        preferred_common_name: string
-    }
-    visually_similar: boolean
-}
-
 export const iNatTaxa = [47178, 48220, 57774, 50863, 47115, 85493, 47797, 47491, 47549, 130868, 48824];

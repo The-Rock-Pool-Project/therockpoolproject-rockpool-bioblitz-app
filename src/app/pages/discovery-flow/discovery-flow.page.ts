@@ -264,57 +264,13 @@ export class DiscoveryFlowPage {
   async processImage() {
     if (!this.selectedImage || !this.selectedCategory) return;
     this.contentElem.scrollToTop();
-    this.isScanning = true;
-    this.isSearching = false
-    this.isLoading = false
-    this.startLoadingMessages()
-    await this.getCurrentLocation()
-    this.visionError = null;
-
-    try {
-      const multiTaxon = this.selectedCategory && this.selectedCategory.taxonIds.length !== 1;
-      const visionTaxonId = multiTaxon ? undefined : this.selectedCategory.taxonIds[0];
-      const taxonIds = await this.inatDataService.getSpeciesSuggestions(
-        this.selectedImage,
-        this.lat ?? 51.5074,
-        this.lng ?? -0.1278,
-        visionTaxonId
-      );
-      if (!taxonIds?.length) {
-        this.visionError = "No suggestions found for this image. Try another photo or use manual search!";
-        this.animalMatches = [];
-        return;
-      }
-      const results = await this.inatDataService.getTaxaByIds(taxonIds)
-      this.animalMatches = results.map((res: any): AnimalMatch => ({
-        id: res.id,
-        name: res.preferred_common_name || res.name,
-        scientificName: res.name,
-        default_photo: res.default_photo,
-        observations_count: res.observations_count || 0
-      }));
-    } catch (err:any) {
-      if (err.status == 500) {
-        this.visionError = "No suggestions found for this image. Try another photo or use manual search!";
-      } else {
-        let message = 'We could not fetch any species suggestions. ';
-        if (err.status) message = message + 'Error code: ' + err.status + '. ';
-        if (err.error.messages) {
-          message = message + err.error.messages;
-        } else {
-           message = message + 'Please check your internet connection and try again.';
-        }
-        this.alertController.create({
-          header: 'Suggestions failed',
-          message: message,
-          buttons: ['OK']
-        }).then(alert => alert.present());
-      }
-      return;
-    } finally {
-      this.isScanning = false;
-      this.clearLoadingMessages();
-    }
+    this.isScanning = false;
+    this.isSearching = false;
+    this.isLoading = false;
+    this.clearLoadingMessages();
+    await this.getCurrentLocation();
+    this.visionError = "Please search for the species by name.";
+    this.animalMatches = [];
   }
 
   async confirmObservation() {
