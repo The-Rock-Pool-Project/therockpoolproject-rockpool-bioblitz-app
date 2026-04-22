@@ -2,47 +2,165 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isCurrentUser(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    function isAuthed() {
+      return request.auth != null;
     }
 
-    match /userData/{id} {
-      allow read, write: if isCurrentUser(id);
+    function isOwner(uid) {
+      return isAuthed() && request.auth.uid == uid;
     }
 
-    match /users/{userId} {
-      allow read, write: if isCurrentUser(userId);
+    function userDataDoc() {
+      return get(/databases/$(database)/documents/userData/$(request.auth.uid)).data;
     }
 
-    match /users/{userId}/observations/{observationId} {
-      allow read, write: if isCurrentUser(userId);
+    function unchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    function appendedExactly(oldList, newList, element) {
+      return newList.size() == oldList.size() + 1
+        && newList[0:oldList.size()] == oldList
+        && newList[oldList.size()] == element;
+    }
+
+    function removedExactly(oldList, newList, element) {
+      return newList.size() == oldList.size() - 1
+        && oldList.hasAll(newList)
+        && !(element in newList);
+    }
+
+    match /userData/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email'])
+        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email', 'totalGames', 'totalObservations'])
+        && request.resource.data.auth_token is string
+        && request.resource.data.api_token is string
+        && request.resource.data.inat_user_id is int
+        && request.resource.data.email is string;
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email', 'totalGames', 'totalObservations']);
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['teams', 'events']);
     }
 
     match /observations/{observationId} {
-      allow read, write: if request.auth != null;
+      allow read: if isAuthed();
+      allow create: if isAuthed()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasAll(['id', 'userId', 'taxonId', 'scientificName', 'name', 'score', 'actualScore', 'imageUrl', 'taxonImg', 'timestamp', 'eventId', 'teamId'])
+        && request.resource.data.keys().hasOnly(['id', 'userId', 'taxonId', 'scientificName', 'name', 'score', 'actualScore', 'imageUrl', 'taxonImg', 'timestamp', 'eventId', 'teamId', 'updatedAt', 'status', 'inatUrl'])
+        && request.resource.data.id is int
+        && request.resource.data.taxonId is int
+        && request.resource.data.score is number
+        && request.resource.data.eventId is string
+        && request.resource.data.teamId is string;
+      allow update: if isOwner(resource.data.userId)
+        && unchanged('userId')
+        && unchanged('id')
+        && unchanged('taxonId');
+      allow delete: if isOwner(resource.data.userId);
     }
 
-    match /teams/{teamId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+    match /teams/{teamCode} {
+      allow read: if isAuthed();
+      allow create: if isAuthed()
+        && isOwner(request.resource.data.creator)
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.inatUsers.size() == 1
+        && request.resource.data.inatUsers[0] == userDataDoc().inat_user_id
+        && request.resource.data.keys().hasOnly(['teamName', 'creator', 'members', 'inatUsers', 'createdAt', 'eventId', 'projectId'])
+        && request.resource.data.keys().hasAll(['teamName', 'creator', 'members', 'inatUsers', 'createdAt', 'eventId'])
+        && request.resource.data.teamName is string
+        && request.resource.data.teamName.size() > 0
+        && request.resource.data.teamName.size() < 50
+        && request.resource.data.eventId is string;
+      allow update: if isAuthed()
+        && unchanged('creator')
+        && unchanged('teamName')
+        && unchanged('eventId')
+        && unchanged('createdAt')
+        && unchanged('projectId')
+        && request.resource.data.keys().hasOnly(['teamName', 'creator', 'members', 'inatUsers', 'createdAt', 'eventId', 'projectId'])
+        && (
+          (
+            appendedExactly(resource.data.members, request.resource.data.members, request.auth.uid)
+            && appendedExactly(resource.data.inatUsers, request.resource.data.inatUsers, userDataDoc().inat_user_id)
+          )
+          ||
+          (
+            removedExactly(resource.data.members, request.resource.data.members, request.auth.uid)
+            && removedExactly(resource.data.inatUsers, request.resource.data.inatUsers, userDataDoc().inat_user_id)
+          )
+        );
+      allow delete: if isOwner(resource.data.creator);
     }
 
-    match /events/{id} {
-      allow read, write: if request.auth != null;
+    match /events/{slug} {
+      allow read: if isAuthed();
+      allow create: if isAuthed()
+        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds'])
+        && request.resource.data.keys().hasAll(['date', 'members', 'inatIds'])
+        && request.resource.data.members == [userDataDoc().email]
+        && request.resource.data.inatIds == [userDataDoc().inat_user_id];
+      allow update: if isAuthed()
+        && unchanged('date')
+        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds'])
+        && (
+          (
+            appendedExactly(resource.data.members, request.resource.data.members, userDataDoc().email)
+            && appendedExactly(resource.data.inatIds, request.resource.data.inatIds, userDataDoc().inat_user_id)
+          )
+          ||
+          (
+            removedExactly(resource.data.members, request.resource.data.members, userDataDoc().email)
+            && removedExactly(resource.data.inatIds, request.resource.data.inatIds, userDataDoc().inat_user_id)
+          )
+        );
+      allow delete: if false;
     }
 
     match /userStats/{docId} {
-      allow read, create: if request.auth != null;
-      allow delete: if isCurrentUser(resource.data.userId);
+      allow read: if isAuthed();
+      allow create: if isAuthed()
+        && isOwner(request.resource.data.userId)
+        && request.resource.data.observationCount == 0
+        && request.resource.data.potentialScore == 0
+        && request.resource.data.actualScore == 0
+        && request.resource.data.keys().hasAll(['userId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['userId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt', 'updatedAt'])
+        && request.resource.data.eventId is string;
+      allow update: if false;
+      allow delete: if isOwner(resource.data.userId);
     }
 
     match /teamStats/{docId} {
-      allow read, create: if request.auth != null;
+      allow read: if isAuthed();
+      allow create: if isAuthed()
+        && request.resource.data.observationCount == 0
+        && request.resource.data.potentialScore == 0
+        && request.resource.data.actualScore == 0
+        && request.resource.data.keys().hasAll(['teamId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['teamId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt', 'updatedAt'])
+        && get(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.creator == request.auth.uid
+        && request.resource.data.eventId is string;
+      allow update: if false;
+      allow delete: if false;
     }
 
     match /taxonomyStats/{docId} {
-      allow read, create, write: if request.auth != null;
+      allow read: if isAuthed();
+      allow create, update, delete: if false;
     }
 
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

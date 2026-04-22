@@ -10,7 +10,8 @@
     "deploy": "firebase deploy --project default --only functions",
     "deploy:staging": "firebase use staging && firebase deploy --project staging --only functions",
     "deploy:prod": "firebase use prod && firebase deploy --project prod --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "test:rules": "PATH=\"$(brew --prefix openjdk 2>/dev/null || echo /usr)/bin:$PATH\" firebase emulators:exec --config ../firebase.json --only firestore \"mocha --node-option=import=tsx test/firestore-rules.test.ts --timeout 30000\""
   },
   "engines": {
     "node": "20"
@@ -22,13 +23,22 @@
     "webflow-api": "^3.1.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.9",
     "@types/uuid": "^10.0.0",
     "@typescript-eslint/eslint-plugin": "^5.12.0",
     "@typescript-eslint/parser": "^5.12.0",
+    "chai": "^4.5.0",
     "eslint": "^8.9.0",
     "eslint-config-google": "^0.14.0",
     "eslint-plugin-import": "^2.25.4",
+    "firebase": "^10.14.1",
     "firebase-functions-test": "^3.1.0",
+    "firebase-tools": "^15.15.0",
+    "mocha": "^10.8.2",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
     "typescript": "^4.9.0"
   },
   "private": true

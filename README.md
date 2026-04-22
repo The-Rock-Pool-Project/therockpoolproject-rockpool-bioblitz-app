@@ -70,6 +70,28 @@ To learn more about the component parts of the Rockpool Biolblitz app review the
 
 The game is time-dependent, so local testing can be easier with a dummy event. In your environment config, set `useFake: true` and configure the `dummyEvent` object (including the blitz start time in 24h format). Use the current date and time so the test event behaves as if it’s running now. **Note:** times are UTC—adjust for BST (e.g. subtract 1 hour) if needed.
 
+### Firestore security rules tests
+
+`firestore.rules` is owner-bound + shape-validated per collection (`userData`, `users`, `observations`, `teams`, `events`, `userStats`, `teamStats`, `taxonomyStats`) with default-deny fallthrough. Cross-doc identity is enforced via `get(/userData/$(auth.uid))` so a client cannot spoof another user's `inat_user_id` or `email`.
+
+The rules test suite lives in `functions/test/firestore-rules.test.ts` and runs against the Firestore emulator using `@firebase/rules-unit-testing`. Coverage includes anonymous access, cross-user writes, shape violations (missing/extra fields), squatting another user's observation, team join/leave append-exact checks, event date immutability, server-only stats collections, and the default-deny match.
+
+Prerequisites:
+
+- **Java 17+** (for the Firestore emulator). On macOS with Homebrew: `brew install openjdk`. The `test:rules` script auto-prepends `$(brew --prefix openjdk)/bin` to `PATH`, so no `brew link` is required.
+
+Run the suite:
+
+```bash
+cd functions
+npm install        # first time only
+npm run test:rules
+```
+
+Expected: emulator boots, mocha runs ≥30 tests, all pass, emulator shuts down cleanly. The script uses `tsx` to load the TypeScript test file and points the emulator at the repo-root `firebase.json`.
+
+Add new tests in the same file when you introduce a collection or change access patterns. Deploy rules with `firebase deploy --only firestore:rules --project <alias>`.
+
 ### PWA (service worker + manifest)
 
 The app ships as an installable Progressive Web App. The service worker is **enabled in production builds only** (`environment.production`); `npm start` / dev builds run without it so you don't cache stale bundles locally.
