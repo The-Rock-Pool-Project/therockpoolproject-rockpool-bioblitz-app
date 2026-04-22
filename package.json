@@ -6,13 +6,15 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "prebuild": "node scripts/generate-version.js",
     "build": "ng build",
+    "postinstall": "node scripts/generate-version.js",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "firebase:dev": "ng build --configuration=development && firebase deploy --project default --non-interactive",
-    "firebase:staging": "ng build --configuration=staging && firebase use staging && firebase deploy --project staging --non-interactive",
-    "firebase:prod": "ng build --configuration=production && firebase use prod && firebase deploy --project prod --non-interactive"
+    "firebase:dev": "npm run build -- --configuration=development && firebase deploy --project default --non-interactive",
+    "firebase:staging": "npm run build -- --configuration=staging && firebase use staging && firebase deploy --project staging --non-interactive",
+    "firebase:prod": "npm run build -- --configuration=production && firebase use prod && firebase deploy --project prod --non-interactive"
   },
   "private": true,
   "dependencies": {
@@ -28,6 +30,7 @@
     "@angular/service-worker": "^18.0.0",
     "@google-cloud/storage": "^7.16.0",
     "@ionic/angular": "^8.0.0",
+    "@sentry/angular": "^10.49.0",
     "exifreader": "^4.28.0",
     "ionicons": "^7.0.0",
     "moment": "^2.30.1",

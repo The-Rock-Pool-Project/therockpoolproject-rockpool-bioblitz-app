@@ -1,8 +1,9 @@
-import { NgModule, importProvidersFrom } from '@angular/core';
+import { ErrorHandler, NgModule, importProvidersFrom } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { RouteReuseStrategy } from '@angular/router';
 import { IonicModule, IonicRouteStrategy } from '@ionic/angular';
 import { ServiceWorkerModule } from '@angular/service-worker';
+import * as Sentry from '@sentry/angular';
 
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
@@ -82,6 +83,7 @@ const mockProviders = environment.isFake
   ],
   providers: [
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
+    { provide: ErrorHandler, useValue: Sentry.createErrorHandler() },
     ...firebaseProviders,
     ...prodOnlyProviders,
     ...mockProviders,
