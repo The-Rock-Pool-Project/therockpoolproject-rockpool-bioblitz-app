@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import { Team } from 'src/app/models/team';
 import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
@@ -11,10 +12,11 @@ import { TeamService } from 'src/app/services/team/team.service';
   templateUrl: './teams.page.html',
   styleUrls: ['./teams.page.scss'],
 })
-export class TeamsPage implements OnInit {
+export class TeamsPage implements OnInit, OnDestroy {
 
   public team: Team | undefined;
   public observations$!: Observable<any[]>;
+  private destroy$ = new Subject<void>();
 
   constructor(
     private route: ActivatedRoute,
@@ -31,17 +33,19 @@ export class TeamsPage implements OnInit {
     if (!data) return;
     this.team = data.data() as Team;
     await this.eventService.getCurrentEvent(eventId);
-    this.inatDatService.obsWatchByProp('teamId', teamId).subscribe(async () => {
-      if (this.team) {
-        const observables = this.inatDatService.getUserAndTeamObservations(eventId, undefined, teamId);
-        if (observables.teamObservations$) this.observations$ = observables.teamObservations$;
-      }
-    })
-    /*App.addListener('appStateChange', async (state) => {
-      if (state.isActive && this.team) {
-        this.observations = await this.inatDatService.getObservations(this.team.inatUsers, this.eventService.startTime, this.eventService.obsEndTime);
-      }
-    })*/
+    this.inatDatService.obsWatchByProp('teamId', teamId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(async () => {
+        if (this.team) {
+          const observables = this.inatDatService.getUserAndTeamObservations(eventId, undefined, teamId);
+          if (observables.teamObservations$) this.observations$ = observables.teamObservations$;
+        }
+      })
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
 }

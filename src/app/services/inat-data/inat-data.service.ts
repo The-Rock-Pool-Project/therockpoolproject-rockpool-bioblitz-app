@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { UserService } from '../user/user.service';
 import { AuthService } from '../auth/auth.service';
-import {BehaviorSubject, lastValueFrom, Observable} from 'rxjs';
+import {lastValueFrom, Observable} from 'rxjs';
 import { timeout, map } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import {
@@ -13,7 +13,7 @@ import {
   where,
   query,
   collection,
-  onSnapshot, collectionData,
+  collectionData,
   orderBy
 } from '@angular/fire/firestore';
 import { calculateScore } from 'src/app/utils/scoring.utils';
@@ -26,8 +26,6 @@ import { GUIDE_TAXON_IDS } from '../../constants/taxa.constants'
 
 @Injectable({ providedIn: 'root' })
 export class InatDataService {
-
-  private observationWatch: BehaviorSubject<number> = new BehaviorSubject<number>(0);
 
   constructor(
     private httpClient: HttpClient,
@@ -316,12 +314,9 @@ export class InatDataService {
     return docSnap.exists() ? docSnap.data() : null;
   }
 
-  public obsWatchByProp(prop: string, teamId: string): BehaviorSubject<number> {
+  public obsWatchByProp(prop: string, teamId: string): Observable<number> {
     const q = query(collection(this.firestore, 'observations'), where(prop, '==', teamId));
-    onSnapshot(q, (data) => {
-      this.observationWatch.next(data.docs.length);
-    });
-    return this.observationWatch;
+    return collectionData(q).pipe(map((docs) => docs.length));
   }
 
 

@@ -1,7 +1,7 @@
 import {inject, Injectable} from '@angular/core';
-import {arrayUnion, doc, Firestore, getDoc, onSnapshot, setDoc, updateDoc} from '@angular/fire/firestore';
+import {arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc} from '@angular/fire/firestore';
 import {Functions, httpsCallable} from '@angular/fire/functions';
-import {BehaviorSubject} from 'rxjs';
+import {BehaviorSubject, Subscription} from 'rxjs';
 import {FbEvent, WebflowEvent} from 'src/app/models/event';
 import { UserData } from 'src/app/models/user';
 import {environment} from 'src/environments/environment';
@@ -14,6 +14,7 @@ export class EventService {
   public currentEvent: WebflowEvent | null = null;
   private firestore: Firestore = inject(Firestore);
   public isMember: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  private memberSub?: Subscription;
 
   constructor(private functions: Functions) {}
 
@@ -121,14 +122,16 @@ export class EventService {
   }
 
   public isUserAMember(user: string, eventId: string) {
-    onSnapshot(doc(this.firestore, `events/${eventId}`), (event) => {
-      if (event.exists()) {
-        const member = (event.data() as FbEvent).members.some((m) => m == user);
-        this.isMember.next(member);
-      } else {
-        this.isMember.next(false);
-      }
-    });
+    this.memberSub?.unsubscribe();
+    this.memberSub = docData(doc(this.firestore, `events/${eventId}`))
+      .subscribe((event: any) => {
+        if (event) {
+          const member = (event as FbEvent).members.some((m) => m == user);
+          this.isMember.next(member);
+        } else {
+          this.isMember.next(false);
+        }
+      });
     return this.isMember;
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { WebflowEvent } from 'src/app/models/event';
 import { Team } from 'src/app/models/team';
@@ -6,14 +6,15 @@ import { TeamStats, UserStats, CreatureStats } from 'src/app/models/stats.model'
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 
 @Component({
   selector: 'app-results',
   templateUrl: './results.page.html',
   styleUrls: ['./results.page.scss'],
 })
-export class ResultsPage implements OnInit {
+export class ResultsPage implements OnInit, OnDestroy {
   event: WebflowEvent | undefined;
   teams: Team[] = [];
   withPotential = true;
@@ -22,6 +23,7 @@ export class ResultsPage implements OnInit {
   teamStats: Array<TeamStats & { teamName?: string }> = [];
   userStats$!: Observable<UserStats[]>;
   creatureStats: CreatureStats[] = [];
+  private destroy$ = new Subject<void>();
 
   constructor(
     private route: ActivatedRoute,
@@ -43,14 +45,21 @@ export class ResultsPage implements OnInit {
 
     this.teams = await this.teamService.getTeams(this.event.fieldData.slug);
 
-    this.statsService.getTeamStats(this.event.fieldData.slug).subscribe((data) => {
-      this.teamStats = data.map(stat => ({
-      ...stat,
-      teamName: this.teams.find(t => t.id === stat.teamId)?.teamName || 'Unknown Team',
-    }));
-    });
+    this.statsService.getTeamStats(this.event.fieldData.slug)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data) => {
+        this.teamStats = data.map(stat => ({
+          ...stat,
+          teamName: this.teams.find(t => t.id === stat.teamId)?.teamName || 'Unknown Team',
+        }));
+      });
     this.userStats$ = this.statsService.getUserStats(this.event.fieldData.slug);
 
     this.creatureStats = await this.statsService.getCreatureStats(this.event.fieldData.slug);
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 }

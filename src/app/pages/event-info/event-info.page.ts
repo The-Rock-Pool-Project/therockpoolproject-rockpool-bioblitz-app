@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { interval, Observable, Subscription } from 'rxjs';
+import { interval, Observable, Subject, Subscription } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import moment from 'moment';
 import { WebflowEvent } from 'src/app/models/event';
 import { EventService } from 'src/app/services/event/event.service';
@@ -34,6 +35,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private messageIndex = 0;
   private messageIntervalSub?: Subscription;
   private endTimeCheckSub?: Subscription;
+  private destroy$ = new Subject<void>();
 
   constructor(
     private eventService: EventService,
@@ -68,12 +70,14 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     const uid = this.authService.getCurrentUserUid();
     await this.teamService.loadUserTeam(uid, slug);
-    this.teamService.currentTeam.subscribe(team => {
+    this.teamService.currentTeam.pipe(takeUntil(this.destroy$)).subscribe(team => {
       this.hasTeam = !!team;
     });
   }
 
   ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
     this.endTimeCheckSub?.unsubscribe();
     this.messageIntervalSub?.unsubscribe();
   }

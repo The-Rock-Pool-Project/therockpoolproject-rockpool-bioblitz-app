@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
@@ -8,20 +8,22 @@ import { Team } from 'src/app/models/team';
 import { UserStats } from 'src/app/models/stats.model';
 import { AlertController, ModalController } from '@ionic/angular';
 import { TeamModalPage } from '../team-modal/team-modal.page';
-import { skipWhile } from 'rxjs';
+import { EMPTY, Subject, skipWhile } from 'rxjs';
+import { switchMap, takeUntil } from 'rxjs/operators';
 
 @Component({
   selector: 'app-teams',
   templateUrl: './teams.page.html',
   styleUrls: ['./teams.page.scss'],
 })
-export class TeamsPage implements OnInit {
+export class TeamsPage implements OnInit, OnDestroy {
   event: WebflowEvent | undefined;
   userTeam: Team | undefined;
   statsArray: UserStats[] = [];
   loading = true;
   currentUserId: string = '';
   canLeaveTeam: boolean = false;
+  private destroy$ = new Subject<void>();
 
   constructor(
     private eventService: EventService,
@@ -42,18 +44,29 @@ export class TeamsPage implements OnInit {
 
     this.currentUserId = await this.statsService.getCurrentUserId();
 
-    this.teamService.currentTeam.pipe(skipWhile((v) => !v)).subscribe(async (team) => {
-      this.userTeam = team;
+    this.teamService.currentTeam
+      .pipe(
+        skipWhile((v) => !v),
+        switchMap((team) => {
+          this.userTeam = team;
+          this.loading = false;
+          if (team?.members?.length && this.event?.fieldData.slug) {
+            return this.statsService.getStatsForUserIds(team.members, this.event.fieldData.slug);
+          }
+          return EMPTY;
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((data) => {
+        this.statsArray = data;
+        const myStats = this.statsArray.find(stat => stat.userId === this.currentUserId);
+        this.canLeaveTeam = myStats?.observationCount === 0;
+      });
+  }
 
-      if (team?.members?.length && this.event?.fieldData.slug) {
-        this.statsService.getStatsForUserIds(team.members, this.event.fieldData.slug).subscribe((data) => {
-          this.statsArray = data;
-          const myStats = this.statsArray.find(stat => stat.userId === this.currentUserId);
-          this.canLeaveTeam = myStats?.observationCount === 0;
-        });
-      }
-      this.loading = false;
-    });
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   async leaveTeam() {

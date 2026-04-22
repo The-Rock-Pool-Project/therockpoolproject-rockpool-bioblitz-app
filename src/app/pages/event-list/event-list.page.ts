@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import { EventService } from 'src/app/services/event/event.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { WebflowEvent } from 'src/app/models/event';
@@ -9,7 +11,7 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
   templateUrl: './event-list.page.html',
   styleUrls: ['./event-list.page.scss'],
 })
-export class EventListPage implements OnInit {
+export class EventListPage implements OnInit, OnDestroy {
   gamesPlayed = 0;
   totalObservations = 0;
   bestScore = 0;
@@ -19,6 +21,7 @@ export class EventListPage implements OnInit {
   pastEvents: WebflowEvent[] = [];
   selectedTab: 'upcoming' | 'past' = 'upcoming';
   loadingEvents = true;
+  private destroy$ = new Subject<void>();
 
   constructor(
     private eventService: EventService,
@@ -29,9 +32,11 @@ export class EventListPage implements OnInit {
   async ngOnInit() {
     const userId = await this.statsService.getCurrentUserId();
     const userData = await this.statsService.getUserData(userId);
-    this.inatService.obsWatchByProp('userId', userId).subscribe((res) => {
-      this.totalObservations = res || 0;
-    });
+    this.inatService.obsWatchByProp('userId', userId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((res) => {
+        this.totalObservations = res || 0;
+      });
     if (userData) {
       const teamsMap = userData['teams'] || {};
       this.gamesPlayed = Object.keys(teamsMap).length;
@@ -47,6 +52,11 @@ export class EventListPage implements OnInit {
 
   onTabChange(tab: 'upcoming' | 'past') {
     this.selectedTab = tab;
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   private splitAndSortEvents() {

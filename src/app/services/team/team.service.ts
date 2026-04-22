@@ -1,12 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import {
   doc,
+  docData,
   Firestore,
   getDoc,
   setDoc,
   arrayUnion,
   updateDoc,
-  onSnapshot,
   query,
   collection,
   where,
@@ -14,7 +14,7 @@ import {
   addDoc,
   arrayRemove, deleteField, deleteDoc
 } from '@angular/fire/firestore';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { WebflowEvent } from 'src/app/models/event';
 import { Team } from 'src/app/models/team';
 
@@ -25,6 +25,7 @@ export class TeamService {
 
   private firestore: Firestore = inject(Firestore);
   public currentTeam: BehaviorSubject<any> = new BehaviorSubject<any>(undefined);
+  private teamSub?: Subscription;
 
   constructor() { }
 
@@ -65,6 +66,8 @@ export class TeamService {
   }
 
   async loadUserTeam(uid: string, eventId: string) {
+      this.teamSub?.unsubscribe();
+      this.teamSub = undefined;
       const userSnap = await getDoc(doc(this.firestore, `users/${uid}`));
       if (!userSnap.exists()) {
         this.currentTeam.next(null);
@@ -73,13 +76,14 @@ export class TeamService {
       const userData: any = userSnap.data();
       const currentTeamCode = userData.teams?.[eventId || ''];
       if (currentTeamCode) {
-        onSnapshot(doc(this.firestore, `teams/${currentTeamCode}`), (doc) => {
-          if (doc.exists()) {
-            this.currentTeam.next(Object.assign(doc.data(), {code: doc.id}) as Team);
-          } else {
-            this.currentTeam.next(null);
-          }
-        })
+        this.teamSub = docData(doc(this.firestore, `teams/${currentTeamCode}`), { idField: 'code' })
+          .subscribe((data: any) => {
+            if (data) {
+              this.currentTeam.next(data as Team);
+            } else {
+              this.currentTeam.next(null);
+            }
+          });
       } else {
         this.currentTeam.next(null);
       }
@@ -117,6 +121,8 @@ export class TeamService {
     });
     await deleteDoc(doc(this.firestore, 'userStats', `${eventId}_${uid}`));
 
+    this.teamSub?.unsubscribe();
+    this.teamSub = undefined;
     this.currentTeam.next(undefined);
   }
 
