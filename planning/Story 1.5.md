@@ -40,3 +40,26 @@ Out of scope
 
     Refactoring to fully use the async pipe everywhere (opportunistic only).
     Firestore query optimisation (separate concern)
+
+
+Response:
+
+Services (onSnapshot → AngularFire):
+  - team.service.ts — loadUserTeam now uses docData + internal teamSub with unsub-before-resub + cleanup on removeUserFromTeam.
+  - inat-data.service.ts — obsWatchByProp returns Observable<number> via collectionData(...).pipe(map(d => d.length)). Dropped
+  shared observationWatch BehaviorSubject (was cross-talking between 3 consumers).
+  - event.service.ts — isUserAMember uses docData + internal memberSub with unsub-before-resub.
+
+  Components (destroy$ + takeUntil):
+  - event-info.page.ts, event-list.page.ts, results.page.ts, teams.page.ts (flattened nested sub with switchMap),
+  verify/teams.page.ts, verify/taxon.page.ts (also cleans up visibilitychange DOM listener).
+
+  Skipped per scope decision:
+  - auth/user/sw-update service-constructor subs — root-provided, app lifetime.
+  - tabs.page.ts — no naked subscribe (template uses async pipe); audit was false-positive.
+
+  Verified: ng build passes. Grep of .subscribe( confirms every component call now uses takeUntil(destroy$) or a stored
+  Subscription.
+
+  Next (manual, per AC): DevTools heap snapshot 20× nav between /event-list and /event/{slug}/info (expect <5MB growth), and WS
+   listener count stays flat on re-entry.
