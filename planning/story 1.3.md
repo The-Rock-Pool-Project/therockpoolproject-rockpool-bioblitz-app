@@ -45,3 +45,26 @@ Out of scope
 
     Role-based access beyond owner/admin (multi-tenant org roles are Phase 3).
     Organiser-only event mutations from the client (Phase 2 admin panel).
+
+Response:
+
+Changed:
+  - firestore.rules — full rewrite. Owner+shape validation for userData, users, observations, teams, events, userStats, teamStats,
+   taxonomyStats. Default deny fallthrough. Cross-doc get(/userData/$(auth.uid)) for inatId/email checks on teams/events.
+  Slicing-based appendedExactly helper prevents list-injection.
+  - firebase.json — added emulator config (port 8080, UI off).
+  - functions/package.json — added @firebase/rules-unit-testing, firebase@10, firebase-tools, mocha, chai, ts-node, tsx devDeps;
+  new test:rules script.
+  - functions/.eslintrc.js — ignore /test/**/*.
+  - functions/test/firestore-rules.test.ts — new. 34 tests, all pass.
+
+  Verified:
+  - npm run test:rules → 34/34 pass (~6s against emulator).
+  - npm run lint → 0 errors (14 pre-existing warnings).
+  - npm run build → clean.
+
+  Run cmd (Java unlinked on this machine):
+  PATH="/usr/local/opt/openjdk/bin:$PATH" npm run test:rules
+
+  Next: manual staging smoke (firebase deploy --only firestore:rules --project staging then golden-path through app). Commit when
+  ready.
