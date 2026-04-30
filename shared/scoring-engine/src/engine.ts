@@ -1,3 +1,36 @@
+/**
+ * Pure scoring engine for The Rock Pool Project's BioBlitz Battle.
+ *
+ * No Firebase, no Angular, no IO — this file is portable TypeScript that runs
+ * byte-identical in both the Cloud Functions backend (during sync aggregation)
+ * and the Angular demo page. It is a direct port of the client's R Shiny
+ * reference application.
+ *
+ *   R reference:
+ *     - league tab module.R:142-162  per-player leaf-prune + dedup
+ *     - league tab module.R:194-263  team aggregation
+ *     - app.R:440-460                Score2.1 join + community-taxon override + 200 fallback
+ *
+ * Public entry point: `scoreObservations(obs, dataset)`.
+ *
+ * Pipeline (per group of observations belonging to the same user, then again
+ * per team across the union of its members' observations):
+ *
+ *   1. Build the set of ancestor taxon IDs across the group's observations.
+ *   2. Drop any observation whose own taxon ID appears in that ancestor set
+ *      (the "leaf prune" — a coarser ID is always covered by a more specific
+ *      sibling/descendant).
+ *   3. Dedup remaining observations by taxon ID — each taxon counts once per
+ *      group regardless of how many times it was recorded.
+ *   4. Sum the points (looked up from the rarity dataset, with a community-
+ *      taxon override and a fallback for unknown taxa).
+ *
+ * The verified branch re-runs the same four steps using the community-taxon
+ * fields instead of the author-taxon fields, and excludes any observation
+ * without a community taxon. Observations contribute to `total` regardless of
+ * community status; only those with a community taxon contribute to `verified`.
+ */
+
 import {
   PrunedEntry,
   RawObservation,
@@ -13,6 +46,17 @@ import {
   UserId,
 } from './types';
 
+/**
+ * Parse iNaturalist's `taxon.ancestry` string into a numeric array.
+ *
+ * iNat returns ancestry as a `/`-separated chain of parent taxon IDs, ordered
+ * root → immediate parent. The taxon itself is NOT included. For example,
+ * Carcinus maenas (47201) has ancestry "48460/1/47120/.../47200" where 47200
+ * is the genus Carcinus.
+ *
+ * Empty/null inputs yield an empty array. Non-numeric segments are dropped
+ * defensively; the live iNat data has never produced any.
+ */
 function parseAncestry(anc: string | null | undefined): TaxonId[] {
   if (!anc) return [];
   const out: TaxonId[] = [];
@@ -23,16 +67,48 @@ function parseAncestry(anc: string | null | undefined): TaxonId[] {
   return out;
 }
 
+/**
+ * Pick the taxon ID to use for the current scoring branch.
+ *
+ * R parity:
+ *   - 'total'    branch → `taxon_id`           (league tab module.R:147, player_dat)
+ *   - 'verified' branch → `community_taxon_id` (league tab module.R:158, com_nodes)
+ *
+ * The cast to `TaxonId` for the verified branch is safe because callers only
+ * route observations into the verified branch after filtering out those with a
+ * null `communityTaxonId` (see `scoreGroup`).
+ */
 function effectiveTaxonId(obs: RawObservation, branch: ScoreBranch): TaxonId {
   return branch === 'verified' ? (obs.communityTaxonId as TaxonId) : obs.taxonId;
 }
 
+/**
+ * Pick the ancestry string to use for the current scoring branch — same
+ * convention as {@link effectiveTaxonId}. Used to build the ancestor set for
+ * leaf pruning.
+ */
 function effectiveAncestry(obs: RawObservation, branch: ScoreBranch): string {
   return branch === 'verified'
     ? (obs.communityTaxonAncestry as string)
     : obs.taxonAncestry;
 }
 
+/**
+ * Decide how many points an observation contributes, mirroring the R reference
+ * verbatim. Quoting `app.R:453-459`:
+ *
+ *     if (!is.na(community_taxon_id))  Score2.1 <- rarity_scores2.1$Score100[match(community_taxon_id, ...)]
+ *     else                              Score2.1 <- rarity_scores2.1$Score100[match(taxon_id, ...)]
+ *     if (no match)                     Score2.1 <- 200
+ *
+ * Order of preference:
+ *   1. `communityTaxonId` if set AND present in the dataset → community-taxon points.
+ *   2. `taxonId` if present in the dataset → author-taxon points.
+ *   3. Fallback (default 200) — flags an unknown taxon for review.
+ *
+ * The `source` field on the returned record tells callers which branch fired,
+ * which the demo UI surfaces as a "(community)" / "(fallback)" tag.
+ */
 function assignPoints(
   obs: RawObservation,
   dataset: ScoringDataset
@@ -46,12 +122,37 @@ function assignPoints(
   return { points: dataset.fallbackUnknown, source: 'fallback' };
 }
 
-// Direct port of league tab module.R:147-162 — leaf prune then dedup.
+/**
+ * Leaf-prune then dedup, the heart of the scoring algorithm.
+ *
+ * R parity (`league tab module.R:147-162`):
+ *
+ *     player_nodes     <- unique(unlist(strsplit(player_dat$taxon_ancestry, "/")))
+ *     player_dat_leaf  <- subset(player_dat, !taxon_id %in% player_nodes)
+ *     player_score     <- sum(subset(player_dat_leaf, !duplicated(taxon_id))$Score2.1, na.rm = TRUE)
+ *
+ * The four steps:
+ *
+ *   1. Build the ancestor set: union of every ancestor ID appearing in any
+ *      observation's effective ancestry string.
+ *   2. Leaf prune: keep an observation only if its own effective taxon ID is
+ *      NOT in that ancestor set. (If a more specific sibling/descendant was
+ *      also recorded, this taxon's ID will appear in that other obs's
+ *      ancestry, and so this coarser obs is dropped.)
+ *   3. Dedup by effective taxon ID, keeping the earliest-observed observation
+ *      so the trace output is deterministic.
+ *   4. Score each survivor via {@link assignPoints} and sum.
+ *
+ * In addition to the score, this returns enough trace information for the
+ * demo UI to explain the result observation by observation: which obs were
+ * pruned, why, and (for `pruned-by-leaf`) which obs covered them.
+ */
 function leafPruneAndDedup(
   obs: readonly RawObservation[],
   dataset: ScoringDataset,
   branch: ScoreBranch
 ): { score: number; kept: ScoredObservation[]; pruned: PrunedEntry[] } {
+  // Step 1 — ancestor set.
   const ancestors = new Set<TaxonId>();
   for (const o of obs) {
     for (const id of parseAncestry(effectiveAncestry(o, branch))) {
@@ -59,11 +160,15 @@ function leafPruneAndDedup(
     }
   }
 
+  // Step 2 — leaf prune.
   const leafObs: RawObservation[] = [];
   const prunedByLeaf: PrunedEntry[] = [];
   for (const o of obs) {
     const tid = effectiveTaxonId(o, branch);
     if (ancestors.has(tid)) {
+      // Trace-only: find an obs whose ancestry contains this taxon ID, so the
+      // demo can render "covered by X". The R algorithm doesn't track this
+      // (it's set-based) — we surface it purely for human readability.
       let covering: RawObservation | null = null;
       for (const other of obs) {
         if (other.id === o.id) continue;
@@ -86,7 +191,10 @@ function leafPruneAndDedup(
     }
   }
 
-  // Stable sort by observedAt, then by obsId for deterministic dedup across ties.
+  // Step 3 — dedup. Sort by `observedAt`, then by `id` to break ties so the
+  // chosen "first" observation is deterministic when two share a timestamp.
+  // R's `!duplicated()` keeps the row that appears first in the data frame;
+  // our explicit sort makes the equivalent ordering reproducible.
   const sorted = [...leafObs].sort((a, b) => {
     if (a.observedAt !== b.observedAt) return a.observedAt < b.observedAt ? -1 : 1;
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -110,6 +218,7 @@ function leafPruneAndDedup(
     }
   }
 
+  // Step 4 — score the survivors.
   const kept: ScoredObservation[] = [];
   let score = 0;
   for (const o of deduped) {
@@ -126,6 +235,19 @@ function leafPruneAndDedup(
   return { score, kept, pruned: [...prunedByLeaf, ...prunedDup] };
 }
 
+/**
+ * Run the algorithm twice over the same group of observations: once for the
+ * `total` branch and once for the `verified` branch.
+ *
+ * The verified branch only sees observations that have a community taxon AND
+ * a community-taxon ancestry resolved (the ancestry is fetched separately,
+ * since iNat doesn't include it on the observation payload — see
+ * {@link RawObservation.communityTaxonAncestry}). Excluded observations are
+ * tagged with `no-community-taxon` so the demo can show why.
+ *
+ * R parity: the verified branch corresponds to `com_score` in
+ * `league tab module.R:158-162` (per-player) and `:225-229` (team).
+ */
 function scoreGroup(
   obs: readonly RawObservation[],
   dataset: ScoringDataset
@@ -156,6 +278,24 @@ function scoreGroup(
   };
 }
 
+/**
+ * Score every observation in the input set, producing per-user, per-team and
+ * per-taxon breakdowns. Pure: same input always produces the same output, no
+ * side effects, no IO.
+ *
+ * Per-team scores are computed over the UNION of the team's members'
+ * observations — the algorithm re-runs leaf prune + dedup at the team level,
+ * which means a team total is NOT the sum of its member totals (R reference:
+ * `league tab module.R:220-221`, `team_dat`).
+ *
+ * Observations without a `teamId` still contribute to per-user and per-taxon
+ * results; they are simply excluded from per-team aggregation.
+ *
+ * @param obs       Observations to score. Order doesn't matter.
+ * @param dataset   Rarity-points lookup (see {@link ScoringDataset}).
+ * @returns         A {@link ScoringResult} carrying the three views plus the
+ *                  dataset version that produced them.
+ */
 export function scoreObservations(
   obs: readonly RawObservation[],
   dataset: ScoringDataset
@@ -164,6 +304,8 @@ export function scoreObservations(
   const perTeam = new Map<TeamId, ScoreBreakdown>();
   const perTaxon = new Map<TaxonId, TaxonAggregate>();
 
+  // Group by user and team independently. A single observation may end up in
+  // both groupings (or in user-only if `teamId` is null).
   const byUser = new Map<UserId, RawObservation[]>();
   const byTeam = new Map<TeamId, RawObservation[]>();
   for (const o of obs) {
@@ -187,6 +329,8 @@ export function scoreObservations(
     perUser.set(userId, scoreGroup(userObs, dataset));
   }
 
+  // Team aggregation also feeds the per-taxon view: a kept observation at the
+  // team level is the canonical "this taxon scored for this team" entry.
   for (const [teamId, teamObs] of byTeam) {
     const breakdown = scoreGroup(teamObs, dataset);
     perTeam.set(teamId, breakdown);
@@ -197,7 +341,9 @@ export function scoreObservations(
     }
   }
 
-  // If an obs has no team, still reflect it in perTaxon via user-level kept set.
+  // Fall back to user-level kept observations for taxa belonging to teamless
+  // observations — without this, those taxa would be missing from perTaxon
+  // entirely.
   for (const [, breakdown] of perUser) {
     for (const k of breakdown.kept) {
       if (!perTaxon.has(k.taxonId)) {
