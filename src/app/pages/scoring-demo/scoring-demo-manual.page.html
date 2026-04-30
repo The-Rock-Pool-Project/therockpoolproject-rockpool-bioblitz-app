@@ -1,0 +1,170 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/scoring-demo"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Manual Builder</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding scoring-demo">
+  <section class="intro">
+    <h2>Manual observation builder</h2>
+    <p>
+      Build an arbitrary observation set against the live
+      <code>rarity_scores2.1</code> dataset
+      (<span *ngIf="liveDataset">{{ liveDataset.lookup.size | number }} taxa</span>).
+      Search for iNaturalist taxa by name, common name or ID; picking a taxon
+      auto-fills its ancestry where available.
+    </p>
+  </section>
+
+  <section class="dataset-status" *ngIf="!liveDataset || liveDatasetError">
+    <p *ngIf="!liveDataset && !liveDatasetError" class="muted">Loading rarity_scores.json…</p>
+    <p *ngIf="liveDatasetError" class="fail">
+      Error loading dataset: {{ liveDatasetError }}
+    </p>
+  </section>
+
+  <section class="builder">
+    <div class="builder-row" *ngFor="let row of builderRows; let i = index">
+      <div class="row-header">
+        <strong>Row {{ i + 1 }}</strong>
+        <ion-button size="small" fill="clear" color="danger" (click)="removeBuilderRow(i)">
+          Remove
+        </ion-button>
+      </div>
+      <div class="fields">
+        <div class="taxon-picker">
+          <ion-label position="stacked">Taxon</ion-label>
+          <div *ngIf="row.taxonLabel" class="taxon-chip">
+            <strong>{{ row.taxonLabel }}</strong>
+            <small>id {{ row.taxonId }} · ancestry {{ row.taxonAncestry || '—' }}</small>
+            <ion-button size="small" fill="clear" (click)="clearTaxon(row)">Change</ion-button>
+          </div>
+          <ng-container *ngIf="!row.taxonLabel">
+            <ion-input
+              [value]="row.taxonQuery"
+              (ionInput)="onTaxonQueryChange(row, $event)"
+              placeholder="Search by name, common name, or taxon id">
+            </ion-input>
+            <ul class="typeahead" *ngIf="row.taxonResults.length > 0">
+              <li *ngFor="let hit of row.taxonResults" (click)="pickTaxon(row, hit)">
+                <strong>{{ hit.commonName || hit.name }}</strong>
+                <small *ngIf="hit.commonName"> ({{ hit.name }})</small>
+                <span class="meta">
+                  id {{ hit.taxonId }} · {{ hit.points }} pts
+                  <span *ngIf="!hit.ancestry" class="warn"> · no ancestry</span>
+                </span>
+              </li>
+            </ul>
+            <p *ngIf="row.taxonQuery.length >= 2 && row.taxonResults.length === 0" class="muted">
+              No matches.
+            </p>
+          </ng-container>
+        </div>
+
+        <div class="taxon-picker">
+          <ion-label position="stacked">Community taxon (optional)</ion-label>
+          <div *ngIf="row.communityTaxonLabel" class="taxon-chip">
+            <strong>{{ row.communityTaxonLabel }}</strong>
+            <small>id {{ row.communityTaxonId }} · ancestry {{ row.communityTaxonAncestry || '—' }}</small>
+            <ion-button size="small" fill="clear" (click)="clearCommunity(row)">Change</ion-button>
+          </div>
+          <ng-container *ngIf="!row.communityTaxonLabel">
+            <ion-input
+              [value]="row.communityQuery"
+              (ionInput)="onCommunityQueryChange(row, $event)"
+              placeholder="Leave blank if unverified">
+            </ion-input>
+            <ul class="typeahead" *ngIf="row.communityResults.length > 0">
+              <li *ngFor="let hit of row.communityResults" (click)="pickCommunity(row, hit)">
+                <strong>{{ hit.commonName || hit.name }}</strong>
+                <small *ngIf="hit.commonName"> ({{ hit.name }})</small>
+                <span class="meta">id {{ hit.taxonId }} · {{ hit.points }} pts</span>
+              </li>
+            </ul>
+          </ng-container>
+        </div>
+
+        <ion-item>
+          <ion-label position="stacked">User</ion-label>
+          <ion-input [(ngModel)]="row.userId"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Team</ion-label>
+          <ion-input [(ngModel)]="row.teamId"></ion-input>
+        </ion-item>
+      </div>
+    </div>
+
+    <div class="builder-actions">
+      <ion-button (click)="addBuilderRow()" fill="outline">Add row</ion-button>
+      <ion-button (click)="runBuilder()" color="primary">Compute score</ion-button>
+    </div>
+
+    <p *ngIf="builderError" class="fail">{{ builderError }}</p>
+
+    <ng-container *ngIf="builderResult">
+      <div class="results-block">
+        <h5>Per-user</h5>
+        <div class="score-card" *ngFor="let row of breakdownEntries(builderResult.perUser)">
+          <div class="score-head">{{ row.key }}</div>
+          <div class="score-metrics">
+            <div class="metric">
+              <span class="metric-label">total</span>
+              <strong class="metric-value">{{ row.value.total }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">verified</span>
+              <strong class="metric-value">{{ row.value.verified }}</strong>
+            </div>
+          </div>
+          <div class="score-kept" *ngIf="row.value.kept.length > 0">
+            <span class="kept-label">kept:</span>
+            <span *ngFor="let k of row.value.kept" class="kept-chip">
+              {{ taxonLabel(k.taxonId) }} +{{ k.points }}
+              <small *ngIf="k.source === 'communityTaxon'">(community)</small>
+              <small *ngIf="k.source === 'fallback'">(fallback)</small>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-block">
+        <h5>Per-team</h5>
+        <div class="score-card" *ngFor="let row of breakdownEntries(builderResult.perTeam)">
+          <div class="score-head">{{ row.key }}</div>
+          <div class="score-metrics">
+            <div class="metric">
+              <span class="metric-label">total</span>
+              <strong class="metric-value">{{ row.value.total }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">verified</span>
+              <strong class="metric-value">{{ row.value.verified }}</strong>
+            </div>
+          </div>
+          <div class="score-kept" *ngIf="row.value.kept.length > 0">
+            <span class="kept-label">kept:</span>
+            <span *ngFor="let k of row.value.kept" class="kept-chip">
+              {{ taxonLabel(k.taxonId) }} +{{ k.points }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="trace" *ngIf="breakdownEntries(builderResult.perTeam).length > 0">
+        <h5>Prune trace (team level)</h5>
+        <ul>
+          <li *ngFor="let p of breakdownEntries(builderResult.perTeam)[0].value.pruned">
+            <code>{{ p.obsId }}</code> ({{ p.branch }}) — {{ describeReason(p.reason) }}
+          </li>
+          <li *ngIf="breakdownEntries(builderResult.perTeam)[0].value.pruned.length === 0" class="muted">
+            No observations pruned.
+          </li>
+        </ul>
+      </div>
+    </ng-container>
+  </section>
+</ion-content>

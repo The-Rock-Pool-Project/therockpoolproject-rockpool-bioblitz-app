@@ -1,0 +1,67 @@
+{
+  "description": "R-parity fixture for scoring engine. Expected totals hand-computed by tracing league tab module.R:147-162 over the synthetic taxonomy. When the client's R app is runnable locally, re-run against rarity_scores2.1.RData with these same taxon IDs + ancestries to verify byte-identical output.",
+  "taxonomy": {
+    "1": {"name": "Animalia"},
+    "10": {"name": "Crustacea"},
+    "20": {"name": "Mollusca"},
+    "30": {"name": "Plantae"},
+    "40": {"name": "Fish"},
+    "100": {"name": "Crab"},
+    "101": {"name": "Shore crab"},
+    "102": {"name": "Velvet swimming crab"},
+    "110": {"name": "Lobster"},
+    "111": {"name": "Common lobster"},
+    "200": {"name": "Snail"},
+    "210": {"name": "Limpet"},
+    "300": {"name": "Seaweed"},
+    "400": {"name": "Blenny"}
+  },
+  "dataset": {
+    "datasetVersion": "r-parity-v1",
+    "fallbackUnknown": 200,
+    "rows": [
+      {"taxonId": 100, "points": 5},
+      {"taxonId": 101, "points": 15},
+      {"taxonId": 102, "points": 20},
+      {"taxonId": 110, "points": 10},
+      {"taxonId": 111, "points": 18},
+      {"taxonId": 200, "points": 10},
+      {"taxonId": 210, "points": 12},
+      {"taxonId": 300, "points": 7},
+      {"taxonId": 400, "points": 30}
+    ]
+  },
+  "observations": [
+    {"id": "o1", "userId": "userA", "teamId": "team1", "taxonId": 101, "taxonAncestry": "1/10/100", "communityTaxonId": 101, "communityTaxonAncestry": "1/10/100", "observedAt": "2026-04-01T10:01:00Z"},
+    {"id": "o2", "userId": "userA", "teamId": "team1", "taxonId": 100, "taxonAncestry": "1/10", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:02:00Z"},
+    {"id": "o3", "userId": "userA", "teamId": "team1", "taxonId": 200, "taxonAncestry": "1/20", "communityTaxonId": 200, "communityTaxonAncestry": "1/20", "observedAt": "2026-04-01T10:03:00Z"},
+    {"id": "o4", "userId": "userA", "teamId": "team1", "taxonId": 200, "taxonAncestry": "1/20", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:04:00Z"},
+    {"id": "o5", "userId": "userA", "teamId": "team1", "taxonId": 300, "taxonAncestry": "1/30", "communityTaxonId": 300, "communityTaxonAncestry": "1/30", "observedAt": "2026-04-01T10:05:00Z"},
+    {"id": "o6", "userId": "userB", "teamId": "team1", "taxonId": 101, "taxonAncestry": "1/10/100", "communityTaxonId": 101, "communityTaxonAncestry": "1/10/100", "observedAt": "2026-04-01T10:06:00Z"},
+    {"id": "o7", "userId": "userB", "teamId": "team1", "taxonId": 111, "taxonAncestry": "1/10/110", "communityTaxonId": 111, "communityTaxonAncestry": "1/10/110", "observedAt": "2026-04-01T10:07:00Z"},
+    {"id": "o8", "userId": "userB", "teamId": "team1", "taxonId": 110, "taxonAncestry": "1/10", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:08:00Z"},
+    {"id": "o9", "userId": "userB", "teamId": "team1", "taxonId": 210, "taxonAncestry": "1/20", "communityTaxonId": 210, "communityTaxonAncestry": "1/20", "observedAt": "2026-04-01T10:09:00Z"},
+    {"id": "o10", "userId": "userB", "teamId": "team1", "taxonId": 400, "taxonAncestry": "1/40", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:10:00Z"},
+    {"id": "o11", "userId": "userC", "teamId": "team2", "taxonId": 102, "taxonAncestry": "1/10/100", "communityTaxonId": 102, "communityTaxonAncestry": "1/10/100", "observedAt": "2026-04-01T10:11:00Z"},
+    {"id": "o12", "userId": "userC", "teamId": "team2", "taxonId": 100, "taxonAncestry": "1/10", "communityTaxonId": 101, "communityTaxonAncestry": "1/10/100", "observedAt": "2026-04-01T10:12:00Z"},
+    {"id": "o13", "userId": "userC", "teamId": "team2", "taxonId": 200, "taxonAncestry": "1/20", "communityTaxonId": 200, "communityTaxonAncestry": "1/20", "observedAt": "2026-04-01T10:13:00Z"},
+    {"id": "o14", "userId": "userC", "teamId": "team2", "taxonId": 99999, "taxonAncestry": "1/99", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:14:00Z"},
+    {"id": "o15", "userId": "userA", "teamId": "team1", "taxonId": 400, "taxonAncestry": "1/40", "communityTaxonId": 400, "communityTaxonAncestry": "1/40", "observedAt": "2026-04-01T10:15:00Z"},
+    {"id": "o16", "userId": "userC", "teamId": "team2", "taxonId": 101, "taxonAncestry": "1/10/100", "communityTaxonId": 101, "communityTaxonAncestry": "1/10/100", "observedAt": "2026-04-01T10:16:00Z"},
+    {"id": "o17", "userId": "userC", "teamId": "team2", "taxonId": 100, "taxonAncestry": "1/10", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:17:00Z"},
+    {"id": "o18", "userId": "userA", "teamId": "team1", "taxonId": 111, "taxonAncestry": "1/10/110", "communityTaxonId": 111, "communityTaxonAncestry": "1/10/110", "observedAt": "2026-04-01T10:18:00Z"},
+    {"id": "o19", "userId": "userA", "teamId": "team1", "taxonId": 110, "taxonAncestry": "1/10", "communityTaxonId": null, "communityTaxonAncestry": null, "observedAt": "2026-04-01T10:19:00Z"},
+    {"id": "o20", "userId": "userB", "teamId": "team1", "taxonId": 300, "taxonAncestry": "1/30", "communityTaxonId": 300, "communityTaxonAncestry": "1/30", "observedAt": "2026-04-01T10:20:00Z"}
+  ],
+  "expected": {
+    "perUser": {
+      "userA": {"total": 80, "verified": 80, "keptCount": 5, "keptVerifiedCount": 5},
+      "userB": {"total": 82, "verified": 52, "keptCount": 5, "keptVerifiedCount": 4},
+      "userC": {"total": 245, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
+    },
+    "perTeam": {
+      "team1": {"total": 92, "verified": 92, "keptCount": 6, "keptVerifiedCount": 6},
+      "team2": {"total": 245, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
+    }
+  }
+}

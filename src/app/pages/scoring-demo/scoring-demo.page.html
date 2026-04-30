@@ -1,0 +1,142 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Scoring Demo</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding scoring-demo">
+  <section class="intro">
+    <h2>Scoring Engine Sign-Off</h2>
+    <p>
+      This page runs the production <code>scoreObservations()</code> engine against
+      fixed scenarios from the scoring specification and R reference. Every
+      scenario below is computed live — no mocks, no stored results. Once the
+      client confirms the outputs match expected, this engine + dataset version
+      is tagged for release.
+    </p>
+    <ion-button routerLink="manual" color="primary" fill="outline">
+      Open manual builder
+      <ion-icon name="arrow-forward-outline" slot="end"></ion-icon>
+    </ion-button>
+  </section>
+
+  <section class="dataset-status">
+    <h3>Live dataset</h3>
+    <p *ngIf="!liveDataset && !liveDatasetError" class="muted">Loading rarity_scores.json…</p>
+    <p *ngIf="liveDatasetError" class="fail">
+      Error loading dataset: {{ liveDatasetError }}
+    </p>
+    <ul *ngIf="liveDataset">
+      <li><strong>Version:</strong> {{ liveDataset.datasetVersion }}</li>
+      <li><strong>Taxa:</strong> {{ liveDataset.lookup.size | number }}</li>
+      <li><strong>Unknown-taxon fallback:</strong> {{ liveDataset.fallbackUnknown }}</li>
+    </ul>
+  </section>
+
+  <section class="presets">
+    <h3>Preset scenarios</h3>
+    <p class="muted">
+      Each preset uses real iNaturalist taxa and live points from
+      <code>rarity_scores2.1</code>. Parent "crab" observations are the species'
+      genus (derived from iNat ancestry), which is what a participant would
+      record when they know it's a crab but can't ID the species.
+    </p>
+
+    <div *ngIf="presetMissing.length > 0" class="fail">
+      Dataset is missing one or more demo species, so presets can't be built:
+      <ul><li *ngFor="let m of presetMissing">{{ m }}</li></ul>
+    </div>
+
+    <article *ngFor="let pr of presetResults" class="scenario">
+      <header>
+        <h4>{{ pr.scenario.title }}</h4>
+        <p class="spec-ref"><code>{{ pr.scenario.specRef }}</code></p>
+        <p class="desc">{{ pr.scenario.description }}</p>
+      </header>
+
+      <div class="obs-list">
+        <h5>Observations</h5>
+        <div class="obs-card" *ngFor="let o of pr.scenario.observations">
+          <div class="obs-head">
+            <code>{{ o.id }}</code>
+            <span class="obs-who">{{ o.userId }} · {{ o.teamId }}</span>
+          </div>
+          <div class="obs-row">
+            <span class="obs-label">Taxon</span>
+            <span class="obs-value">{{ taxonName(o.taxonId) }} <small>[{{ o.taxonId }}]</small></span>
+          </div>
+          <div class="obs-row">
+            <span class="obs-label">Community</span>
+            <span class="obs-value" *ngIf="o.communityTaxonId as cid">
+              {{ taxonName(cid) }} <small>[{{ cid }}]</small>
+            </span>
+            <span class="obs-value muted" *ngIf="!o.communityTaxonId">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-block">
+        <h5>Per-user</h5>
+        <div class="score-card" *ngFor="let row of breakdownEntries(pr.result.perUser)">
+          <div class="score-head">{{ row.key }}</div>
+          <div class="score-metrics">
+            <div class="metric">
+              <span class="metric-label">total</span>
+              <strong class="metric-value">{{ row.value.total }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">verified</span>
+              <strong class="metric-value">{{ row.value.verified }}</strong>
+            </div>
+          </div>
+          <div class="score-kept" *ngIf="row.value.kept.length > 0">
+            <span class="kept-label">kept:</span>
+            <span *ngFor="let k of row.value.kept" class="kept-chip">
+              {{ taxonName(k.taxonId) }} +{{ k.points }}
+              <small *ngIf="k.source === 'communityTaxon'">(community)</small>
+              <small *ngIf="k.source === 'fallback'">(fallback)</small>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-block">
+        <h5>Per-team</h5>
+        <div class="score-card" *ngFor="let row of breakdownEntries(pr.result.perTeam)">
+          <div class="score-head">{{ row.key }}</div>
+          <div class="score-metrics">
+            <div class="metric">
+              <span class="metric-label">total</span>
+              <strong class="metric-value">{{ row.value.total }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">verified</span>
+              <strong class="metric-value">{{ row.value.verified }}</strong>
+            </div>
+          </div>
+          <div class="score-kept" *ngIf="row.value.kept.length > 0">
+            <span class="kept-label">kept:</span>
+            <span *ngFor="let k of row.value.kept" class="kept-chip">
+              {{ taxonName(k.taxonId) }} +{{ k.points }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="trace">
+        <h5>Prune trace</h5>
+        <ul>
+          <li *ngFor="let p of pr.result.perTeam.get('team1')?.pruned || []">
+            <code>{{ p.obsId }}</code> ({{ p.branch }}) — {{ describeReason(p.reason) }}
+          </li>
+          <li *ngIf="!(pr.result.perTeam.get('team1')?.pruned?.length)" class="muted">No observations pruned.</li>
+        </ul>
+      </div>
+
+    </article>
+  </section>
+
+</ion-content>

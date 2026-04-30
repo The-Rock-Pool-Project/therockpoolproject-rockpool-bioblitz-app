@@ -2,6 +2,7 @@ import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { NgModule } from '@angular/core';
 import { userDataGuard } from './guards/user-data.guard';
+import { adminGuard } from './guards/admin.guard';
 import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
@@ -72,6 +73,11 @@ export const routes: Routes = [
   {
     path: 'event/:event/results',
     loadChildren: () => import('./pages/results/results.module').then(m => m.ResultsPageModule)
+  },
+  {
+    path: 'scoring-demo',
+    ...(!isFake && { canActivate: [AuthGuard, adminGuard], data: { authGuardPipe: redirectToLogin } }),
+    loadChildren: () => import('./pages/scoring-demo/scoring-demo.module').then(m => m.ScoringDemoPageModule)
   }
 ];
 

@@ -23,6 +23,9 @@
     "resolveJsonModule": true,
     "esModuleInterop":   true,
     "allowSyntheticDefaultImports": true,
+    "paths": {
+      "@rpp/scoring-engine": ["shared/scoring-engine/src/index.ts"]
+    },
     "lib": [
       "es2018",
       "dom"

@@ -1,0 +1,233 @@
+import { strict as assert } from 'node:assert';
+import { describe, it } from 'node:test';
+
+import {
+  loadDatasetFromJson,
+  RawObservation,
+  scoreObservations,
+  ScoringDataset,
+} from '../src';
+
+// Synthetic taxonomy for tests. Mirrors spec html:100-137 scenarios.
+//   Animalia (1)
+//   ├─ Crustacea (10)
+//   │   └─ Crab (100)
+//   │       ├─ Shore crab (101)
+//   │       └─ Velvet swimming crab (102)
+//   ├─ Mollusca (20)
+//   │   └─ Snail (200)
+//   └─ Plantae (30)
+//       └─ Seaweed (300)
+const ANC = {
+  crab: '1/10',
+  shoreCrab: '1/10/100',
+  velvetSwimmingCrab: '1/10/100',
+  snail: '1/20',
+  seaweed: '1/30',
+};
+const TID = {
+  crab: 100,
+  shoreCrab: 101,
+  velvetSwimmingCrab: 102,
+  snail: 200,
+  seaweed: 300,
+};
+
+const PTS = {
+  [TID.crab]: 5,
+  [TID.shoreCrab]: 15,
+  [TID.velvetSwimmingCrab]: 20,
+  [TID.snail]: 10,
+  [TID.seaweed]: 7,
+};
+
+function makeDataset(fallback = 200): ScoringDataset {
+  const rows = Object.entries(PTS).map(([id, pts]) => ({
+    taxonId: Number(id),
+    points: pts,
+  }));
+  return loadDatasetFromJson(rows, 'test-v1', fallback);
+}
+
+// Default fields for building an observation; spread + override per test.
+function obs(o: Partial<RawObservation> & { id: string; taxonId: number; taxonAncestry: string }): RawObservation {
+  return {
+    userId: o.userId ?? 'userA',
+    teamId: o.teamId ?? null,
+    communityTaxonId: o.communityTaxonId ?? null,
+    communityTaxonAncestry: o.communityTaxonAncestry ?? null,
+    observedAt: o.observedAt ?? '2026-04-01T10:00:00Z',
+    ...o,
+  };
+}
+
+describe('scoreObservations — spec scenarios (html:112-137)', () => {
+  const dataset = makeDataset();
+
+  it('Scenario 1: Crab then Shore crab by same user → only Shore crab counts', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: TID.crab, taxonAncestry: ANC.crab, observedAt: '2026-04-01T10:00:00Z' }),
+      obs({ id: 'o2', taxonId: TID.shoreCrab, taxonAncestry: ANC.shoreCrab, observedAt: '2026-04-01T10:05:00Z' }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept.length, 1);
+    assert.equal(u.kept[0].taxonId, TID.shoreCrab);
+    const prunedCrab = u.pruned.find((p) => p.obsId === 'o1' && p.branch === 'total');
+    assert.ok(prunedCrab, 'Crab should be pruned in total branch');
+    assert.equal(prunedCrab!.reason.kind, 'pruned-by-leaf');
+    if (prunedCrab!.reason.kind === 'pruned-by-leaf') {
+      assert.equal(prunedCrab!.reason.coveringTaxonId, TID.shoreCrab);
+      assert.equal(prunedCrab!.reason.coveringObsId, 'o2');
+    }
+  });
+
+  it('Scenario 2: Shore crab + Velvet swimming crab (different leaves, shared parent) → both count', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: TID.shoreCrab, taxonAncestry: ANC.shoreCrab }),
+      obs({ id: 'o2', taxonId: TID.velvetSwimmingCrab, taxonAncestry: ANC.velvetSwimmingCrab }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab] + PTS[TID.velvetSwimmingCrab]);
+    assert.equal(u.kept.length, 2);
+  });
+
+  it('Scenario 3: Crab + Shore crab + Snail → Shore crab + Snail', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: TID.crab, taxonAncestry: ANC.crab }),
+      obs({ id: 'o2', taxonId: TID.shoreCrab, taxonAncestry: ANC.shoreCrab }),
+      obs({ id: 'o3', taxonId: TID.snail, taxonAncestry: ANC.snail }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab] + PTS[TID.snail]);
+    assert.equal(u.kept.length, 2);
+    assert.ok(u.kept.every((k) => k.taxonId !== TID.crab));
+  });
+
+  it('Scenario 4: Crab + Seaweed + Snail → all three count (distinct branches)', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: TID.crab, taxonAncestry: ANC.crab }),
+      obs({ id: 'o2', taxonId: TID.seaweed, taxonAncestry: ANC.seaweed }),
+      obs({ id: 'o3', taxonId: TID.snail, taxonAncestry: ANC.snail }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.crab] + PTS[TID.seaweed] + PTS[TID.snail]);
+    assert.equal(u.kept.length, 3);
+  });
+});
+
+describe('scoreObservations — algorithm edge cases', () => {
+  const dataset = makeDataset();
+
+  it('Dedup: same taxon twice by same user → one kept, second tagged duplicate-taxon', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: TID.snail, taxonAncestry: ANC.snail, observedAt: '2026-04-01T10:00:00Z' }),
+      obs({ id: 'o2', taxonId: TID.snail, taxonAncestry: ANC.snail, observedAt: '2026-04-01T10:05:00Z' }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.snail]);
+    assert.equal(u.kept.length, 1);
+    assert.equal(u.kept[0].obsId, 'o1');
+    const dup = u.pruned.find((p) => p.obsId === 'o2' && p.branch === 'total');
+    assert.ok(dup);
+    assert.equal(dup!.reason.kind, 'duplicate-taxon');
+    if (dup!.reason.kind === 'duplicate-taxon') {
+      assert.equal(dup!.reason.firstObsId, 'o1');
+    }
+  });
+
+  it('Team aggregation: userA Crab + userB Shore crab → team total only counts Shore crab', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'oA',
+        userId: 'userA',
+        teamId: 'team1',
+        taxonId: TID.crab,
+        taxonAncestry: ANC.crab,
+      }),
+      obs({
+        id: 'oB',
+        userId: 'userB',
+        teamId: 'team1',
+        taxonId: TID.shoreCrab,
+        taxonAncestry: ANC.shoreCrab,
+      }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const team = result.perTeam.get('team1')!;
+    assert.equal(team.total, PTS[TID.shoreCrab]);
+    // Per-user totals still count their own obs pre-team-prune.
+    assert.equal(result.perUser.get('userA')!.total, PTS[TID.crab]);
+    assert.equal(result.perUser.get('userB')!.total, PTS[TID.shoreCrab]);
+  });
+
+  it('Verified branch: obs with communityTaxonId=null excluded, flagged no-community-taxon', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: TID.shoreCrab,
+        taxonAncestry: ANC.shoreCrab,
+        communityTaxonId: null,
+      }),
+      obs({
+        id: 'o2',
+        taxonId: TID.snail,
+        taxonAncestry: ANC.snail,
+        communityTaxonId: TID.snail,
+        communityTaxonAncestry: ANC.snail,
+      }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab] + PTS[TID.snail]);
+    assert.equal(u.verified, PTS[TID.snail]);
+    const ncf = u.pruned.find((p) => p.obsId === 'o1' && p.branch === 'verified');
+    assert.ok(ncf);
+    assert.equal(ncf!.reason.kind, 'no-community-taxon');
+  });
+
+  it('Community taxon points override author taxon points (app.R:453-459 parity)', () => {
+    // Author IDd as Crab (5 pts) but community says Shore crab (15 pts).
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: TID.crab,
+        taxonAncestry: ANC.crab,
+        communityTaxonId: TID.shoreCrab,
+        communityTaxonAncestry: ANC.shoreCrab,
+      }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept[0].source, 'communityTaxon');
+    assert.equal(u.kept[0].points, PTS[TID.shoreCrab]);
+    // Verified branch uses communityTaxonId directly.
+    assert.equal(u.verified, PTS[TID.shoreCrab]);
+    assert.equal(u.keptVerified[0].taxonId, TID.shoreCrab);
+  });
+
+  it('Unknown taxon → fallbackUnknown (200) applied, source=fallback, still counted', () => {
+    const observations: RawObservation[] = [
+      obs({ id: 'o1', taxonId: 99999, taxonAncestry: '1/99' }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+    assert.equal(u.kept[0].points, 200);
+  });
+
+  it('Empty input → empty result, no crash', () => {
+    const result = scoreObservations([], makeDataset());
+    assert.equal(result.perUser.size, 0);
+    assert.equal(result.perTeam.size, 0);
+    assert.equal(result.perTaxon.size, 0);
+    assert.equal(result.datasetVersion, 'test-v1');
+  });
+});
