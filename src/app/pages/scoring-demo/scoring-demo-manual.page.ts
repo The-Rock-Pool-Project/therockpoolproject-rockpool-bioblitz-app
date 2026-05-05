@@ -136,10 +136,6 @@ export class ScoringDemoManualPage implements OnInit {
         this.builderError = `Row ${i + 1}: taxon required.`;
         return;
       }
-      if (!r.taxonAncestry.trim()) {
-        this.builderError = `Row ${i + 1}: ancestry required. Pick a taxon that has ancestry, or fill manually.`;
-        return;
-      }
       if (!r.userId.trim()) {
         this.builderError = `Row ${i + 1}: user required.`;
         return;

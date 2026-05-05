@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rock Pool Project — Standalone Scoring Demo</title>
+  <style>
+    :root {
+      --fg: #1c2233;
+      --muted: #707788;
+      --accent: #3880ff;
+      --danger: #d33b4e;
+      --ok: #1f9a5b;
+      --border: rgba(0, 0, 0, 0.1);
+      --bg: #f7f8fa;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--fg);
+      background: var(--bg);
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 4rem;
+    }
+    h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
+    h2 { margin: 0 0 0.6rem; font-size: 1.05rem; color: var(--accent); }
+    h3 {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    p { margin: 0.4rem 0 0.8rem; }
+    p.muted { color: var(--muted); font-size: 0.9rem; }
+    p.fail { color: var(--danger); }
+    code {
+      background: rgba(0,0,0,0.06);
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 0.9em;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      margin: 1rem 0;
+    }
+    .dataset-status ul { margin: 0; padding-left: 1.1rem; }
+    .builder-row {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.6rem 0.7rem;
+      margin: 0.6rem 0;
+      background: #fdfdfd;
+    }
+    .row-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.4rem;
+    }
+    .row-header strong { color: var(--fg); }
+    label.field {
+      display: block;
+      margin: 0.5rem 0;
+    }
+    label.field span.label-text {
+      display: block;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.15rem;
+    }
+    input[type="text"], input[type="search"] {
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font: inherit;
+      background: #fff;
+    }
+    input:focus { outline: 2px solid rgba(56,128,255,0.3); border-color: var(--accent); }
+    .pick-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0.4rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: rgba(56,128,255,0.07);
+    }
+    .pick-chip strong { font-size: 0.95rem; }
+    .pick-chip small {
+      color: var(--muted);
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .pick-chip button {
+      align-self: flex-start;
+      margin-top: 0.3rem;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 3px;
+      padding: 1px 8px;
+      font: inherit;
+      cursor: pointer;
+    }
+    ul.typeahead {
+      list-style: none;
+      margin: 0.2rem 0 0;
+      padding: 0;
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #fff;
+    }
+    ul.typeahead li {
+      padding: 0.4rem 0.55rem;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+    ul.typeahead li:last-child { border-bottom: none; }
+    ul.typeahead li:hover { background: rgba(56,128,255,0.08); }
+    ul.typeahead li small { color: var(--muted); font-style: italic; }
+    ul.typeahead li .meta { color: var(--muted); font-size: 0.8rem; display: block; }
+    ul.typeahead li .warn { color: #c98000; }
+    .actions { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+    button.btn {
+      font: inherit;
+      padding: 0.45rem 0.9rem;
+      border-radius: 5px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+    button.btn.ghost { background: transparent; color: var(--accent); }
+    button.btn.danger { background: transparent; color: var(--danger); border-color: transparent; }
+    .score-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.6rem 0.8rem;
+      margin: 0.4rem 0;
+      background: #fff;
+    }
+    .score-head { font-weight: 600; margin-bottom: 0.4rem; }
+    .score-metrics { display: flex; gap: 1.5rem; margin-bottom: 0.5rem; }
+    .metric { display: flex; flex-direction: column; gap: 0.1rem; }
+    .metric-label { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); }
+    .metric-value { font-size: 1.4rem; line-height: 1; color: var(--accent); }
+    .kept-chip {
+      display: inline-block;
+      padding: 1px 8px;
+      margin: 0.1rem 0.2rem 0.1rem 0;
+      border-radius: 10px;
+      background: rgba(31,154,91,0.15);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+    .kept-chip small { color: #555; }
+    .trace ul { margin: 0; padding-left: 1.1rem; }
+    .trace li { font-size: 0.88rem; margin: 0.15rem 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Rock Pool Project — Standalone Scoring Demo</h1>
+  <p class="muted">
+    Run the production scoring engine locally, against the live
+    <code>rarity_scores2.1</code> dataset, in any modern browser. No Angular,
+    no build step beyond <code>node scripts/build-static-demo.js</code>. The
+    engine code lives in <code>engine.mjs</code> and is byte-identical to the
+    code that runs inside the Cloud Function and Angular app.
+  </p>
+
+  <section class="dataset-status">
+    <h2>Dataset</h2>
+    <p id="dataset-loading" class="muted">Loading rarity_scores.json…</p>
+    <p id="dataset-error" class="fail" hidden></p>
+    <ul id="dataset-summary" hidden>
+      <li><strong>Version:</strong> <span id="ds-version"></span></li>
+      <li><strong>Searchable taxa:</strong> <span id="ds-count"></span></li>
+      <li><strong>Unknown-taxon fallback:</strong> <span id="ds-fallback"></span></li>
+    </ul>
+    <p class="muted" id="dataset-note" hidden>
+      Note: search shows only species-level taxa with ancestry data
+      (~20,000 of <span id="ds-count-total"></span>). Higher-level taxa
+      (genera, families, orders) are hidden because the local dataset
+      doesn't carry their ancestry. The production app receives ancestry
+      from iNaturalist on every observation, so this limitation is
+      demo-only.
+    </p>
+  </section>
+
+  <section>
+    <h2>Manual observation builder</h2>
+    <p class="muted">
+      Each row = one iNaturalist observation. Search a taxon by name or ID;
+      picking it auto-fills the ancestry from the dataset. Press
+      <strong>Compute score</strong> to run <code>scoreObservations()</code>.
+    </p>
+    <div id="builder-rows"></div>
+    <div class="actions">
+      <button class="btn ghost" id="add-row">Add row</button>
+      <button class="btn" id="compute">Compute score</button>
+    </div>
+    <p id="builder-error" class="fail" hidden></p>
+  </section>
+
+  <section id="results-section" hidden>
+    <h2>Result</h2>
+    <h3>Per-user</h3>
+    <div id="per-user"></div>
+    <h3>Per-team</h3>
+    <div id="per-team"></div>
+    <div class="trace">
+      <h3>Prune trace (team-level)</h3>
+      <ul id="prune-trace"></ul>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { loadDatasetFromFile, scoreObservations } from './engine.mjs';
+
+// ---------------------------------------------------------------------------
+// Dataset bootstrap
+// ---------------------------------------------------------------------------
+
+let dataset = null;       // ScoringDataset (engine input)
+let rowsById = new Map(); // taxonId -> raw DatasetRow (for name/ancestry lookup)
+let rowsList = [];        // raw rows (for naive linear typeahead search)
+
+(async function loadDataset() {
+  try {
+    const file = await fetch('./rarity_scores.json').then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+    dataset = loadDatasetFromFile(file);
+    rowsList = file.rows;
+    rowsById = new Map(file.rows.map((r) => [r.taxonId, r]));
+
+    const withAncestry = file.rows.filter((r) => r.ancestry).length;
+    document.getElementById('dataset-loading').hidden = true;
+    document.getElementById('ds-version').textContent = file.datasetVersion;
+    document.getElementById('ds-count').textContent =
+      withAncestry.toLocaleString();
+    document.getElementById('ds-count-total').textContent =
+      file.rows.length.toLocaleString();
+    document.getElementById('ds-fallback').textContent = file.fallbackUnknown;
+    document.getElementById('dataset-summary').hidden = false;
+    document.getElementById('dataset-note').hidden = false;
+  } catch (err) {
+    const el = document.getElementById('dataset-error');
+    el.textContent = `Failed to load rarity_scores.json: ${err.message}. ` +
+      `If you opened this file via file://, run a local server: ` +
+      `\`python3 -m http.server\` from the static-demo directory, then ` +
+      `visit http://localhost:8000.`;
+    el.hidden = false;
+    document.getElementById('dataset-loading').hidden = true;
+  }
+})();
+
+// ---------------------------------------------------------------------------
+// Search index
+// ---------------------------------------------------------------------------
+
+function searchTaxa(query, limit = 20) {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const asNum = Number(q);
+  const numericMatch = Number.isFinite(asNum);
+  const out = [];
+  for (const r of rowsList) {
+    // Filter to rows that have ancestry. Without ancestry, leaf-prune across
+    // observations can't function correctly — production observations always
+    // carry ancestry from iNat, but our local dataset only joins it for
+    // species (~20k rows). Hiding higher-level taxa avoids confusing demo
+    // states where a picked obs can't be pruned by its sibling.
+    if (!r.ancestry) continue;
+    const n = (r.name || '').toLowerCase();
+    const c = (r.commonName || '').toLowerCase();
+    if ((numericMatch && r.taxonId === asNum) || n.includes(q) || c.includes(q)) {
+      out.push(r);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+function taxonLabel(taxonId) {
+  const r = rowsById.get(taxonId);
+  if (!r) return `taxon ${taxonId}`;
+  if (r.commonName) return `${r.commonName} (${r.name || taxonId})`;
+  return r.name || `taxon ${taxonId}`;
+}
+
+// ---------------------------------------------------------------------------
+// Builder state
+// ---------------------------------------------------------------------------
+
+const builderRows = [];
+let nextRowId = 1;
+
+function newRow() {
+  return {
+    rowId: nextRowId++,
+    taxonId: null,
+    taxonAncestry: '',
+    taxonLabel: null,
+    communityTaxonId: null,
+    communityTaxonAncestry: '',
+    communityTaxonLabel: null,
+    userId: 'userA',
+    teamId: 'team1',
+  };
+}
+
+function pickTaxon(row, hit) {
+  row.taxonId = hit.taxonId;
+  row.taxonAncestry = hit.ancestry || '';
+  row.taxonLabel = hit.commonName
+    ? `${hit.commonName} (${hit.name || hit.taxonId})`
+    : (hit.name || `taxon ${hit.taxonId}`);
+  renderRows();
+}
+
+function clearTaxon(row) {
+  row.taxonId = null;
+  row.taxonAncestry = '';
+  row.taxonLabel = null;
+  renderRows();
+}
+
+function pickCommunity(row, hit) {
+  row.communityTaxonId = hit.taxonId;
+  row.communityTaxonAncestry = hit.ancestry || '';
+  row.communityTaxonLabel = hit.commonName
+    ? `${hit.commonName} (${hit.name || hit.taxonId})`
+    : (hit.name || `taxon ${hit.taxonId}`);
+  renderRows();
+}
+
+function clearCommunity(row) {
+  row.communityTaxonId = null;
+  row.communityTaxonAncestry = '';
+  row.communityTaxonLabel = null;
+  renderRows();
+}
+
+// ---------------------------------------------------------------------------
+// Rendering — vanilla DOM, no virtual DOM, re-renders on every state change.
+// ---------------------------------------------------------------------------
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    e.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+  }
+  return e;
+}
+
+function renderTaxonPicker(row, kind) {
+  const isTaxon = kind === 'taxon';
+  const labelText = isTaxon ? 'Taxon' : 'Community taxon (optional)';
+  const placeholder = isTaxon
+    ? 'Search by name, common name, or taxon id'
+    : 'Leave blank if unverified';
+  const currentLabel = isTaxon ? row.taxonLabel : row.communityTaxonLabel;
+  const currentId = isTaxon ? row.taxonId : row.communityTaxonId;
+  const currentAncestry = isTaxon ? row.taxonAncestry : row.communityTaxonAncestry;
+  const onPick = isTaxon ? pickTaxon : pickCommunity;
+  const onClear = isTaxon ? clearTaxon : clearCommunity;
+
+  const container = el('label', { class: 'field' }, el('span', { class: 'label-text' }, labelText));
+
+  if (currentLabel) {
+    container.appendChild(
+      el(
+        'div',
+        { class: 'pick-chip' },
+        el('strong', {}, currentLabel),
+        el('small', {}, `id ${currentId} · ancestry ${currentAncestry || '—'}`),
+        el('button', { type: 'button', onclick: () => onClear(row) }, 'Change')
+      )
+    );
+    return container;
+  }
+
+  const input = el('input', { type: 'search', placeholder });
+  const list = el('ul', { class: 'typeahead', style: 'display:none' });
+  const empty = el('p', { class: 'muted', style: 'display:none' }, 'No matches.');
+
+  input.addEventListener('input', (ev) => {
+    const value = ev.target.value;
+    const hits = searchTaxa(value);
+    list.replaceChildren();
+    if (hits.length === 0) {
+      list.style.display = 'none';
+      empty.style.display = value.trim().length >= 2 ? '' : 'none';
+      return;
+    }
+    empty.style.display = 'none';
+    list.style.display = '';
+    for (const h of hits) {
+      list.appendChild(
+        el(
+          'li',
+          { onclick: () => onPick(row, h) },
+          el('strong', {}, h.commonName || h.name || `taxon ${h.taxonId}`),
+          h.commonName ? el('small', {}, ` (${h.name || h.taxonId})`) : null,
+          el(
+            'span',
+            { class: 'meta' },
+            `id ${h.taxonId} · ${h.points} pts`,
+            !h.ancestry ? el('span', { class: 'warn' }, ' · no ancestry') : null
+          )
+        )
+      );
+    }
+  });
+
+  container.appendChild(input);
+  container.appendChild(list);
+  container.appendChild(empty);
+  return container;
+}
+
+function renderRows() {
+  const host = document.getElementById('builder-rows');
+  host.replaceChildren();
+  builderRows.forEach((row, idx) => {
+    host.appendChild(
+      el(
+        'div',
+        { class: 'builder-row' },
+        el(
+          'div',
+          { class: 'row-header' },
+          el('strong', {}, `Row ${idx + 1}`),
+          el(
+            'button',
+            {
+              class: 'btn danger',
+              type: 'button',
+              onclick: () => {
+                builderRows.splice(idx, 1);
+                if (builderRows.length === 0) builderRows.push(newRow());
+                renderRows();
+              },
+            },
+            'Remove'
+          )
+        ),
+        renderTaxonPicker(row, 'taxon'),
+        renderTaxonPicker(row, 'community'),
+        el(
+          'label',
+          { class: 'field' },
+          el('span', { class: 'label-text' }, 'User'),
+          el('input', {
+            type: 'text',
+            value: row.userId,
+            oninput: (ev) => (row.userId = ev.target.value),
+          })
+        ),
+        el(
+          'label',
+          { class: 'field' },
+          el('span', { class: 'label-text' }, 'Team'),
+          el('input', {
+            type: 'text',
+            value: row.teamId,
+            oninput: (ev) => (row.teamId = ev.target.value),
+          })
+        )
+      )
+    );
+  });
+}
+
+document.getElementById('add-row').addEventListener('click', () => {
+  builderRows.push(newRow());
+  renderRows();
+});
+
+// ---------------------------------------------------------------------------
+// Compute + render results
+// ---------------------------------------------------------------------------
+
+function describeReason(r) {
+  switch (r.kind) {
+    case 'pruned-by-leaf':
+      return `pruned by leaf: covered by ${r.coveringObsId} (${taxonLabel(r.coveringTaxonId)})`;
+    case 'duplicate-taxon':
+      return `duplicate — first counted as ${r.firstObsId}`;
+    case 'no-community-taxon':
+      return 'excluded from verified — no community taxon';
+  }
+  return r.kind;
+}
+
+function renderBreakdown(name, breakdown) {
+  return el(
+    'div',
+    { class: 'score-card' },
+    el('div', { class: 'score-head' }, name),
+    el(
+      'div',
+      { class: 'score-metrics' },
+      el(
+        'div',
+        { class: 'metric' },
+        el('span', { class: 'metric-label' }, 'total'),
+        el('strong', { class: 'metric-value' }, String(breakdown.total))
+      ),
+      el(
+        'div',
+        { class: 'metric' },
+        el('span', { class: 'metric-label' }, 'verified'),
+        el('strong', { class: 'metric-value' }, String(breakdown.verified))
+      )
+    ),
+    breakdown.kept.length > 0
+      ? el(
+          'div',
+          {},
+          ...breakdown.kept.map((k) =>
+            el(
+              'span',
+              { class: 'kept-chip' },
+              `${taxonLabel(k.taxonId)} +${k.points} `,
+              k.source !== 'taxon' ? el('small', {}, `(${k.source === 'communityTaxon' ? 'community' : 'fallback'})`) : null
+            )
+          )
+        )
+      : null
+  );
+}
+
+document.getElementById('compute').addEventListener('click', () => {
+  const errEl = document.getElementById('builder-error');
+  errEl.hidden = true;
+  errEl.textContent = '';
+
+  if (!dataset) {
+    errEl.textContent = 'Dataset not loaded yet.';
+    errEl.hidden = false;
+    return;
+  }
+
+  const obsList = [];
+  for (let i = 0; i < builderRows.length; i++) {
+    const r = builderRows[i];
+    if (r.taxonId == null) {
+      errEl.textContent = `Row ${i + 1}: pick a taxon first.`;
+      errEl.hidden = false;
+      return;
+    }
+    // Defensive: search now filters out ancestry-less rows so picked taxa
+    // always have ancestry. Guard kept in case a future change to searchTaxa
+    // reintroduces them — still a clear error if it ever happens.
+    if (!r.taxonAncestry) {
+      errEl.textContent = `Row ${i + 1}: picked taxon has no ancestry. Pick a different one.`;
+      errEl.hidden = false;
+      return;
+    }
+    obsList.push({
+      id: `row-${i + 1}`,
+      userId: r.userId.trim() || `user${i + 1}`,
+      teamId: r.teamId.trim() || null,
+      taxonId: r.taxonId,
+      taxonAncestry: r.taxonAncestry,
+      communityTaxonId: r.communityTaxonId,
+      communityTaxonAncestry: r.communityTaxonAncestry || null,
+      observedAt: `2026-04-01T10:${String(i).padStart(2, '0')}:00Z`,
+    });
+  }
+
+  const result = scoreObservations(obsList, dataset);
+
+  const userHost = document.getElementById('per-user');
+  userHost.replaceChildren();
+  for (const [userId, br] of result.perUser) {
+    userHost.appendChild(renderBreakdown(userId, br));
+  }
+
+  const teamHost = document.getElementById('per-team');
+  teamHost.replaceChildren();
+  for (const [teamId, br] of result.perTeam) {
+    teamHost.appendChild(renderBreakdown(teamId, br));
+  }
+
+  const traceHost = document.getElementById('prune-trace');
+  traceHost.replaceChildren();
+  const teams = Array.from(result.perTeam.values());
+  const pruned = teams.length > 0 ? teams[0].pruned : [];
+  if (pruned.length === 0) {
+    traceHost.appendChild(el('li', { class: 'muted' }, 'No observations pruned.'));
+  } else {
+    for (const p of pruned) {
+      traceHost.appendChild(
+        el(
+          'li',
+          {},
+          el('code', {}, p.obsId),
+          ` (${p.branch}) — ${describeReason(p.reason)}`
+        )
+      );
+    }
+  }
+
+  document.getElementById('results-section').hidden = false;
+});
+
+// Boot with one empty row.
+builderRows.push(newRow());
+renderRows();
+</script>
+</body>
+</html>

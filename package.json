@@ -13,6 +13,7 @@
     "test": "ng test",
     "test:engine": "cd functions && node --import=tsx --test '../shared/scoring-engine/__tests__/engine.spec.ts' '../shared/scoring-engine/__tests__/r-parity.spec.ts'",
     "build:dataset": "node scripts/build-rarity-dataset.js",
+    "build:static-demo": "node scripts/build-static-demo.js",
     "lint": "ng lint",
     "firebase:dev": "npm run build -- --configuration=development && firebase deploy --project default --non-interactive",
     "firebase:staging": "npm run build -- --configuration=staging && firebase use staging && firebase deploy --project staging --non-interactive",
