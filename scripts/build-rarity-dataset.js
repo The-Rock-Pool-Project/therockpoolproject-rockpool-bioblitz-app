@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Convert client-provided rarity_scores2.1.csv -> shared/scoring-engine/fixtures/rarity_scores.json.
-// CSV cols: taxon_id, observations_count, Score, Score100, name, preferred_common_name, comb_names.
-// We keep (taxonId, Score100). Fallback for unknown taxa = 200 (confirmed with client, matches R ref).
+// Convert client-provided rarity_scores2.1.1.csv -> shared/scoring-engine/fixtures/rarity_scores.json.
+// CSV cols: taxon_id, observations_count, Score, Score100, name, preferred_common_name, comb_names, ancestry.
+// We keep (taxonId, points, name?, commonName?, ancestry?). Fallback for unknown taxa = 200 (R ref).
 
 'use strict';
 
@@ -9,12 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = process.env.RARITY_CSV
-  || '/Users/alcwynparker/Documents/2026/2026-02-06-RockPool/bmad/docs/client-provided/rarity_scores2.1.csv';
-
-// Secondary CSV provides iNat ancestry (slash-separated IDs) per species taxon_id.
-// Used to enrich the demo's typeahead picker so selecting a taxon auto-fills ancestry.
-const SRC_ANCESTRY = process.env.SPECIES_CSV
-  || '/Users/alcwynparker/Documents/2026/2026-02-06-RockPool/bmad/docs/client-provided/Latest_UK_Species_Scores.csv';
+  || path.resolve(__dirname, '..', 'docs', 'rarity_scores2.1.1.csv');
 
 const OUT = path.resolve(
   __dirname,
@@ -34,7 +29,7 @@ const OUT_ASSET = path.resolve(
   'rarity_scores.json'
 );
 
-const DATASET_VERSION = 'rarity_scores2.1';
+const DATASET_VERSION = 'rarity_scores2.1.1';
 const FALLBACK_UNKNOWN = 200;
 
 // Minimal CSV row parser supporting quoted fields.
@@ -66,43 +61,11 @@ function parseCsvLine(line) {
   return out;
 }
 
-function loadAncestry() {
-  const map = new Map();
-  if (!fs.existsSync(SRC_ANCESTRY)) {
-    console.warn(`[build-rarity-dataset] Ancestry CSV not found: ${SRC_ANCESTRY}. Skipping enrichment.`);
-    return map;
-  }
-  const raw = fs.readFileSync(SRC_ANCESTRY, 'utf8');
-  const lines = raw.split(/\r?\n/).filter((l) => l.length > 0);
-  const header = parseCsvLine(lines[0]).map((h) => h.trim());
-  const iId = header.indexOf('id');
-  const iAnc = header.indexOf('ancestry');
-  const iName = header.indexOf('name');
-  const iCommon = header.indexOf('preferred_common_name');
-  if (iId < 0 || iAnc < 0) {
-    console.warn('[build-rarity-dataset] Ancestry CSV missing id/ancestry cols.');
-    return map;
-  }
-  for (let i = 1; i < lines.length; i++) {
-    const cells = parseCsvLine(lines[i]);
-    const id = Number(cells[iId]);
-    if (!Number.isFinite(id)) continue;
-    map.set(id, {
-      ancestry: cells[iAnc] || null,
-      name: iName >= 0 ? cells[iName] || null : null,
-      commonName: iCommon >= 0 ? cells[iCommon] || null : null,
-    });
-  }
-  return map;
-}
-
 function main() {
   if (!fs.existsSync(SRC)) {
     console.error(`[build-rarity-dataset] Source not found: ${SRC}`);
     process.exit(1);
   }
-
-  const ancestryMap = loadAncestry();
 
   const raw = fs.readFileSync(SRC, 'utf8');
   const lines = raw.split(/\r?\n/).filter((l) => l.length > 0);
@@ -116,11 +79,15 @@ function main() {
   const idxScore = header.indexOf('Score100');
   const idxName = header.indexOf('name');
   const idxCommon = header.indexOf('preferred_common_name');
+  const idxAncestry = header.indexOf('ancestry');
   if (idxTaxon < 0 || idxScore < 0) {
     console.error(
       `[build-rarity-dataset] Required columns missing. Found: ${header.join(', ')}`
     );
     process.exit(1);
+  }
+  if (idxAncestry < 0) {
+    console.warn('[build-rarity-dataset] No `ancestry` column in source CSV — output rows will lack ancestry. Engine still works but leaf-prune will miss higher-level taxa.');
   }
 
   const rows = [];
@@ -140,12 +107,12 @@ function main() {
     }
     const name = idxName >= 0 ? cells[idxName] || null : null;
     const commonName = idxCommon >= 0 ? cells[idxCommon] || null : null;
-    const enrich = ancestryMap.get(taxonId);
+    const ancestry = idxAncestry >= 0 ? cells[idxAncestry] || null : null;
     const row = { taxonId, points };
     if (name) row.name = name;
     if (commonName && commonName !== 'NA') row.commonName = commonName;
-    if (enrich?.ancestry) {
-      row.ancestry = enrich.ancestry;
+    if (ancestry && ancestry !== 'NA') {
+      row.ancestry = ancestry;
       withAncestry++;
     }
     rows.push(row);

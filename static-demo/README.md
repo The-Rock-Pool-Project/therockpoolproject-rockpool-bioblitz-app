@@ -50,8 +50,8 @@ node scripts/build-static-demo.js      # rebundles engine.mjs + copies dataset
   divergence by construction — `scripts/build-static-demo.js` rebundles from
   the canonical source.
 - `rarity_scores.json` is built by `scripts/build-rarity-dataset.js` from the
-  client's `rarity_scores2.1.csv` plus ancestry enrichment from
-  `Latest_UK_Species_Scores.csv`.
+  client's `rarity_scores2.1.1.csv` (committed at
+  `docs/rarity_scores2.1.1.csv`). The CSV carries ancestry on every row.
 
 ## How the scoring works
 

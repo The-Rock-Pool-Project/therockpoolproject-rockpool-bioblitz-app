@@ -190,17 +190,9 @@
     <p id="dataset-error" class="fail" hidden></p>
     <ul id="dataset-summary" hidden>
       <li><strong>Version:</strong> <span id="ds-version"></span></li>
-      <li><strong>Searchable taxa:</strong> <span id="ds-count"></span></li>
+      <li><strong>Taxa:</strong> <span id="ds-count"></span></li>
       <li><strong>Unknown-taxon fallback:</strong> <span id="ds-fallback"></span></li>
     </ul>
-    <p class="muted" id="dataset-note" hidden>
-      Note: search shows only species-level taxa with ancestry data
-      (~20,000 of <span id="ds-count-total"></span>). Higher-level taxa
-      (genera, families, orders) are hidden because the local dataset
-      doesn't carry their ancestry. The production app receives ancestry
-      from iNaturalist on every observation, so this limitation is
-      demo-only.
-    </p>
   </section>
 
   <section>
@@ -252,16 +244,12 @@ let rowsList = [];        // raw rows (for naive linear typeahead search)
     rowsList = file.rows;
     rowsById = new Map(file.rows.map((r) => [r.taxonId, r]));
 
-    const withAncestry = file.rows.filter((r) => r.ancestry).length;
     document.getElementById('dataset-loading').hidden = true;
     document.getElementById('ds-version').textContent = file.datasetVersion;
     document.getElementById('ds-count').textContent =
-      withAncestry.toLocaleString();
-    document.getElementById('ds-count-total').textContent =
-      file.rows.length.toLocaleString();
+      dataset.lookup.size.toLocaleString();
     document.getElementById('ds-fallback').textContent = file.fallbackUnknown;
     document.getElementById('dataset-summary').hidden = false;
-    document.getElementById('dataset-note').hidden = false;
   } catch (err) {
     const el = document.getElementById('dataset-error');
     el.textContent = `Failed to load rarity_scores.json: ${err.message}. ` +
@@ -284,12 +272,6 @@ function searchTaxa(query, limit = 20) {
   const numericMatch = Number.isFinite(asNum);
   const out = [];
   for (const r of rowsList) {
-    // Filter to rows that have ancestry. Without ancestry, leaf-prune across
-    // observations can't function correctly — production observations always
-    // carry ancestry from iNat, but our local dataset only joins it for
-    // species (~20k rows). Hiding higher-level taxa avoids confusing demo
-    // states where a picked obs can't be pruned by its sibling.
-    if (!r.ancestry) continue;
     const n = (r.name || '').toLowerCase();
     const c = (r.commonName || '').toLowerCase();
     if ((numericMatch && r.taxonId === asNum) || n.includes(q) || c.includes(q)) {
