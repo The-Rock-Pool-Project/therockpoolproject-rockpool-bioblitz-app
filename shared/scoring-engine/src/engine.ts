@@ -113,6 +113,16 @@ function assignPoints(
   obs: RawObservation,
   dataset: ScoringDataset
 ): { points: number; source: ScoreSource } {
+  // NOTE: this community-taxon override applies to BOTH provisional and
+  // verified branches, taken from app.R:453-459. The 5 May 2026 scoring-review
+  // meeting transcript focused on the leaf-prune algorithm and didn't restate
+  // this points rule. If the client later clarifies that provisional should
+  // use the author's taxon_id for points (community taxon used only for
+  // verified-branch points), this function will need to become branch-aware:
+  // accept the current ScoreBranch, return author points on 'total' and
+  // community points (with author/fallback chain) on 'verified'. Today's
+  // shape — passing only the obs — assumes both branches share the same
+  // points rule. Flag this if/when the client confirms the intended split.
   if (obs.communityTaxonId != null) {
     const p = dataset.lookup.get(obs.communityTaxonId);
     if (p != null) return { points: p, source: 'communityTaxon' };
