@@ -1,10 +1,10 @@
-import {inject, Injectable} from '@angular/core';
-import {arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc} from '@angular/fire/firestore';
-import {Functions, httpsCallable} from '@angular/fire/functions';
-import {BehaviorSubject, Subscription} from 'rxjs';
-import {FbEvent, WebflowEvent} from 'src/app/models/event';
+import { inject, Injectable } from '@angular/core';
+import { arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc } from '@angular/fire/firestore';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { BehaviorSubject, Subscription } from 'rxjs';
+import { FbEvent, WebflowEvent } from 'src/app/models/event';
 import { UserData } from 'src/app/models/user';
-import {environment} from 'src/environments/environment';
+import { environment } from 'src/environments/environment';
 
 @Injectable({
   providedIn: 'root'

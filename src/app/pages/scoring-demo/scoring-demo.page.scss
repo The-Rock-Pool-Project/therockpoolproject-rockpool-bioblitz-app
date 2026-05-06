@@ -1,6 +1,11 @@
-.scoring-demo {
-  --background: var(--ion-background-color, #fff);
+%small-caps-label {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  color: #888;
+}
 
+.scoring-demo {
   section {
     margin: 1.5rem 0;
     padding: 1rem;
@@ -12,15 +17,9 @@
   h2 { margin-top: 0; }
   h3 { margin-top: 0; color: var(--ion-color-primary, #3880ff); }
   h4 { margin: 0.4rem 0; }
-  h5 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: #666; }
+  h5 { @extend %small-caps-label; margin: 0.8rem 0 0.3rem; font-size: 0.9rem; color: #666; }
 
-  code {
-    background: rgba(0, 0, 0, 0.06);
-    padding: 0.1rem 0.35rem;
-    border-radius: 3px;
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 0.9em;
-  }
+  code { background: rgba(0, 0, 0, 0.06); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.9em; }
 
   .muted { color: #888; font-size: 0.9rem; }
   .fail { color: var(--ion-color-danger, #eb445a); }
@@ -66,36 +65,13 @@
     font-size: 0.88rem;
     margin: 0.1rem 0;
 
-    .obs-label {
-      flex: 0 0 5rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      font-size: 0.7rem;
-      color: #888;
-    }
+    .obs-label { @extend %small-caps-label; flex: 0 0 5rem; }
     .obs-value {
       flex: 1 1 auto;
       word-break: break-word;
 
       small { color: #888; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.82em; }
     }
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
-    margin: 0.3rem 0;
-    table-layout: auto;
-
-    th, td {
-      text-align: left;
-      padding: 0.35rem 0.5rem;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-      vertical-align: top;
-      word-break: break-word;
-    }
-    th { font-weight: 600; color: #555; background: rgba(0, 0, 0, 0.03); }
   }
 
   .results-block {
@@ -128,12 +104,7 @@
     flex-direction: column;
     gap: 0.1rem;
 
-    .metric-label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #888;
-    }
+    .metric-label { @extend %small-caps-label; }
     .metric-value {
       font-size: 1.4rem;
       line-height: 1;
@@ -147,13 +118,7 @@
     align-items: center;
     gap: 0.3rem;
 
-    .kept-label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #888;
-      margin-right: 0.2rem;
-    }
+    .kept-label { @extend %small-caps-label; margin-right: 0.2rem; }
   }
 
   .kept-chip {
@@ -184,7 +149,6 @@
   }
 
   .builder-actions { margin-top: 0.8rem; display: flex; gap: 0.5rem; }
-  .builder-result { margin-top: 1rem; }
 
   .taxon-picker {
     grid-column: 1 / -1;
