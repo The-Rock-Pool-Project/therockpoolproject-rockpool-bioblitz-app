@@ -255,7 +255,7 @@ async function getEventTeamsWithMembers(
  * Processes observations for a single event, updating Firebase with new/changed data.
  * Uses existing updatedAt checking to minimize unnecessary Firebase writes.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
- * @param {WebflowEvent} event - The event to process
+ * @param {SyncEvent} event - The event to process
  * @param {Observation[]} iNatObservations - Array of observations from iNaturalist
  * @param {string[]} currentINatIds - Array of all current observation IDs from iNaturalist
  * @return {Promise<void>} Promise that resolves when processing is complete

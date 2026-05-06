@@ -3,7 +3,6 @@ import { Auth } from '@angular/fire/auth';
 import { Firestore, Timestamp, addDoc, arrayUnion, collection, doc, getDoc, setDoc, updateDoc } from '@angular/fire/firestore';
 import {  UserConnections, UserData, UserKeys } from 'src/app/models/user';
 import { AuthService } from '../auth/auth.service';
-import { WebflowEvent } from 'src/app/models/event';
 
 @Injectable({
   providedIn: 'root'

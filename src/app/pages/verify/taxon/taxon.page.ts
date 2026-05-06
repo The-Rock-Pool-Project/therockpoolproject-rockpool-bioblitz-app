@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { CATEGORIES } from 'src/app/constants/taxa.constants';
-import { FbEvent, WebflowEvent } from 'src/app/models/event';
+import { FbEvent } from 'src/app/models/event';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
 import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';

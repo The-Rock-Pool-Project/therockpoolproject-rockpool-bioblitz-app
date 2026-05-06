@@ -2,13 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BehaviorSubject, Subscription } from 'rxjs';
-import { FbEvent, WebflowEvent } from 'src/app/models/event';
-import { AppEvent, toAppEvent } from 'src/app/models/event-domain';
-// `toAppEvent` retained for the dummy-event injection path (mock data is still
-// in WebflowEvent shape until we retire the legacy mock fixtures). The Cloud
-// Function now returns AppEvent[] directly — see functions/src/events.ts.
+import { FbEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { UserData } from 'src/app/models/user';
-import { environment } from 'src/environments/environment';
 
 @Injectable({
   providedIn: 'root'
@@ -29,16 +25,12 @@ export class EventService {
     const response = await makeCall();
     const rawEvents = (response.data || []) as AppEvent[];
 
-    const cutoff = new Date('2025-04-30'); // Will need updating when we go live.
+    const cutoff = new Date('2025-04-30');
     const filtered = rawEvents.filter((event) => new Date(event.startsAt) > cutoff);
 
     this.events = filtered.sort(
       (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
     );
-
-    if (environment.isFake) {
-      this.events.push(toAppEvent(environment.dummyEvent as unknown as WebflowEvent));
-    }
 
     return this.events;
   }
@@ -65,11 +57,7 @@ export class EventService {
   }
 
   public get startTime(): Date | undefined {
-    const iso = environment.isFake
-      ? toAppEvent(environment.dummyEvent as unknown as WebflowEvent).startsAt
-      : this.currentEvent?.startsAt;
-
-    return iso ? new Date(iso) : undefined;
+    return this.currentEvent?.startsAt ? new Date(this.currentEvent.startsAt) : undefined;
   }
 
   public get endTime(): Date | undefined {

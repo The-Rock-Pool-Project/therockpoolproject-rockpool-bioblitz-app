@@ -1,11 +1,9 @@
-import { WebflowEvent } from './event';
-
 /**
  * Domain-level event shape used by every UI component and service.
  *
- * Decouples templates from the underlying data source (Webflow today, iNat
- * after Phase 2). Always converted from raw source data via {@link toAppEvent}
- * before reaching consumers.
+ * Sourced from iNaturalist's umbrella project via the `getEvents` Cloud
+ * Function. Templates and services depend only on this interface; the iNat
+ * payload is mapped to it server-side in `functions/src/events.ts`.
  */
 export interface AppEvent {
   /** URL-safe slug. Also the Firestore doc ID under `events/{slug}`. */
@@ -20,43 +18,14 @@ export interface AppEvent {
   headerImageUrl?: string;
   /** Small icon / thumbnail URL. */
   iconUrl?: string;
-  /** iNaturalist project ID or slug. Today's data has both formats. */
+  /** iNaturalist project ID (numeric, stored as string for backwards compat). */
   inatProjectId?: string;
   /** ISO 8601 start timestamp (event begins). */
   startsAt: string;
-  /** ISO 8601 end timestamp. Optional — Webflow events don't expose one yet; iNat will. */
+  /** ISO 8601 end timestamp. Optional — single-day events expand to full day server-side. */
   endsAt?: string;
-  /** Marked as a test event by the source (Webflow `test-event` flag). */
+  /** Reserved for future test-event filtering; always false from iNat today. */
   isTest?: boolean;
-  /** Source-confirmed bioblitz event (Webflow `this-is-not-a-bioblitz` inverted). */
+  /** All children of the BioBlitz Battle umbrella are bioblitzes by definition. */
   isBioblitz: boolean;
-}
-
-/**
- * Map a raw Webflow event payload to the domain shape. Tolerates the
- * historical shape variations (Date vs ISO string, missing optional fields).
- */
-export function toAppEvent(raw: WebflowEvent): AppEvent {
-  const fd = raw.fieldData;
-  const dateField = fd['date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field'];
-  const startsRaw = fd['exact-time-the-blitz-game-will-start'] ?? dateField;
-  const startsAt = startsRaw instanceof Date
-    ? startsRaw.toISOString()
-    : startsRaw
-      ? String(startsRaw)
-      : '';
-
-  return {
-    slug: fd.slug,
-    title: fd.name,
-    location: fd.location,
-    description: fd['post-body-2'] || fd['short-description-2'] || undefined,
-    headerImageUrl: fd['main-image']?.url ?? fd.thumbnail?.url,
-    iconUrl: fd.thumbnail?.url,
-    inatProjectId: fd['project-id'],
-    startsAt,
-    endsAt: undefined,
-    isTest: !!fd['test-event'],
-    isBioblitz: !fd['this-is-not-a-bioblitz'],
-  };
 }

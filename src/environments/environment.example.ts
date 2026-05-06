@@ -2,16 +2,6 @@ export const environment = {
     production: false,
     isFake: false,
     testPhoto: false,
-    dummyEvent: {
-      id: 1234,
-      fieldData: {
-        name: 'Test event',
-        slug: 'bioblitz-test-event',
-        location: 'Somewhere',
-        'date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field': new Date(),
-        'exact-time-the-blitz-game-will-start': '2025-07-15T13:00:00Z' // Used for bioblitz timer testing
-      }
-    },
     firebase: {
       apiKey: "",
       authDomain: "",

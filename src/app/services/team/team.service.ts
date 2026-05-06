@@ -15,7 +15,6 @@ import {
   arrayRemove, deleteField, deleteDoc
 } from '@angular/fire/firestore';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
-import { WebflowEvent } from 'src/app/models/event';
 import { Team } from 'src/app/models/team';
 
 @Injectable({
