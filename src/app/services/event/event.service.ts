@@ -4,6 +4,9 @@ import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { FbEvent, WebflowEvent } from 'src/app/models/event';
 import { AppEvent, toAppEvent } from 'src/app/models/event-domain';
+// `toAppEvent` retained for the dummy-event injection path (mock data is still
+// in WebflowEvent shape until we retire the legacy mock fixtures). The Cloud
+// Function now returns AppEvent[] directly — see functions/src/events.ts.
 import { UserData } from 'src/app/models/user';
 import { environment } from 'src/environments/environment';
 
@@ -24,11 +27,10 @@ export class EventService {
 
     const makeCall = httpsCallable(this.functions, 'getEvents');
     const response = await makeCall();
-    const rawEvents = (response.data || []) as WebflowEvent[];
-    const mapped = rawEvents.map(toAppEvent);
+    const rawEvents = (response.data || []) as AppEvent[];
 
     const cutoff = new Date('2025-04-30'); // Will need updating when we go live.
-    const filtered = mapped.filter((event) => new Date(event.startsAt) > cutoff);
+    const filtered = rawEvents.filter((event) => new Date(event.startsAt) > cutoff);
 
     this.events = filtered.sort(
       (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
