@@ -4,7 +4,7 @@ import { DiscoveryFlowPage } from '../discovery-flow/discovery-flow.page';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { EventService } from 'src/app/services/event/event.service';
 import { ActivatedRoute } from '@angular/router';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { TeamService } from 'src/app/services/team/team.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { Observable, firstValueFrom } from 'rxjs';
@@ -24,7 +24,7 @@ export class ObservationsPage implements OnInit, OnDestroy {
   userObservations$!: Observable<any[]>;
   teamObservations$!: Observable<any[]>;
 
-  event: WebflowEvent | undefined;
+  event: AppEvent | undefined;
   canObserve: boolean = true;
 
   start: Date | undefined;
@@ -56,10 +56,10 @@ export class ObservationsPage implements OnInit, OnDestroy {
     const userId = this.authService.getCurrentUserUid();
     const team = await firstValueFrom(this.teamService.currentTeam);
 
-    if (this.event?.fieldData?.slug && userId) {
+    if (this.event?.slug && userId) {
       const { userObservations$, teamObservations$ } =
         this.inatDataService.getUserAndTeamObservations(
-          this.event.fieldData.slug,
+          this.event.slug,
           userId,
           team?.code
         );

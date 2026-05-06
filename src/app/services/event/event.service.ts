@@ -3,6 +3,7 @@ import { arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc } from '
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { FbEvent, WebflowEvent } from 'src/app/models/event';
+import { AppEvent, toAppEvent } from 'src/app/models/event-domain';
 import { UserData } from 'src/app/models/user';
 import { environment } from 'src/environments/environment';
 
@@ -10,58 +11,52 @@ import { environment } from 'src/environments/environment';
   providedIn: 'root'
 })
 export class EventService {
-  public events: WebflowEvent[] = [];
-  public currentEvent: WebflowEvent | null = null;
+  public events: AppEvent[] = [];
+  public currentEvent: AppEvent | null = null;
   private firestore: Firestore = inject(Firestore);
   public isMember: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private memberSub?: Subscription;
 
   constructor(private functions: Functions) {}
 
-  public async getEvents(): Promise<WebflowEvent[]> {
+  public async getEvents(): Promise<AppEvent[]> {
     if (this.events.length) return this.events;
 
     const makeCall = httpsCallable(this.functions, 'getEvents');
     const response = await makeCall();
     const rawEvents = (response.data || []) as WebflowEvent[];
+    const mapped = rawEvents.map(toAppEvent);
 
-    const cutoff = new Date("2025-04-30"); // Will need updating when we go live.
-    const filtered = rawEvents.filter(event => {
-      const date = new Date(event.fieldData["date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field"]);
-      return date > cutoff;
-    });
+    const cutoff = new Date('2025-04-30'); // Will need updating when we go live.
+    const filtered = mapped.filter((event) => new Date(event.startsAt) > cutoff);
 
-    this.events = filtered.sort((a, b) => {
-      const aDate = new Date(a.fieldData["date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field"]);
-      const bDate = new Date(b.fieldData["date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field"]);
-      return aDate.getTime() - bDate.getTime();
-    });
+    this.events = filtered.sort(
+      (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+    );
 
     if (environment.isFake) {
-      // @ts-ignore
-      this.events.push(environment.dummyEvent);
+      this.events.push(toAppEvent(environment.dummyEvent as unknown as WebflowEvent));
     }
 
     return this.events;
   }
 
-  public async getEventBySlug(slug: string): Promise<WebflowEvent | undefined> {
+  public async getEventBySlug(slug: string): Promise<AppEvent | undefined> {
     if (!this.events.length) await this.getEvents();
-    const found = this.events.find(event => event.fieldData.slug === slug);
+    const found = this.events.find((event) => event.slug === slug);
     if (found) this.currentEvent = found;
     return found;
   }
 
-  public setCurrentEvent(event: WebflowEvent) {
+  public setCurrentEvent(event: AppEvent) {
     this.currentEvent = event;
   }
 
-  public async getCurrentEvent(slug?: string): Promise<WebflowEvent | undefined> {
-    if (this.currentEvent && (!slug || this.currentEvent.fieldData.slug == slug)) {
-    return this.currentEvent;
+  public async getCurrentEvent(slug?: string): Promise<AppEvent | undefined> {
+    if (this.currentEvent && (!slug || this.currentEvent.slug == slug)) {
+      return this.currentEvent;
     } else if (slug) {
-      const event = await this.getEventBySlug(slug);
-      return event;
+      return this.getEventBySlug(slug);
     } else {
       return;
     }
@@ -69,21 +64,16 @@ export class EventService {
 
   public get startTime(): Date | undefined {
     const iso = environment.isFake
-      ? environment.dummyEvent.fieldData['exact-time-the-blitz-game-will-start']
-      : this.currentEvent?.fieldData['exact-time-the-blitz-game-will-start'] ||
-      this.currentEvent?.fieldData['date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field'];
+      ? toAppEvent(environment.dummyEvent as unknown as WebflowEvent).startsAt
+      : this.currentEvent?.startsAt;
 
-    if (iso) {
-      return new Date(iso);
-    }
-
-    return;
+    return iso ? new Date(iso) : undefined;
   }
 
   public get endTime(): Date | undefined {
     if (this.startTime) {
       const duration = 90 * 60 * 1000;
-      return new Date(this.startTime?.getTime() + duration);
+      return new Date(this.startTime.getTime() + duration);
     } else {
       return;
     }
@@ -91,27 +81,27 @@ export class EventService {
 
   public get obsEndTime(): Date | undefined {
     if (this.startTime) {
-      const date = this.startTime?.getDate() + 4;
-      return new Date(new Date(this.startTime?.setDate(date)).setHours(0,0,0,0));
+      const date = this.startTime.getDate() + 4;
+      return new Date(new Date(this.startTime.setDate(date)).setHours(0, 0, 0, 0));
     } else {
       return;
     }
   }
 
-  public async addToEvent(event: WebflowEvent, userData: UserData) {
-    const ref = doc(this.firestore, `events/${event.fieldData.slug}`);
+  public async addToEvent(event: AppEvent, userData: UserData) {
+    const ref = doc(this.firestore, `events/${event.slug}`);
     const e = await getDoc(ref);
     if (e.exists()) {
       return updateDoc(ref, {
-        date: event.fieldData['date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field'],
+        date: event.startsAt,
         members: arrayUnion(userData.email),
-        inatIds: arrayUnion(userData.inat_user_id)
+        inatIds: arrayUnion(userData.inat_user_id),
       });
     } else {
       return setDoc(ref, {
-        date: event.fieldData['date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field'],
+        date: event.startsAt,
         members: [userData.email],
-        inatIds: [userData.inat_user_id]
+        inatIds: [userData.inat_user_id],
       });
     }
   }

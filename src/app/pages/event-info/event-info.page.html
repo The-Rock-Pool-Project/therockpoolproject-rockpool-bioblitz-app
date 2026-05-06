@@ -13,13 +13,13 @@
       <ion-row>
         <ion-col>
           <span>Rockpool Challenge</span>
-          <h2>{{ event?.fieldData?.name }}</h2>
+          <h2>{{ event?.title }}</h2>
         </ion-col>
       </ion-row>
       <ion-row>
         <ion-col *ngIf="event">
           <p><ion-icon name="calendar-outline"></ion-icon> {{ formatDate() }}</p>
-          <p><ion-icon name="location-outline"></ion-icon> {{event.fieldData.location}}</p>
+          <p><ion-icon name="location-outline"></ion-icon> {{ event.location }}</p>
         </ion-col>
       </ion-row>
     </ion-grid>

@@ -6,7 +6,7 @@
     </ion-buttons>
   </ion-toolbar>
   <div class="header__title">
-    <h2>{{ event?.fieldData?.name }}</h2>
+    <h2>{{ event?.title }}</h2>
   </div>
 </ion-header>
 <ion-content class="ion-padding-start ion-padding-end">
@@ -20,7 +20,7 @@
   </ion-segment>
   <div *ngIf="tabValue == 'teams'">
     <ion-list *ngIf="teams.length">
-      <ion-item class="team" *ngFor="let team of teams" [routerLink]="'/verify/' + event?.fieldData?.slug + '/' + tabValue + '/' + team.id">
+      <ion-item class="team" *ngFor="let team of teams" [routerLink]="'/verify/' + event?.slug + '/' + tabValue + '/' + team.id">
         <div>
           <h3>{{ team.teamName }}</h3>
           <p class="team__code"><strong>Code:</strong> {{ team.id }}</p>
@@ -34,7 +34,7 @@
   </div>
   <div *ngIf="tabValue == 'taxons'">
     <ion-list>
-      <ion-item class="taxon" *ngFor="let taxon of taxons" [routerLink]="'/verify/' + event?.fieldData?.slug + '/' + tabValue + '/' + taxon.slug">
+      <ion-item class="taxon" *ngFor="let taxon of taxons" [routerLink]="'/verify/' + event?.slug + '/' + tabValue + '/' + taxon.slug">
         <ion-img [src]="'/assets/icon/taxon/' + taxon?.img" slot="start"></ion-img>
         <div>
           <span>{{ taxon?.name }}</span>

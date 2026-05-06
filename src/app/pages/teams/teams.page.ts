@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { Team } from 'src/app/models/team';
 import { UserStats } from 'src/app/models/stats.model';
 import { AlertController, ModalController } from '@ionic/angular';
@@ -17,7 +17,7 @@ import { switchMap, takeUntil } from 'rxjs/operators';
   styleUrls: ['./teams.page.scss'],
 })
 export class TeamsPage implements OnInit, OnDestroy {
-  event: WebflowEvent | undefined;
+  event: AppEvent | undefined;
   userTeam: Team | undefined;
   statsArray: UserStats[] = [];
   loading = true;
@@ -50,8 +50,8 @@ export class TeamsPage implements OnInit, OnDestroy {
         switchMap((team) => {
           this.userTeam = team;
           this.loading = false;
-          if (team?.members?.length && this.event?.fieldData.slug) {
-            return this.statsService.getStatsForUserIds(team.members, this.event.fieldData.slug);
+          if (team?.members?.length && this.event?.slug) {
+            return this.statsService.getStatsForUserIds(team.members, this.event.slug);
           }
           return EMPTY;
         }),
@@ -85,7 +85,7 @@ export class TeamsPage implements OnInit, OnDestroy {
           handler: async() => {
             if (!this.userTeam || !this.event) return;
             try {
-            await this.teamService.removeUserFromTeam(this.currentUserId, this.userTeam.code, this.event.fieldData.slug);
+            await this.teamService.removeUserFromTeam(this.currentUserId, this.userTeam.code, this.event.slug);
             this.userTeam = undefined;
             this.statsArray = [];
             } catch (error) {
@@ -101,7 +101,7 @@ export class TeamsPage implements OnInit, OnDestroy {
   async openTeamModal(action: 'create' | 'join') {
     const modal = await this.modalCtrl.create({
       component: TeamModalPage,
-      componentProps: { mode: action, eventId: this.event?.fieldData.slug },
+      componentProps: { mode: action, eventId: this.event?.slug },
       cssClass: 'full-screen-modal'
     });
     await modal.present();

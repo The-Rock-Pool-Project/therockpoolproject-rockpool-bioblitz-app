@@ -7,7 +7,7 @@
           <ion-col>
             <ion-toolbar>
               <ion-buttons slot="start">
-                <ion-back-button [defaultHref]="'/event/' + event?.fieldData?.slug + '/event-info'" color="light" text="" icon="arrow-back"></ion-back-button>
+                <ion-back-button [defaultHref]="'/event/' + event?.slug + '/event-info'" color="light" text="" icon="arrow-back"></ion-back-button>
               </ion-buttons>
             </ion-toolbar>
           </ion-col>
@@ -15,7 +15,7 @@
         <ion-row>
           <ion-col>
             <span>Rockpool Challenge</span>
-            <h2>{{ event?.fieldData?.name }}</h2>
+            <h2>{{ event?.title }}</h2>
           </ion-col>
         </ion-row>
         <ion-row>

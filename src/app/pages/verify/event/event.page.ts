@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CATEGORIES } from 'src/app/constants/taxa.constants';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { Team } from 'src/app/models/team';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
@@ -14,7 +14,7 @@ import { TeamService } from 'src/app/services/team/team.service';
 export class EventPage implements OnInit {
 
     public teams: Team[] = [];
-    public event: WebflowEvent | undefined;
+    public event: AppEvent | undefined;
     public tabValue = 'teams';
     public taxons = CATEGORIES;
     
@@ -31,7 +31,7 @@ export class EventPage implements OnInit {
       if (slug) {
         this.event = await this.eventService.getCurrentEvent(slug);
         if (!this.event) return;
-        this.teams = await this.teamService.getTeams(this.event?.fieldData.slug);
+        this.teams = await this.teamService.getTeams(this.event?.slug);
       }
     }
 

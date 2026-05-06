@@ -11,7 +11,7 @@ import * as ExifReader from 'exifreader';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { Observation } from 'src/app/models/inat';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { environment } from 'src/environments/environment';
 import { OfflineQueueService } from 'src/app/services/offline-queue/offline-queue.service';
 @Component({
@@ -27,7 +27,7 @@ export class DiscoveryFlowPage {
   selectedUri: string | undefined;
   selectedImageExif: any;
   observation: Observation | null = null;
-  event: WebflowEvent | null = null;
+  event: AppEvent | null = null;
 
   lat: number | undefined;
   lng: number | undefined;
@@ -299,7 +299,7 @@ export class DiscoveryFlowPage {
         this.inatDataService.saveObservationToFirebase(
           userId,
           this.observation,
-          this.event!.fieldData.slug,
+          this.event!.slug,
           teamId,
           this.selectedMatch!.default_photo?.license_code ? this.selectedMatch!.default_photo?.medium_url : null,
           timestamp
@@ -326,7 +326,7 @@ export class DiscoveryFlowPage {
           category: this.selectedCategory,
           lat: this.lat,
           lng: this.lng,
-          eventId: this.event?.fieldData.slug,
+          eventId: this.event?.slug,
           timestamp: (this.getTimestamp() ?? new Date()).toISOString(),
           teamId: teamId,
           userId: userId,

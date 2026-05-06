@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EventService } from 'src/app/services/event/event.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 
 @Component({
@@ -16,9 +16,9 @@ export class EventListPage implements OnInit, OnDestroy {
   totalObservations = 0;
   bestScore = 0;
 
-  private allEvents: WebflowEvent[] = [];
-  upcomingEvents: WebflowEvent[] = [];
-  pastEvents: WebflowEvent[] = [];
+  private allEvents: AppEvent[] = [];
+  upcomingEvents: AppEvent[] = [];
+  pastEvents: AppEvent[] = [];
   selectedTab: 'upcoming' | 'past' = 'upcoming';
   loadingEvents = true;
   private destroy$ = new Subject<void>();
@@ -61,18 +61,12 @@ export class EventListPage implements OnInit, OnDestroy {
 
   private splitAndSortEvents() {
     const now = Date.now();
-    const key = 'exact-time-the-blitz-game-will-start';
     const EVENT_DURATION_MS = 90 * 60 * 1000; // 90 minutes in ms
 
-    const getEventEnd = (e: WebflowEvent): number => {
-      const startRaw = (e.fieldData as any)[key] as Date | string | undefined;
-      let start: Date;
-      if (startRaw) {
-        start = startRaw instanceof Date ? startRaw : new Date(startRaw);
-      } else {
-        start = new Date(); // fallback: today
-      }
-      return new Date(start.getTime() + EVENT_DURATION_MS).getTime();
+    const getEventEnd = (e: AppEvent): number => {
+      if (e.endsAt) return new Date(e.endsAt).getTime();
+      const start = e.startsAt ? new Date(e.startsAt) : new Date();
+      return start.getTime() + EVENT_DURATION_MS;
     };
 
     this.upcomingEvents = this.allEvents

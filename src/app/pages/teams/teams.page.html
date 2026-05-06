@@ -13,7 +13,7 @@
       <ion-row>
         <ion-col>
           <span>Rockpool Challenge</span>
-          <h2>{{ event?.fieldData?.name }}</h2>
+          <h2>{{ event?.title }}</h2>
           <p *ngIf="!loading && userTeam"><strong>Team Name:</strong> {{ userTeam.teamName }}</p>
           <p *ngIf="!loading && userTeam"><strong>Join Code:</strong> {{ userTeam.code }}</p>
         </ion-col>

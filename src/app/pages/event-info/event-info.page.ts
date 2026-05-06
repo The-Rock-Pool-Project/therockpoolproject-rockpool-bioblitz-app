@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Observable, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import moment from 'moment';
-import { WebflowEvent } from 'src/app/models/event';
+import { AppEvent } from 'src/app/models/event-domain';
 import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 import { UserService } from 'src/app/services/user/user.service';
@@ -16,7 +16,7 @@ import { TeamService } from 'src/app/services/team/team.service';
   styleUrls: ['./event-info.page.scss'],
 })
 export class EventInfoPage implements OnInit, OnDestroy {
-  public event?: WebflowEvent;
+  public event?: AppEvent;
   public isMember: Observable<boolean> | null = null;
   public hasResults = false;
   public hasTeam = false;
@@ -59,7 +59,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
     if (startTime && endTime) {
       this.hasResults = startTime < now;
       // rockpool must put in a valid project ID for people to be able tp join
-      this.canJoin = now <= endTime && this.event?.fieldData['project-id'] !== 'the-rock-pool-project';
+      this.canJoin = now <= endTime && this.event?.inatProjectId !== 'the-rock-pool-project';
       this.endTimeCheckSub = interval(1000).subscribe(() => {
         const current = new Date();
         if (!this.hasResults && current > startTime) {
@@ -83,11 +83,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   formatDate() {
-    return moment(
-      this.event?.fieldData[
-        'date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field'
-        ]
-    ).format('Do MMM YYYY');
+    return moment(this.event?.startsAt).format('Do MMM YYYY');
   }
 
   async joinGame(): Promise<void> {
@@ -109,7 +105,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
       await this.inatDataService.refetchAPIToken();
 
-      const projId = this.event.fieldData['project-id'];
+      const projId = this.event.inatProjectId;
       if (projId) {
         const projects = await this.inatDataService.findProject(projId);
         if (projects?.length) {
@@ -120,7 +116,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
       await this.eventService.addToEvent(this.event, this.userService.userData);
       this.stopRollingMessages();
 
-      this.router.navigate(['/event', this.event.fieldData.slug, 'team']);
+      this.router.navigate(['/event', this.event.slug, 'team']);
     } catch (err) {
       console.error(err);
       alert('An error occurred while joining the event.');
@@ -148,7 +144,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     this.router.navigate([
       '/event',
-      this.event.fieldData.slug,
+      this.event.slug,
       'team',
     ]);
   }
@@ -157,7 +153,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const now = new Date();
     const startTime = this.eventService.startTime;
     if (startTime && now >= startTime) {
-      this.router.navigate(['/event', this.event?.fieldData.slug, 'results']);
+      this.router.navigate(['/event', this.event?.slug, 'results']);
     } else {
       alert('Results will be available once the event starts.');
     }

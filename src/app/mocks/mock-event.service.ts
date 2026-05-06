@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { MOCK_EVENT, MOCK_EVENT_SLUG, MOCK_FB_EVENT } from './mock-data';
-import { environment } from 'src/environments/environment';
 
 @Injectable()
 export class MockEventService {
@@ -31,8 +30,7 @@ export class MockEventService {
   }
 
   public get startTime(): Date | undefined {
-    const iso = environment.dummyEvent.fieldData['exact-time-the-blitz-game-will-start'];
-    return iso ? new Date(iso) : undefined;
+    return MOCK_EVENT.startsAt ? new Date(MOCK_EVENT.startsAt) : undefined;
   }
 
   public get endTime(): Date | undefined {

@@ -1,6 +1,8 @@
 import { environment } from 'src/environments/environment';
 import { FirebaseObservation } from '../models/firebase-observation.model';
 import { TeamStats, UserStats, CreatureStats } from '../models/stats.model';
+import { WebflowEvent } from '../models/event';
+import { toAppEvent } from '../models/event-domain';
 
 // ── User ──────────────────────────────────────────────────────────────
 export const MOCK_USER_UID = 'mock-uid-abc123';
@@ -16,8 +18,8 @@ export const MOCK_USER_DATA = {
 };
 
 // ── Event ─────────────────────────────────────────────────────────────
-export const MOCK_EVENT = environment.dummyEvent as any;
-export const MOCK_EVENT_SLUG = environment.dummyEvent.fieldData.slug;
+export const MOCK_EVENT = toAppEvent(environment.dummyEvent as unknown as WebflowEvent);
+export const MOCK_EVENT_SLUG = MOCK_EVENT.slug;
 
 export const MOCK_FB_EVENT = {
   date: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },

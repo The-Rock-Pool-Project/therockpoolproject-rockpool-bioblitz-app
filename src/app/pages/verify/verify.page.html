@@ -24,7 +24,7 @@
       <ion-list *ngIf="upcomingEvents.length; else noUpcoming">
         <app-event-item
           *ngFor="let event of upcomingEvents"
-          [routerLink]="['/verify/' + event.fieldData.slug]"
+          [routerLink]="['/verify/' + event.slug]"
           [event]="event">
         </app-event-item>
       </ion-list>
@@ -37,7 +37,7 @@
       <ion-list *ngIf="pastEvents.length; else noPast">
         <app-event-item
           *ngFor="let event of pastEvents"
-          [routerLink]="['/verify/' + event.fieldData.slug]"
+          [routerLink]="['/verify/' + event.slug]"
           [event]="event"
         ></app-event-item>
       </ion-list>
