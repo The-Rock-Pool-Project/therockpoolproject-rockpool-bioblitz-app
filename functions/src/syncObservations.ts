@@ -3,7 +3,6 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import * as ukScores from "./assets/uk_score.json";
-import { WebflowClient } from "webflow-api";
 import { Observation, Response } from "./models/inat";
 
 // Constants
@@ -11,24 +10,35 @@ const EVENT_DURATION_MS = 90 * 60 * 1000;
 const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
 const INAT_PAGE_SIZE = 200;
 const MAX_BATCH_SIZE = 500;
+const UMBRELLA_PROJECT_ID = 220230;
+const INAT_API = "https://api.inaturalist.org/v1";
 
 type Team = { teamId: string; members: string[]};
 // Types
 type UkScoreRow = { id: number; ukCount: number; [key: string]: unknown };
 
-type WebflowEvent = {
-  id: string;
-  fieldData: {
-    slug: string;
-    name: string;
-    projectId: string;
-    ["project-id"]: string;
-    ["exact-time-the-blitz-game-will-start"]: string;
-    ["date---helps-us-only-shows-upcoming-events-we-cant-do-this-using-the-date-and-time-field"]: string;
-    ["this-is-not-a-bioblitz"]: boolean;
-    ["test-event"]: boolean;
-  };
+// Subset of AppEvent that the sync pipeline needs. Sourced from iNat's
+// umbrella project — see fetchRecentEvents below.
+type SyncEvent = {
+  slug: string;
+  inatProjectId: string;
+  startsAt: string;
+  endsAt?: string;
 };
+
+interface INatRulePreference { field: string; value: string | boolean | number; }
+interface INatChildProject {
+  id: number;
+  slug: string;
+  rule_preferences?: INatRulePreference[];
+}
+interface INatProjectRule {
+  operator: string;
+  project?: INatChildProject;
+}
+interface INatUmbrella {
+  project_observation_rules?: INatProjectRule[];
+}
 
 
 // Helper functions
@@ -68,36 +78,74 @@ function calculateScore(observationsCount: number): number {
 }
 
 /**
- * Fetches recent bioblitz events from Webflow within the last 4 days.
- * @return {Promise<WebflowEvent[]>} Promise resolving to array of recent events
+ * Read a single rule_preferences value as a string.
+ * @param {INatRulePreference[] | undefined} prefs raw preferences array
+ * @param {string} field preference name (e.g. "d1")
+ * @return {string | undefined} preference value or undefined
  */
-async function fetchRecentWebflowEvents(): Promise<WebflowEvent[]> {
-  const webflow = new WebflowClient({
-    accessToken: process.env.WEBFLOW_ACCESS_TOKEN || "",
-  });
+function findRulePref(prefs: INatRulePreference[] | undefined, field: string): string | undefined {
+  const match = prefs?.find((p) => p.field === field);
+  if (!match) return undefined;
+  return typeof match.value === "string" ? match.value : String(match.value);
+}
 
-  try {
-    const resp = await webflow.collections.items.listItemsLive("6761e748382f7a483dc6c354");
-    const items = resp.items as WebflowEvent[];
-
-    const now = new Date();
-    // base 4 days on 0 hours i.e. start of day
-    const fourDaysAgo = new Date(new Date(new Date().setHours(0, 0, 0, 0)).getTime() - FOUR_DAYS_MS);
-    return items.filter((event) => {
-      const dateStr = event.fieldData["exact-time-the-blitz-game-will-start"];
-      const date = new Date(dateStr);
-      const includeTest = process.env.ENVIRONMENT != "prod" || event.fieldData["test-event"] == false;
-      return (
-        !event.fieldData["this-is-not-a-bioblitz"] &&
-        date >= fourDaysAgo &&
-        date <= now &&
-        includeTest
-      );
-    });
-  } catch (error) {
-    console.error("[syncObservations] Error fetching Webflow events:", error);
-    throw error;
+/**
+ * Map iNat rule_preferences date fields to ISO start/end strings.
+ * Mirrors the logic in events.ts so frontend and sync agree on event timing.
+ * @param {INatRulePreference[] | undefined} prefs raw preferences array
+ * @return {object} derived ISO date range with startsAt + optional endsAt
+ */
+function deriveDates(prefs: INatRulePreference[] | undefined): { startsAt: string; endsAt?: string } {
+  const d1 = findRulePref(prefs, "d1");
+  const d2 = findRulePref(prefs, "d2");
+  if (d1) {
+    return { startsAt: new Date(d1).toISOString(), endsAt: d2 ? new Date(d2).toISOString() : undefined };
   }
+  const observedOn = findRulePref(prefs, "observed_on");
+  if (observedOn) {
+    return {
+      startsAt: new Date(`${observedOn}T00:00:00Z`).toISOString(),
+      endsAt: new Date(`${observedOn}T23:59:59Z`).toISOString(),
+    };
+  }
+  return { startsAt: "" };
+}
+
+/**
+ * Fetches recent bioblitz events from iNaturalist (umbrella project sub-projects)
+ * whose start time falls within the last 4 days.
+ * @return {Promise<SyncEvent[]>} array of recent events ready for sync
+ */
+async function fetchRecentEvents(): Promise<SyncEvent[]> {
+  const url = `${INAT_API}/projects/${UMBRELLA_PROJECT_ID}?rule_details=true`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`[syncObservations] iNat HTTP ${res.status} fetching umbrella ${UMBRELLA_PROJECT_ID}`);
+  }
+  const payload = await res.json() as { results?: INatUmbrella[] };
+  const umbrella = payload.results?.[0];
+  const rules = umbrella?.project_observation_rules ?? [];
+
+  const now = new Date();
+  // Base the window on midnight today so events are picked up consistently
+  // regardless of the exact minute the schedule fires.
+  const fourDaysAgo = new Date(new Date().setHours(0, 0, 0, 0) - FOUR_DAYS_MS);
+
+  const events: SyncEvent[] = [];
+  for (const rule of rules) {
+    if (rule.operator !== "in_project?" || !rule.project) continue;
+    const { startsAt, endsAt } = deriveDates(rule.project.rule_preferences);
+    if (!startsAt) continue;
+    const start = new Date(startsAt);
+    if (start < fourDaysAgo || start > now) continue;
+    events.push({
+      slug: rule.project.slug,
+      inatProjectId: String(rule.project.id),
+      startsAt,
+      endsAt,
+    });
+  }
+  return events;
 }
 
 /**
@@ -214,10 +262,10 @@ async function getEventTeamsWithMembers(
  */
 async function processEventObservations(
   db: FirebaseFirestore.Firestore,
-  event: WebflowEvent,
+  event: SyncEvent,
   iNatObservations: Observation[]
 ): Promise<void> {
-  const slug = event.fieldData.slug;
+  const slug = event.slug;
   const eventTeams = await getEventTeamsWithMembers(db, slug);
 
   // Get all existing observations for this event for deletion checking
@@ -526,17 +574,19 @@ async function recalculateStatsForEvent(
  * Synchronizes observations for a single event from iNaturalist to Firebase.
  * ALWAYS FULL SYNC - No incremental sync to avoid timing issues with iNaturalist.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
- * @param {WebflowEvent} event - The event to synchronize
+ * @param {SyncEvent} event - The event to synchronize
  * @return {Promise<void>} Promise that resolves when synchronization is complete
  */
 async function syncSingleEvent(
   db: FirebaseFirestore.Firestore,
-  event: WebflowEvent
+  event: SyncEvent
 ): Promise<void> {
-  const slug = event.fieldData.slug;
-  const projectId = event.fieldData["project-id"];
-  const startTime = new Date(event.fieldData["exact-time-the-blitz-game-will-start"]);
-  const endTime = new Date(startTime.getTime() + EVENT_DURATION_MS);
+  const slug = event.slug;
+  const projectId = event.inatProjectId;
+  const startTime = new Date(event.startsAt);
+  const endTime = event.endsAt ?
+    new Date(event.endsAt) :
+    new Date(startTime.getTime() + EVENT_DURATION_MS);
 
   console.log(`[syncObservations] Full sync for event ${slug} from ${startTime.toISOString()} to ${endTime.toISOString()}`);
 
@@ -572,7 +622,6 @@ export const syncObservations = onSchedule(
     schedule: "every 1 minutes",
     timeZone: "UTC",
     region: "europe-west2",
-    secrets: ["WEBFLOW_ACCESS_TOKEN"],
   },
   async (): Promise<void> => {
     console.log("[syncObservations] Starting full sync process");
@@ -580,7 +629,7 @@ export const syncObservations = onSchedule(
     const db = admin.firestore();
 
     try {
-      const events = await fetchRecentWebflowEvents();
+      const events = await fetchRecentEvents();
       console.log(`[syncObservations] Found ${events.length} events to process with full sync`);
 
       // Process events sequentially

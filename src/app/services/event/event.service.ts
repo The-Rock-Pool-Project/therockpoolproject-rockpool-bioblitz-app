@@ -94,8 +94,11 @@ export class EventService {
     const ref = doc(this.firestore, `events/${event.slug}`);
     const e = await getDoc(ref);
     if (e.exists()) {
+      // `date` is intentionally omitted: firestore.rules enforces
+      // `unchanged('date')` and existing Webflow-era docs may carry a date
+      // string that differs from the iNat-derived `startsAt` for the same
+      // event. The doc keeps its original date; we only append membership.
       return updateDoc(ref, {
-        date: event.startsAt,
         members: arrayUnion(userData.email),
         inatIds: arrayUnion(userData.inat_user_id),
       });

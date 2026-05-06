@@ -1,8 +1,6 @@
-import { environment } from 'src/environments/environment';
 import { FirebaseObservation } from '../models/firebase-observation.model';
 import { TeamStats, UserStats, CreatureStats } from '../models/stats.model';
-import { WebflowEvent } from '../models/event';
-import { toAppEvent } from '../models/event-domain';
+import { AppEvent } from '../models/event-domain';
 
 // ── User ──────────────────────────────────────────────────────────────
 export const MOCK_USER_UID = 'mock-uid-abc123';
@@ -18,7 +16,14 @@ export const MOCK_USER_DATA = {
 };
 
 // ── Event ─────────────────────────────────────────────────────────────
-export const MOCK_EVENT = toAppEvent(environment.dummyEvent as unknown as WebflowEvent);
+export const MOCK_EVENT: AppEvent = {
+  slug: 'mock-bioblitz-lyme-regis',
+  title: 'Lyme Regis Rockpool BioBlitz',
+  location: 'Lyme Regis',
+  startsAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+  endsAt: new Date(Date.now() + 80 * 60 * 1000).toISOString(),
+  isBioblitz: true,
+};
 export const MOCK_EVENT_SLUG = MOCK_EVENT.slug;
 
 export const MOCK_FB_EVENT = {
