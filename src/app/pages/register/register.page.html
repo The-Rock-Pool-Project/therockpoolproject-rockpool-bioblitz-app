@@ -1,0 +1,65 @@
+<ion-header>
+  <div class="header header--blue round-box">
+    <ion-grid>
+      <ion-row>
+        <ion-col>
+          <h2>Become an RPP member</h2>
+          <p>One-off registration so we know who's in our hubs and can keep you in the loop. Required before you can join an event.</p>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label position="stacked">First name</ion-label>
+        <ion-input formControlName="firstName" autocomplete="given-name" maxlength="50"></ion-input>
+      </ion-item>
+      <p class="field-error" *ngIf="fieldInvalid('firstName')">First name is required.</p>
+
+      <ion-item>
+        <ion-label position="stacked">Last name</ion-label>
+        <ion-input formControlName="lastName" autocomplete="family-name" maxlength="50"></ion-input>
+      </ion-item>
+      <p class="field-error" *ngIf="fieldInvalid('lastName')">Last name is required.</p>
+
+      <ion-item>
+        <ion-label position="stacked">Postcode</ion-label>
+        <ion-input formControlName="postcode" autocomplete="postal-code" placeholder="e.g. EX1 1AA"></ion-input>
+      </ion-item>
+      <p class="field-error" *ngIf="fieldInvalid('postcode')">Enter a valid UK postcode.</p>
+
+      <ion-item>
+        <ion-label position="stacked">Home hub</ion-label>
+        <ion-select formControlName="hub" interface="action-sheet" [disabled]="loadingHubs || hubs.length === 0">
+          <ion-select-option *ngFor="let h of hubs" [value]="h.id">{{ h.name }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <p class="field-error" *ngIf="fieldInvalid('hub')">Pick a hub.</p>
+      <p class="field-info" *ngIf="loadingHubs">Loading hubs…</p>
+      <p class="field-error" *ngIf="hubsError">Failed to load hubs: {{ hubsError }}</p>
+
+      <ion-item lines="none">
+        <ion-checkbox slot="start" formControlName="tncsAccepted"></ion-checkbox>
+        <ion-label class="ion-text-wrap">
+          I agree to The Rock Pool Project's
+          <a href="https://www.therockpoolproject.co.uk/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <p class="submit-error" *ngIf="submitError">{{ submitError }}</p>
+
+    <ion-button
+      type="submit"
+      expand="block"
+      shape="round"
+      color="tertiary"
+      [disabled]="form.invalid || submitting">
+      {{ submitting ? 'Saving…' : 'Become a member' }}
+    </ion-button>
+  </form>
+</ion-content>

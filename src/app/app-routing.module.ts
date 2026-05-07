@@ -3,10 +3,11 @@ import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/
 import { NgModule } from '@angular/core';
 import { userDataGuard } from './guards/user-data.guard';
 import { adminGuard } from './guards/admin.guard';
+import { memberGuard } from './guards/member.guard';
 import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
-const redirectLoggedInToHome = () => redirectLoggedInTo(['/tabs/dashboard']);
+const redirectLoggedInToHome = () => redirectLoggedInTo(['/event-list']);
 
 const isFake = environment.isFake;
 
@@ -33,6 +34,7 @@ export const routes: Routes = [
   },
   {
     path: 'event',
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/tabs/tabs.module').then( m => m.TabsPageModule)
   },
   {
@@ -40,8 +42,13 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/auth/success/success.module').then( m => m.SuccessPageModule)
   },
   {
-    path: 'event-list',
+    path: 'register',
     ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
+    loadChildren: () => import('./pages/register/register.module').then( m => m.RegisterPageModule)
+  },
+  {
+    path: 'event-list',
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/event-list/event-list.module').then( m => m.EventListPageModule)
   },
   {
@@ -50,7 +57,7 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
-    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/profile/profile.module').then( m => m.ProfilePageModule)
   },
   {
@@ -67,7 +74,7 @@ export const routes: Routes = [
   },
   {
     path: 'verify',
-    ...(!isFake && { canActivate: [AuthGuard], data: { authGuardPipe: redirectToLogin } }),
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/verify/verify.module').then( m => m.VerifyPageModule)
   },
   {
@@ -76,7 +83,7 @@ export const routes: Routes = [
   },
   {
     path: 'scoring-demo',
-    ...(!isFake && { canActivate: [AuthGuard, adminGuard], data: { authGuardPipe: redirectToLogin } }),
+    ...(!isFake && { canActivate: [AuthGuard, adminGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/scoring-demo/scoring-demo.module').then(m => m.ScoringDemoPageModule)
   }
 ];

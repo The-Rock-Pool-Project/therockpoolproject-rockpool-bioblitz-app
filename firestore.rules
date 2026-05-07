@@ -50,6 +50,31 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['teams', 'events']);
     }
 
+    // RPP membership doc — written once on registration, immutable from
+    // client. The deleteAccount Cloud Function uses Admin SDK (bypasses
+    // rules) to anonymise on account deletion.
+    match /members/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'email', 'postcode', 'hub', 'tncsAcceptedAt', 'createdAt', 'inatUserId'])
+        && request.resource.data.keys().hasAll(['firstName', 'lastName', 'email', 'postcode', 'hub', 'tncsAcceptedAt', 'createdAt', 'inatUserId'])
+        && request.resource.data.firstName is string
+        && request.resource.data.lastName is string
+        && request.resource.data.email is string
+        && request.resource.data.postcode is string
+        && request.resource.data.hub is string
+        && request.resource.data.inatUserId is int;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Hubs are seeded admin-side. Any authenticated user can read for the
+    // registration form's hub picker.
+    match /hubs/{hubId} {
+      allow read: if isAuthed();
+      allow write: if false;
+    }
+
     match /observations/{observationId} {
       allow read: if isAuthed();
       allow create: if isAuthed()

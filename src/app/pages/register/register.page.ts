@@ -1,0 +1,97 @@
+import { Component, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+import {
+  FormBuilder,
+  FormGroup,
+  Validators,
+} from '@angular/forms';
+import { AuthService } from 'src/app/services/auth/auth.service';
+import { UserService } from 'src/app/services/user/user.service';
+import { MemberService } from 'src/app/services/member/member.service';
+import { HubService } from 'src/app/services/hub/hub.service';
+import { Hub } from 'src/app/models/member';
+
+const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+
+@Component({
+  selector: 'app-register',
+  templateUrl: './register.page.html',
+  styleUrls: ['./register.page.scss'],
+  standalone: false,
+})
+export class RegisterPage implements OnInit {
+  form: FormGroup;
+  hubs: Hub[] = [];
+  loadingHubs = true;
+  hubsError: string | null = null;
+  submitting = false;
+  submitError: string | null = null;
+
+  constructor(
+    private fb: FormBuilder,
+    private authService: AuthService,
+    private userService: UserService,
+    private memberService: MemberService,
+    private hubService: HubService,
+    private router: Router
+  ) {
+    this.form = this.fb.group({
+      firstName: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(50)]],
+      lastName: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(50)]],
+      postcode: ['', [Validators.required, Validators.pattern(UK_POSTCODE)]],
+      hub: ['', Validators.required],
+      tncsAccepted: [false, Validators.requiredTrue],
+    });
+  }
+
+  async ngOnInit() {
+    try {
+      this.hubs = await this.hubService.getHubs();
+    } catch (err: unknown) {
+      this.hubsError = err instanceof Error ? err.message : String(err);
+    } finally {
+      this.loadingHubs = false;
+    }
+  }
+
+  async submit() {
+    if (this.form.invalid || this.submitting) return;
+    this.submitting = true;
+    this.submitError = null;
+
+    try {
+      const uid = this.authService.getCurrentUserUid();
+      if (!uid) throw new Error('You must be signed in to register.');
+
+      // userData was populated by the OAuth success page; ensure it's loaded.
+      if (!this.userService.userData) {
+        await this.userService.getDetails(uid);
+      }
+      const userData = this.userService.userData;
+      if (!userData?.email || !userData?.inat_user_id) {
+        throw new Error('Missing iNaturalist profile details. Please sign in again.');
+      }
+
+      const raw = this.form.value;
+      await this.memberService.createMemberRecord(uid, {
+        firstName: raw.firstName.trim(),
+        lastName: raw.lastName.trim(),
+        email: userData.email,
+        postcode: raw.postcode.trim().toUpperCase(),
+        hub: raw.hub,
+        inatUserId: userData.inat_user_id,
+      });
+
+      this.router.navigate(['/event-list']);
+    } catch (err: unknown) {
+      this.submitError = err instanceof Error ? err.message : 'Registration failed.';
+    } finally {
+      this.submitting = false;
+    }
+  }
+
+  fieldInvalid(name: string): boolean {
+    const ctrl = this.form.controls[name];
+    return !!ctrl && ctrl.touched && ctrl.invalid;
+  }
+}

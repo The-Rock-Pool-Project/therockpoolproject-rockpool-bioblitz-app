@@ -499,6 +499,102 @@ describe("userStats / teamStats / taxonomyStats", () => {
   });
 });
 
+describe("members", () => {
+  const memberDoc = (overrides: Record<string, unknown> = {}) => ({
+    firstName: "Ada",
+    lastName: "Lovelace",
+    email: EMAIL_A,
+    postcode: "EX1 1AA",
+    hub: "cornwall",
+    tncsAcceptedAt: Timestamp.now(),
+    createdAt: Timestamp.now(),
+    inatUserId: INAT_A,
+    ...overrides,
+  });
+
+  it("allows owner to create their own member doc", async () => {
+    await assertSucceeds(
+      setDoc(doc(authed(UID_A), "members", UID_A), memberDoc())
+    );
+  });
+
+  it("denies create on another user's member doc", async () => {
+    await assertFails(
+      setDoc(doc(authed(UID_A), "members", UID_B), memberDoc({ email: EMAIL_B, inatUserId: INAT_B }))
+    );
+  });
+
+  it("denies create with missing required field", async () => {
+    const partial = memberDoc();
+    delete (partial as Record<string, unknown>).postcode;
+    await assertFails(
+      setDoc(doc(authed(UID_A), "members", UID_A), partial)
+    );
+  });
+
+  it("denies create with extra field", async () => {
+    await assertFails(
+      setDoc(doc(authed(UID_A), "members", UID_A), memberDoc({ extra: "nope" }))
+    );
+  });
+
+  it("allows owner to read their own member doc", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "members", UID_A), memberDoc());
+    });
+    await assertSucceeds(getDoc(doc(authed(UID_A), "members", UID_A)));
+  });
+
+  it("denies read of another user's member doc", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "members", UID_B), memberDoc({ email: EMAIL_B, inatUserId: INAT_B }));
+    });
+    await assertFails(getDoc(doc(authed(UID_A), "members", UID_B)));
+  });
+
+  it("denies update from owner (immutable from client)", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "members", UID_A), memberDoc());
+    });
+    await assertFails(
+      updateDoc(doc(authed(UID_A), "members", UID_A), { firstName: "Grace" })
+    );
+  });
+
+  it("denies delete from owner", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "members", UID_A), memberDoc());
+    });
+    await assertFails(deleteDoc(doc(authed(UID_A), "members", UID_A)));
+  });
+});
+
+describe("hubs", () => {
+  it("allows authed read", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "hubs", "cornwall"), {
+        name: "Cornwall",
+        displayOrder: 10,
+        active: true,
+      });
+    });
+    await assertSucceeds(getDoc(doc(authed(UID_A), "hubs", "cornwall")));
+  });
+
+  it("denies unauthed read", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "hubs", "cornwall"), { name: "Cornwall" });
+    });
+    await assertFails(getDoc(doc(unauthed(), "hubs", "cornwall")));
+  });
+
+  it("denies any client write", async () => {
+    await assertFails(
+      setDoc(doc(authed(UID_A), "hubs", "new-hub"), { name: "New", displayOrder: 1 })
+    );
+  });
+});
+
 describe("default deny", () => {
   it("denies read on an unknown collection", async () => {
     await assertFails(getDoc(doc(authed(UID_A), "unknown", "x")));

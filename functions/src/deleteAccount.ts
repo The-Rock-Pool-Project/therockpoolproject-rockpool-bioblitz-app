@@ -118,6 +118,19 @@ export const deleteAccount = onCall(
       });
     }
 
+    // 6b) RPP membership doc: anonymise per Story 2.1 acceptance criterion #8.
+    // Names + email become "[deleted]" for GDPR; postcode + hub kept for
+    // statutory record / hub-level reporting. tncsAcceptedAt + createdAt +
+    // inatUserId stay as-is.
+    const memberSnap = await db.doc(`members/${uid}`).get();
+    if (memberSnap.exists) {
+      batch.update(memberSnap.ref, {
+        firstName: "[deleted]",
+        lastName: "[deleted]",
+        email: "[deleted]",
+      });
+    }
+
     // 7) Commit batch
     await batch.commit();
 
