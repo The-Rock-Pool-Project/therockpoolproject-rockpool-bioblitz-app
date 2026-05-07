@@ -61,12 +61,16 @@ export class EventService {
   }
 
   public get endTime(): Date | undefined {
+    // Prefer iNat-sourced d2 when present; fall back to fixed 90-min window
+    // for events that only carry a start time.
+    if (this.currentEvent?.endsAt) {
+      return new Date(this.currentEvent.endsAt);
+    }
     if (this.startTime) {
       const duration = 90 * 60 * 1000;
       return new Date(this.startTime.getTime() + duration);
-    } else {
-      return;
     }
+    return undefined;
   }
 
   public get obsEndTime(): Date | undefined {

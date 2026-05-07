@@ -51,15 +51,22 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const slug = this.route.snapshot.paramMap.get('event')!;
     this.event = await this.eventService.getCurrentEvent(slug);
     const now = new Date();
-    this.isMember = this.eventService.isMember;
+
+    const uid = this.authService.getCurrentUserUid();
+    if (uid && this.event?.slug) {
+      this.isMember = this.eventService.isUserAMember(uid, this.event.slug);
+    } else {
+      this.isMember = this.eventService.isMember;
+    }
 
     const endTime = this.eventService.endTime;
     const startTime = this.eventService.startTime;
 
     if (startTime && endTime) {
       this.hasResults = startTime < now;
-      // rockpool must put in a valid project ID for people to be able tp join
-      this.canJoin = now <= endTime && this.event?.inatProjectId !== 'the-rock-pool-project';
+      // canJoin requires the event to still be within its window AND have a
+      // real iNat project ID (defensive — iNat-sourced events always do).
+      this.canJoin = now <= endTime && !!this.event?.inatProjectId;
       this.endTimeCheckSub = interval(1000).subscribe(() => {
         const current = new Date();
         if (!this.hasResults && current > startTime) {
@@ -68,7 +75,6 @@ export class EventInfoPage implements OnInit, OnDestroy {
       });
     }
 
-    const uid = this.authService.getCurrentUserUid();
     await this.teamService.loadUserTeam(uid, slug);
     this.teamService.currentTeam.pipe(takeUntil(this.destroy$)).subscribe(team => {
       this.hasTeam = !!team;
