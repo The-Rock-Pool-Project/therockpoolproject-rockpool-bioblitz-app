@@ -86,6 +86,10 @@ export class EventService {
     const ref = doc(this.firestore, `events/${event.slug}`);
     const e = await getDoc(ref);
     if (e.exists()) {
+      // Skip when already a member: arrayUnion would be a no-op and
+      // firestore.rules require an exact append, so a no-op write is denied.
+      const data = e.data() as FbEvent;
+      if (data.members?.includes(userData.email)) return;
       // `date` is intentionally omitted: firestore.rules enforces
       // `unchanged('date')` and existing Webflow-era docs may carry a date
       // string that differs from the iNat-derived `startsAt` for the same
@@ -108,12 +112,12 @@ export class EventService {
     return getDoc(ref).then((data) => data.data() as FbEvent);
   }
 
-  public isUserAMember(user: string, eventId: string) {
+  public isUserAMember(email: string, eventId: string) {
     this.memberSub?.unsubscribe();
     this.memberSub = docData(doc(this.firestore, `events/${eventId}`))
       .subscribe((event: any) => {
         if (event) {
-          const member = (event as FbEvent).members.some((m) => m == user);
+          const member = (event as FbEvent).members.some((m) => m == email);
           this.isMember.next(member);
         } else {
           this.isMember.next(false);

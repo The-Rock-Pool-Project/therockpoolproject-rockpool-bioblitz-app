@@ -53,8 +53,9 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const now = new Date();
 
     const uid = this.authService.getCurrentUserUid();
-    if (uid && this.event?.slug) {
-      this.isMember = this.eventService.isUserAMember(uid, this.event.slug);
+    const email = this.authService.getCurrentUser()?.email ?? null;
+    if (email && this.event?.slug) {
+      this.isMember = this.eventService.isUserAMember(email, this.event.slug);
     } else {
       this.isMember = this.eventService.isMember;
     }

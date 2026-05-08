@@ -56,7 +56,7 @@ export class MockEventService {
     return { ...MOCK_FB_EVENT };
   }
 
-  public isUserAMember(_user: string, _eventId: string): BehaviorSubject<boolean> {
+  public isUserAMember(_email: string, _eventId: string): BehaviorSubject<boolean> {
     return this.isMember;
   }
 }
