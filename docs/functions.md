@@ -10,6 +10,8 @@
 | **syncObservations** | Scheduled (every 1 min) | Sync iNaturalist observations into Firestore and recompute stats |
 | **sendFinalResults** | Scheduled (daily 01:00 UTC) | Email final Bioblitz results and CSV for events that ended 4 days ago |
 | **deleteAccount** | Callable (HTTPS) | Anonymize user data and delete Firebase Auth account |
+| **onMemberRegistration** | Firestore `onCreate` `members/{uid}` | Sync new RPP member to MailerLite and assign to Members welcome group |
+| **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events that ended 4 days ago, rotating across 5 groups |
 
 All callable functions run in **europe-west2**; scheduled functions use **UTC**.
 
@@ -130,3 +132,105 @@ All callable functions run in **europe-west2**; scheduled functions use **UTC**.
 - Return `{ success: true }`.
 
 **Region:** europe-west2.
+
+---
+
+## onMemberRegistration
+
+**Overview:** Firestore document trigger that fires on creation of `members/{uid}`. Upserts the new member into MailerLite, then assigns them to the "Members" welcome group so MailerLite's welcome automation runs.
+
+**Process:**
+
+- Read the new member doc: `email`, `firstName`, `lastName`, `postcode`, `hub`.
+- Resolve `hub` (a `hubs/{hubId}` doc id) to its display name; fall back to the id and log a warning if the hub doc is missing.
+- Call `upsertSubscriber` (`POST https://connect.mailerlite.com/api/subscribers`) with:
+    - `email`
+    - `fields.name = firstName`, `fields.last_name = lastName`
+    - `fields.home_hub = <hub display name>`, `fields.z_i_p = postcode`
+- On success, call `assignToGroup(subscriberId, "166974912524715765")` (Members group) — this triggers MailerLite's welcome automation.
+- All errors are caught and logged via `firebase-functions/logger`; the function never re-throws so the primary Firestore write is unaffected (fire-and-forget).
+
+**Secrets:** `MAILERLITE_API_KEY` (bound via `defineSecret`).
+**Region:** europe-west2.
+
+---
+
+## triggerPostEventFollowUp
+
+**Overview:** Scheduled function that runs **daily at 09:00 UTC** (one hour after `sendFinalResults`). For events that ended 4 days ago and have not yet had follow-up sent, it cycles every participant through unassign → 1s wait → reassign on a follow-up group, which forces the linked MailerLite automation to re-fire. A five-group rotation works around MailerLite's 24-hour-per-automation-per-subscriber cooldown so two events ending on the same day cannot collide.
+
+**Process:**
+
+- Load `config/mailerlite` Firestore doc; require `followUpGroupIds: string[]` of length ≥ 5. If the doc is missing or under-filled, log a warning and exit.
+- Compute the day window for "4 days ago" in UTC (start-of-day → start-of-next-day).
+- Query `events` where `date` falls in that window. Skip events with `followUpEmailSent === true`.
+- For each remaining event, pick a rotation index `(eventCounter % 5)` and use `followUpGroupIds[index]` as that event's group.
+- For each participant email in `event.members`:
+    - `findSubscriber(email)` — skip if not found in MailerLite.
+    - `unassignFromGroup(subscriberId, groupId)`
+    - `await sleep(1000)` — respect rate limits / cooldown semantics.
+    - `assignToGroup(subscriberId, groupId)` — re-firing the automation tied to that group.
+    - `await sleep(1000)` between participants.
+- After all participants processed, write `{ followUpEmailSent: true, followUpAutomationIndex: index }` to the event doc (server-side via `firebase-admin`; bypasses client rules by design).
+
+The five-automation rotation is a workaround for the current MailerLite plan's per-automation cooldown. It is scheduled for removal in Phase 2 once transactional email moves to SMTP/SendGrid.
+
+**Secrets:** `MAILERLITE_API_KEY` (bound via `defineSecret`).
+**Config:** Firestore doc `config/mailerlite` → `followUpGroupIds: string[]` (length 5).
+**Region:** europe-west2. **Schedule:** `0 9 * * *` UTC. **Timeout:** 300s. **Memory:** 512MiB.
+
+---
+
+## Secrets & environment
+
+Two patterns are in use:
+
+- **`process.env.X`** for legacy values: `INAT_APP_ID`, `INAT_SECRET`, `INAT_REDIRECT_URI`, `WEBFLOW_ACCESS_TOKEN`, `REPORT_EMAIL`.
+- **`defineSecret(...)`** (Google Secret Manager) for new secrets. Currently used for `MAILERLITE_API_KEY`. Bound into a function with `secrets: [mailerliteApiKey]`; reading is via `mailerliteApiKey.value()` at request time.
+
+### Adding `MAILERLITE_API_KEY` to a new environment
+
+```bash
+cd functions
+firebase use staging                                       # or: prod, default
+firebase functions:secrets:set MAILERLITE_API_KEY          # CLI prompts for value
+npm run deploy:staging                                     # or: deploy:prod
+```
+
+The `secrets:set` command writes a new version to Secret Manager. Functions only see the value once they are re-deployed with the secret bound. Verify after deploy:
+
+```bash
+gcloud functions describe onMemberRegistration --region europe-west2 --project rockpool-challenge-staging --gen2 --format="value(serviceConfig.secretEnvironmentVariables)"
+```
+
+Should list `MAILERLITE_API_KEY` mapped to the secret.
+
+Rotation: rerun `secrets:set` (creates a new version), then redeploy. Old versions can be destroyed with `firebase functions:secrets:destroy MAILERLITE_API_KEY:<version> --project <alias>`.
+
+### Required IAM (per environment)
+
+The deploying user needs:
+- `roles/cloudfunctions.admin` — to set per-function invoker bindings.
+- `roles/secretmanager.admin` — to grant the runtime SA access to the secret.
+
+Firebase deploy auto-grants the runtime compute SA `roles/secretmanager.secretAccessor` on bound secrets, but only succeeds if the deploying user has IAM permission to run that bind.
+
+### Local emulator
+
+`defineSecret(...).value()` falls back to `process.env.MAILERLITE_API_KEY` when running outside a deployed function (so emulator/test runs work). Add a gitignored `functions/.env.local` with:
+
+```
+MAILERLITE_API_KEY=ml_live_xxxxx
+```
+
+`functions/env.example` documents the full env-var template.
+
+### One-time Firestore config
+
+`triggerPostEventFollowUp` reads `config/mailerlite` from Firestore. Create the doc on each environment via Firebase Console → Firestore → `config/mailerlite` with field:
+
+```
+followUpGroupIds: ["<id1>", "<id2>", "<id3>", "<id4>", "<id5>"]
+```
+
+Five MailerLite group ids, one per follow-up automation in the rotation. Without this doc the function logs a warning and exits cleanly each run.

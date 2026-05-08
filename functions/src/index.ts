@@ -15,6 +15,8 @@ import { syncObservations } from "./syncObservations";
 import { sendFinalResults } from "./sendFinalResults";
 
 import { deleteAccount } from "./deleteAccount";
+import { onMemberRegistration } from "./onMemberRegistration";
+import { triggerPostEventFollowUp } from "./triggerPostEventFollowUp";
 
 initializeApp();
 
@@ -24,4 +26,6 @@ exports.getEvents = getEvents;
 exports.syncObservations = syncObservations;
 exports.deleteAccount = deleteAccount;
 exports.sendFinalResults = sendFinalResults;
+exports.onMemberRegistration = onMemberRegistration;
+exports.triggerPostEventFollowUp = triggerPostEventFollowUp;
 
