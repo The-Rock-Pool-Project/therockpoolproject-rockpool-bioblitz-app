@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { arrayUnion, doc, docData, Firestore, getDoc, setDoc, updateDoc } from '@angular/fire/firestore';
+import { arrayUnion, collection, doc, docData, Firestore, getDoc, getDocs, query, setDoc, updateDoc, where } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { FbEvent } from 'src/app/models/event';
@@ -141,6 +141,13 @@ export class EventService {
   public async getFBEvent(slug: string): Promise<FbEvent> {
     const ref = doc(this.firestore, `events/${slug}`);
     return getDoc(ref).then((data) => data.data() as FbEvent);
+  }
+
+  public async getJoinedEventSlugs(email: string): Promise<Set<string>> {
+    const ref = collection(this.firestore, 'events');
+    const q = query(ref, where('members', 'array-contains', email));
+    const snap = await getDocs(q);
+    return new Set(snap.docs.map((d) => d.id));
   }
 
   public isUserAMember(email: string, eventId: string) {

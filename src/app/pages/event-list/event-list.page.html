@@ -39,6 +39,9 @@
 
 <ion-content>
   <ion-segment [(ngModel)]="selectedTab" mode="md">
+    <ion-segment-button value="mine">
+      My events
+    </ion-segment-button>
     <ion-segment-button value="upcoming">
       Upcoming events
     </ion-segment-button>
@@ -59,6 +62,21 @@
   </div>
 
   <ng-container *ngIf="!loadingEvents">
+    <div *ngIf="selectedTab === 'mine'">
+      <ion-list *ngIf="filteredMine.length; else noMine">
+        <app-event-item
+          *ngFor="let event of filteredMine"
+          [routerLink]="['/event/' + event.slug + '/event-info/']"
+          [event]="event">
+        </app-event-item>
+      </ion-list>
+      <ng-template #noMine>
+        <p class="ion-text-center">
+          {{ searchTerm ? 'No matches' : "You haven't joined any events yet — browse upcoming." }}
+        </p>
+      </ng-template>
+    </div>
+
     <div *ngIf="selectedTab === 'upcoming'">
       <ion-list *ngIf="filteredUpcoming.length; else noUpcoming">
         <app-event-item
