@@ -25,32 +25,3 @@ ion-spinner {
   min-height: 48px;
 }
 
-.progress-bar-wrapper {
-  margin: 20px auto 10px;
-  width: 90%;
-  max-width: 600px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.progress-bar {
-  height: 8px;
-  width: 100%;
-  background-color: #eee;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  background-color: var(--ion-color-primary);
-  transition: width 0.3s ease-in-out;
-}
-
-.progress-countdown {
-  font-size: 14px;
-  color: #666;
-  margin-top: 6px;
-  font-weight: 500;
-}

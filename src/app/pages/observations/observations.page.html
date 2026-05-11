@@ -48,16 +48,6 @@
     </ion-segment-button>
   </ion-segment>
 
-  <!-- Progress bar -->
-  <div class="progress-bar-wrapper" *ngIf="canObserve">
-    <div class="progress-bar">
-      <div class="progress-bar-fill" [style.width.%]="(60 - updateCountdown) * 100 / 60"></div>
-    </div>
-    <div class="progress-countdown">
-      Updating in {{ updateCountdown }} sec...
-    </div>
-  </div>
-
   <!-- Me Tab -->
   <div *ngIf="selectedTab === 'me'" class="ion-padding-start ion-padding-end">
     <ng-container *ngIf="userObservations$ | async as userObservations">
