@@ -1,3 +1,19 @@
+:host ::ng-deep .header.has-image {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: var(--event-bg-image);
+        background-size: cover;
+        background-position: center;
+        filter: grayscale(100%) brightness(0.45);
+        z-index: -1;
+    }
+}
+
 .info {
     background: var(--rockpool-w4);
     padding: 20px;
