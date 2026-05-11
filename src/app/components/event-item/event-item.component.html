@@ -1,6 +1,14 @@
 <ion-item lines="none" [detail]="true" class="event">
   <div class="icon" slot="start">
-    <ion-icon name="calendar-outline"></ion-icon>
+    <img
+      *ngIf="event.headerImageUrl || event.iconUrl; else fallbackIcon"
+      [src]="event.headerImageUrl || event.iconUrl"
+      [alt]="event.title"
+      loading="lazy"
+    />
+    <ng-template #fallbackIcon>
+      <ion-icon name="calendar-outline"></ion-icon>
+    </ng-template>
   </div>
   <div>
     <h3>{{ event.title }}</h3>
