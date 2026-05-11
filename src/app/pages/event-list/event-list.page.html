@@ -35,28 +35,30 @@
       </ion-row>
     </ion-grid>
   </div>
+
+  <div class="tabs-bar">
+    <ion-segment [(ngModel)]="selectedTab" mode="md">
+      <ion-segment-button value="mine">
+        My events
+      </ion-segment-button>
+      <ion-segment-button value="upcoming">
+        Upcoming events
+      </ion-segment-button>
+      <ion-segment-button value="past">
+        Past events
+      </ion-segment-button>
+    </ion-segment>
+
+    <ion-searchbar
+      [(ngModel)]="searchTerm"
+      placeholder="Search events"
+      debounce="150"
+      mode="md"
+    ></ion-searchbar>
+  </div>
 </ion-header>
 
 <ion-content>
-  <ion-segment [(ngModel)]="selectedTab" mode="md">
-    <ion-segment-button value="mine">
-      My events
-    </ion-segment-button>
-    <ion-segment-button value="upcoming">
-      Upcoming events
-    </ion-segment-button>
-    <ion-segment-button value="past">
-      Past events
-    </ion-segment-button>
-  </ion-segment>
-
-  <ion-searchbar
-    [(ngModel)]="searchTerm"
-    placeholder="Search events"
-    debounce="150"
-    mode="md"
-  ></ion-searchbar>
-
   <div *ngIf="loadingEvents" class="loading-container">
     <ion-spinner name="crescent" color="primary" style="display:block;margin:16px auto"></ion-spinner>
   </div>
