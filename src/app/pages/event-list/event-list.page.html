@@ -47,34 +47,45 @@
     </ion-segment-button>
   </ion-segment>
 
+  <ion-searchbar
+    [(ngModel)]="searchTerm"
+    placeholder="Search events"
+    debounce="150"
+    mode="md"
+  ></ion-searchbar>
+
   <div *ngIf="loadingEvents" class="loading-container">
     <ion-spinner name="crescent" color="primary" style="display:block;margin:16px auto"></ion-spinner>
   </div>
 
   <ng-container *ngIf="!loadingEvents">
     <div *ngIf="selectedTab === 'upcoming'">
-      <ion-list *ngIf="upcomingEvents.length; else noUpcoming">
+      <ion-list *ngIf="filteredUpcoming.length; else noUpcoming">
         <app-event-item
-          *ngFor="let event of upcomingEvents"
+          *ngFor="let event of filteredUpcoming"
           [routerLink]="['/event/' + event.slug + '/event-info/']"
           [event]="event">
         </app-event-item>
       </ion-list>
       <ng-template #noUpcoming>
-        <p class="ion-text-center">No upcoming events</p>
+        <p class="ion-text-center">
+          {{ searchTerm ? 'No matches' : 'No upcoming events' }}
+        </p>
       </ng-template>
     </div>
 
     <div *ngIf="selectedTab === 'past'">
-      <ion-list *ngIf="pastEvents.length; else noPast">
+      <ion-list *ngIf="filteredPast.length; else noPast">
         <app-event-item
-          *ngFor="let event of pastEvents"
+          *ngFor="let event of filteredPast"
           [routerLink]="['/event/' + event.slug + '/event-info/']"
           [event]="event">
         </app-event-item>
       </ion-list>
       <ng-template #noPast>
-        <p class="ion-text-center">No past events</p>
+        <p class="ion-text-center">
+          {{ searchTerm ? 'No matches' : 'No past events' }}
+        </p>
       </ng-template>
     </div>
   </ng-container>

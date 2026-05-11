@@ -21,6 +21,7 @@ export class EventListPage implements OnInit, OnDestroy {
   pastEvents: AppEvent[] = [];
   selectedTab: 'upcoming' | 'past' = 'upcoming';
   loadingEvents = true;
+  searchTerm = '';
   private destroy$ = new Subject<void>();
 
   constructor(
@@ -57,6 +58,24 @@ export class EventListPage implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  get filteredUpcoming(): AppEvent[] {
+    return this.filterEvents(this.upcomingEvents);
+  }
+
+  get filteredPast(): AppEvent[] {
+    return this.filterEvents(this.pastEvents);
+  }
+
+  private filterEvents(list: AppEvent[]): AppEvent[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((e) =>
+      [e.title, e.location, e.description]
+        .filter((s): s is string => !!s)
+        .some((s) => s.toLowerCase().includes(q))
+    );
   }
 
   private splitAndSortEvents() {

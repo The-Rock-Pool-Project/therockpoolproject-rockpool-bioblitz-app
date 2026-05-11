@@ -35,3 +35,23 @@ ion-spinner {
 ion-segment {
   margin-bottom: rem(16);
 }
+
+ion-searchbar {
+  --border-radius: 12px;
+  --background: var(--rockpool-pink);
+  --box-shadow: none;
+  --placeholder-color: var(--ion-color-medium);
+  --placeholder-opacity: 1;
+  --icon-color: var(--ion-color-medium);
+  padding: 0 16px 16px;
+
+  ::ng-deep .searchbar-input {
+    height: 52px;
+    font-size: rem(16);
+    padding-inline-start: 48px !important;
+  }
+
+  ::ng-deep .searchbar-search-icon {
+    inset-inline-start: 16px;
+  }
+}
