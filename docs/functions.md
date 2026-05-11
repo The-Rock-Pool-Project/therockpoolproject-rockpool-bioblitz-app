@@ -12,6 +12,7 @@
 | **deleteAccount** | Callable (HTTPS) | Anonymize user data and delete Firebase Auth account |
 | **onMemberRegistration** | Firestore `onCreate` `members/{uid}` | Sync new RPP member to MailerLite and assign to Members welcome group |
 | **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events that ended 4 days ago, rotating across 5 groups |
+| **onEventJoin** | Callable (HTTPS) | Fire hub-specific MailerLite confirmation when a user joins an event |
 
 All callable functions run in **europe-west2**; scheduled functions use **UTC**.
 
@@ -181,6 +182,52 @@ The five-automation rotation is a workaround for the current MailerLite plan's p
 
 ---
 
+## onEventJoin
+
+**Overview:** HTTPS callable invoked by the Angular client immediately after `EventService.addToEvent` resolves. Triggers the MailerLite event-join confirmation email, rendered with both event-specific and hub-specific merge tags. Fire-and-forget on the client — UI does not block on the callable's response.
+
+**Process:**
+
+1. Validate `request.auth`; throw `failed-precondition` if missing.
+2. Load `members/{uid}` to get the caller's `email` and `hub` (hub doc id). If the member doc is missing or has no email, log a warning and return `{ ok: true }` (caller may not have completed registration; not fatal).
+3. Load `config/mailerlite` and read `joinGroupIds: string[]`. Require length ≥ 5; otherwise log a warning and return.
+4. Atomically increment `config/mailerlite/rotations/join.index` in a Firestore transaction; take `(next % 5)` as the rotation index. Pick `groupId = joinGroupIds[index]`.
+5. Load `hubs/{hub}` to derive hub merge fields (`hub_name`, `hub_url`, `hub_meeting_point`, `hub_email`) from whichever fields the hub doc has; missing fields are omitted.
+6. Update the subscriber's custom fields via `upsertSubscriber(email, { event_name, event_date, event_location, event_slug, hub_* }, firstName, lastName)`. If the subscriber doesn't exist yet (rare — `onMemberRegistration` should have run first), the upsert creates them.
+7. `unassignFromGroup(subscriberId, groupId)` → `await sleep(1000)` → `assignToGroup(subscriberId, groupId)` — same unassign→reassign pattern as `triggerPostEventFollowUp` to force the linked MailerLite automation to fire even if the subscriber is already in that group.
+8. All errors are caught and logged via `firebase-functions/logger`. The function always resolves with `{ ok: true }`.
+
+A single set of five MailerLite automations handles every hub. Hub-specific copy is rendered via merge tags inside the shared template (e.g. `{$hub_name}`, `{$hub_meeting_point}`). The five-group rotation works around MailerLite's 24-hour per-automation cooldown so a user joining up to five events on the same day still receives each confirmation. The 6th join in 24h will hit the cooldown — acknowledged limitation.
+
+**Client payload (`request.data`):**
+```ts
+{
+  eventSlug: string;
+  eventName: string;
+  eventDate: string;     // ISO 8601 start timestamp
+  eventLocation: string;
+}
+```
+Returns `{ ok: true }` on every successful call regardless of MailerLite outcome.
+
+**Subscriber custom fields written:**
+
+| Field | Source |
+|-------|--------|
+| `event_name`, `event_date`, `event_location`, `event_slug` | Callable payload (client) |
+| `event_description` | Callable payload (client); falls back to `"For more information contact the hub admin"` when empty |
+| `hub_name` | `hubs/{hubId}.name` |
+| `hub_url` | `hubs/{hubId}.url` (if set) |
+| `hub_email` | `hubs/{hubId}.email` (if set) |
+
+Add new fields to `hubs/{hubId}` docs as needed; the function forwards whatever is present.
+
+**Secrets:** `MAILERLITE_API_KEY` (bound via `defineSecret`).
+**Config:** Firestore doc `config/mailerlite` → `joinGroupIds: string[]` (length 5). Counter doc `config/mailerlite/rotations/join` is created automatically on first call.
+**Region:** europe-west2.
+
+---
+
 ## Secrets & environment
 
 Two patterns are in use:
@@ -227,10 +274,30 @@ MAILERLITE_API_KEY=ml_live_xxxxx
 
 ### One-time Firestore config
 
-`triggerPostEventFollowUp` reads `config/mailerlite` from Firestore. Create the doc on each environment via Firebase Console → Firestore → `config/mailerlite` with field:
+The `config/mailerlite` Firestore doc holds rotation group IDs for both follow-up and event-join automations. Create on each environment via Firebase Console → Firestore → `config/mailerlite`:
 
 ```
 followUpGroupIds: ["<id1>", "<id2>", "<id3>", "<id4>", "<id5>"]
+joinGroupIds:     ["<id1>", "<id2>", "<id3>", "<id4>", "<id5>"]
 ```
 
-Five MailerLite group ids, one per follow-up automation in the rotation. Without this doc the function logs a warning and exits cleanly each run.
+- `followUpGroupIds` — MailerLite group ids for the post-event follow-up rotation. Consumed by `triggerPostEventFollowUp`.
+- `joinGroupIds` — MailerLite group ids for the event-join confirmation rotation. Consumed by `onEventJoin`. All automations share one template; hub-specific content is rendered via merge tags from subscriber custom fields (`hub_name`, `hub_meeting_point`, etc.).
+
+Both arrays require **at least 5 entries** (MailerLite's per-automation cooldown is 24h; five rotation slots cover five same-day events per subscriber). Add more entries if you need a larger rotation window — the rotation size is taken from the array length, so a 7-id array gives a 7-slot rotation with no code change. Adding entries means creating that many MailerLite automations (one per group), each wired to the same shared template.
+
+When the array is missing or has fewer than 5 entries, the relevant function logs a warning and exits cleanly without erroring the caller.
+
+The subcollection `config/mailerlite/rotations/` (docs: `join`) holds atomic counters and is created automatically on first call — no manual setup needed.
+
+**`hubs/{hubId}` fields used by `onEventJoin`** (add as needed for template merge tags):
+
+```
+{
+  name:  string,   // -> hub_name
+  url:   string,   // -> hub_url (optional)
+  email: string    // -> hub_email (optional)
+}
+```
+
+Only `name` is required (and is already present from the registration flow). Other fields are forwarded to MailerLite if present. Event-level meeting-point copy lives in the iNat event description and is forwarded as `event_description`.

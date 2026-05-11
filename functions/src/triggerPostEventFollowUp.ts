@@ -9,7 +9,7 @@ import {
   unassignFromGroup,
 } from "./services/mailerlite";
 
-const ROTATION_SIZE = 5;
+const MIN_ROTATION_SIZE = 5;
 const PARTICIPANT_DELAY_MS = 1000;
 
 interface MailerLiteConfig {
@@ -47,7 +47,8 @@ function fourDaysAgoWindow(now: Date): { startIso: string; endIso: string } {
  * @param {FirebaseFirestore.Firestore} db - Firestore instance.
  * @param {FirebaseFirestore.QueryDocumentSnapshot} evDoc - Event snapshot.
  * @param {string} groupId - MailerLite rotation group id for this event.
- * @param {number} index - Rotation index (0..ROTATION_SIZE-1).
+
+ * @param {number} index - Rotation index, modulo the group array length.
  */
 async function runEventFollowUp(
   db: FirebaseFirestore.Firestore,
@@ -104,9 +105,9 @@ export const triggerPostEventFollowUp = onSchedule(
     const cfgSnap = await db.collection("config").doc("mailerlite").get();
     const cfg = (cfgSnap.data() as MailerLiteConfig | undefined) ?? {};
     const groupIds = cfg.followUpGroupIds ?? [];
-    if (groupIds.length < ROTATION_SIZE) {
+    if (groupIds.length < MIN_ROTATION_SIZE) {
       logger.warn(
-        `config/mailerlite.followUpGroupIds has ${groupIds.length} entries; need ${ROTATION_SIZE}. Skipping run.`,
+        `config/mailerlite.followUpGroupIds has ${groupIds.length} entries; need at least ${MIN_ROTATION_SIZE}. Skipping run.`,
       );
       return;
     }
@@ -132,7 +133,7 @@ export const triggerPostEventFollowUp = onSchedule(
         logger.info(`Event ${evDoc.id} already followed up; skipping`);
         continue;
       }
-      const index = rotationCounter % ROTATION_SIZE;
+      const index = rotationCounter % groupIds.length;
       const groupId = groupIds[index];
       try {
         await runEventFollowUp(db, evDoc, groupId, index);

@@ -94,17 +94,48 @@ export class EventService {
       // `unchanged('date')` and existing Webflow-era docs may carry a date
       // string that differs from the iNat-derived `startsAt` for the same
       // event. The doc keeps its original date; we only append membership.
-      return updateDoc(ref, {
+      await updateDoc(ref, {
         members: arrayUnion(userData.email),
         inatIds: arrayUnion(userData.inat_user_id),
       });
     } else {
-      return setDoc(ref, {
+      await setDoc(ref, {
         date: event.startsAt,
         members: [userData.email],
         inatIds: [userData.inat_user_id],
       });
     }
+    this.fireJoinConfirmation(event).catch((err) =>
+      console.warn('Join confirmation email failed', err)
+    );
+  }
+
+  private async fireJoinConfirmation(event: AppEvent) {
+    const fn = httpsCallable(this.functions, 'onEventJoin');
+    await fn({
+      eventSlug: event.slug,
+      eventName: event.title,
+      eventDate: this.formatEventDate(event.startsAt),
+      eventLocation: event.location ?? '',
+      eventDescription: event.description ?? '',
+    });
+  }
+
+  private formatEventDate(iso: string): string {
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return iso;
+    const dateStr = date.toLocaleDateString('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    const timeStr = date.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return `${dateStr} at ${timeStr}`;
   }
 
   public async getFBEvent(slug: string): Promise<FbEvent> {

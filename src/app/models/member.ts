@@ -38,4 +38,6 @@ export interface Hub {
   active: boolean;
   /** Optional public URL for the hub. */
   url?: string;
+  /** Optional hub contact email used in event-join confirmation emails. */
+  email?: string;
 }

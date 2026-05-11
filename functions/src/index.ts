@@ -17,6 +17,7 @@ import { sendFinalResults } from "./sendFinalResults";
 import { deleteAccount } from "./deleteAccount";
 import { onMemberRegistration } from "./onMemberRegistration";
 import { triggerPostEventFollowUp } from "./triggerPostEventFollowUp";
+import { onEventJoin } from "./onEventJoin";
 
 initializeApp();
 
@@ -28,4 +29,5 @@ exports.deleteAccount = deleteAccount;
 exports.sendFinalResults = sendFinalResults;
 exports.onMemberRegistration = onMemberRegistration;
 exports.triggerPostEventFollowUp = triggerPostEventFollowUp;
+exports.onEventJoin = onEventJoin;
 
