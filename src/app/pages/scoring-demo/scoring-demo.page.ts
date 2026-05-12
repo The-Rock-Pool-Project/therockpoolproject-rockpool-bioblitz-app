@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   PruneReason,
   RawObservation,
@@ -237,14 +237,14 @@ function buildPresets(
   standalone: false,
 })
 export class ScoringDemoPage implements OnInit {
+  private rarityService = inject(RarityDatasetService);
+
   presets: Scenario[] = [];
   presetResults: ScenarioResult[] = [];
   presetMissing: string[] = [];
 
   liveDataset: ScoringDataset | null = null;
   liveDatasetError: string | null = null;
-
-  constructor(private rarityService: RarityDatasetService) {}
 
   async ngOnInit() {
     try {

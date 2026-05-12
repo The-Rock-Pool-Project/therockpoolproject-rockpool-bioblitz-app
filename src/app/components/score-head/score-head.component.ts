@@ -1,17 +1,14 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
-  selector: 'app-score-head',
-  templateUrl: './score-head.component.html',
-  styleUrls: ['./score-head.component.scss'],
+    selector: 'app-score-head',
+    templateUrl: './score-head.component.html',
+    styleUrls: ['./score-head.component.scss'],
+    standalone: false
 })
-export class ScoreHeadComponent  implements OnInit {
+export class ScoreHeadComponent {
 
   @Input() public withPotential: boolean = false;
   @Input() public isGuide: boolean = false;
-
-  constructor() { }
-
-  ngOnInit() {}
 
 }

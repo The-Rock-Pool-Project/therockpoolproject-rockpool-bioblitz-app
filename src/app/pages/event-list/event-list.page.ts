@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EventService } from 'src/app/services/event/event.service';
@@ -8,11 +8,17 @@ import { AppEvent } from 'src/app/models/event-domain';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 
 @Component({
-  selector: 'app-event-list',
-  templateUrl: './event-list.page.html',
-  styleUrls: ['./event-list.page.scss'],
+    selector: 'app-event-list',
+    templateUrl: './event-list.page.html',
+    styleUrls: ['./event-list.page.scss'],
+    standalone: false
 })
 export class EventListPage implements OnInit, OnDestroy {
+  private eventService = inject(EventService);
+  private statsService = inject(StatsService);
+  private userService = inject(UserService);
+  private inatService = inject(InatDataService);
+
   gamesPlayed = 0;
   totalObservations = 0;
   bestScore = 0;
@@ -25,13 +31,6 @@ export class EventListPage implements OnInit, OnDestroy {
   loadingEvents = true;
   searchTerm = '';
   private destroy$ = new Subject<void>();
-
-  constructor(
-    private eventService: EventService,
-    private statsService: StatsService,
-    private userService: UserService,
-    private inatService: InatDataService
-  ) {}
 
   async ngOnInit() {
     const userId = await this.statsService.getCurrentUserId();

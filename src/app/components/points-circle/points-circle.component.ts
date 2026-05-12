@@ -1,17 +1,14 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
-  selector: 'app-points-circle',
-  templateUrl: './points-circle.component.html',
-  styleUrls: ['./points-circle.component.scss'],
+    selector: 'app-points-circle',
+    templateUrl: './points-circle.component.html',
+    styleUrls: ['./points-circle.component.scss'],
+    standalone: false
 })
-export class PointsCircleComponent  implements OnInit {
+export class PointsCircleComponent {
 
   @Input() public score: number = 0;
   @Input() public disabled: boolean = false;
-
-  constructor() { }
-
-  ngOnInit() {}
 
 }

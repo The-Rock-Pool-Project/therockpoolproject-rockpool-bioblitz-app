@@ -8,16 +8,14 @@ import { BehaviorSubject, Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class AuthService {
+    private ngZone = inject(NgZone);
+
 
     public loggedIn: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
     // private authStateSubscription: Subscription;
     private afAuth: Auth = inject(Auth);
     private authState$ = authState(this.afAuth);
     private functions = inject(Functions);
-
-    constructor(
-        private ngZone: NgZone,
-    ) {}
 
     public init(): void {
         this.afAuth.onAuthStateChanged((user) => {

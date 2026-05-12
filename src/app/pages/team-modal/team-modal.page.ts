@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { wordlist } from 'src/assets/data/wordlist';
@@ -6,11 +6,19 @@ import { TeamService } from 'src/app/services/team/team.service';
 import { UserService } from 'src/app/services/user/user.service';
 
 @Component({
-  selector: 'app-team-modal',
-  templateUrl: './team-modal.page.html',
-  styleUrls: ['./team-modal.page.scss'],
+    selector: 'app-team-modal',
+    templateUrl: './team-modal.page.html',
+    styleUrls: ['./team-modal.page.scss'],
+    standalone: false
 })
 export class TeamModalPage {
+  private modalCtrl = inject(ModalController);
+  private authService = inject(AuthService);
+  private teamService = inject(TeamService);
+  private userService = inject(UserService);
+  private toastCtrl = inject(ToastController);
+  private alertCtrl = inject(AlertController);
+
   @Input() mode: 'create' | 'join' = 'create';
   @Input() eventId: string = '';
 
@@ -34,15 +42,6 @@ export class TeamModalPage {
     'Calling in the crabs...',
     'Loading your adventure...',
   ];
-
-  constructor(
-    private modalCtrl: ModalController,
-    private authService: AuthService,
-    private teamService: TeamService,
-    private userService: UserService,
-    private toastCtrl: ToastController,
-    private alertCtrl: AlertController
-  ) {}
 
   async ionViewWillEnter() {
     this.step = this.mode === 'create' ? 2 : 3;

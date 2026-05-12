@@ -10,14 +10,11 @@ import { environment } from 'src/environments/environment';
   providedIn: 'root'
 })
 export class InatAuthService {
+  private httpClient = inject(HttpClient);
+
 
   private _userId: number | null = null;
   private functions = inject(Functions);
-
-  constructor(
-    private httpClient: HttpClient,
-
-  ) { }
 
   public get userId(): number | null {
     return this._userId;

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { InfiniteScrollCustomEvent, IonInfiniteScroll, ModalController } from '@ionic/angular';
 import { ActivatedRoute } from '@angular/router';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
@@ -12,24 +12,23 @@ import { Taxonomy } from 'src/app/models/inat';
 import { calculateScore } from 'src/app/utils/scoring.utils';
 
 @Component({
-  selector: 'app-guide',
-  templateUrl: './guide.page.html',
-  styleUrls: ['./guide.page.scss']
+    selector: 'app-guide',
+    templateUrl: './guide.page.html',
+    styleUrls: ['./guide.page.scss'],
+    standalone: false
 })
 export class GuidePage implements OnInit, AfterViewInit {
+  private inatDataService = inject(InatDataService);
+  private modalCtrl = inject(ModalController);
+  private eventService = inject(EventService);
+  private route = inject(ActivatedRoute);
+
   public displayedTaxa: Taxonomy[] = [];
   public selectedSlug: string | null = null;
   currentPage = 1;
   isLoading = true;
   allDataLoaded = false;
   @ViewChild('infinite') infinite!: IonInfiniteScroll;
-
-  constructor(
-    private inatDataService: InatDataService,
-    private modalCtrl: ModalController,
-    private eventService: EventService,
-    private route: ActivatedRoute
-  ) {}
 
   ngOnInit() {
 

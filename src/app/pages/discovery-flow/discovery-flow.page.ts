@@ -1,4 +1,4 @@
-import { Component, ViewChild, ElementRef } from '@angular/core';
+import { Component, ViewChild, ElementRef, inject } from '@angular/core';
 import { AlertController, IonContent, ModalController } from '@ionic/angular';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 import { AuthService } from 'src/app/services/auth/auth.service';
@@ -15,11 +15,21 @@ import { AppEvent } from 'src/app/models/event-domain';
 import { environment } from 'src/environments/environment';
 import { OfflineQueueService } from 'src/app/services/offline-queue/offline-queue.service';
 @Component({
-  selector: 'app-discovery-flow',
-  templateUrl: './discovery-flow.page.html',
-  styleUrls: ['./discovery-flow.page.scss'],
+    selector: 'app-discovery-flow',
+    templateUrl: './discovery-flow.page.html',
+    styleUrls: ['./discovery-flow.page.scss'],
+    standalone: false
 })
 export class DiscoveryFlowPage {
+  private ukScoreService = inject(UkScoreService);
+  private modalCtrl = inject(ModalController);
+  private inatDataService = inject(InatDataService);
+  private authService = inject(AuthService);
+  private eventService = inject(EventService);
+  private alertController = inject(AlertController);
+  private teamService = inject(TeamService);
+  private offlineQueueService = inject(OfflineQueueService);
+
   step = 1;
   selectedCategory: { name: string, taxonIds: number[] } | null = null;
   selectedMatch: AnimalMatch | null = null;
@@ -61,16 +71,7 @@ export class DiscoveryFlowPage {
   showLoadingMessages = false
   speciesStatus: string | null = null
 
-  constructor(
-    private ukScoreService: UkScoreService,
-    private modalCtrl: ModalController,
-    private inatDataService: InatDataService,
-    private authService: AuthService,
-    private eventService: EventService,
-    private alertController: AlertController,
-    private teamService: TeamService,
-    private offlineQueueService: OfflineQueueService
-  ) {
+  constructor() {
     this.eventService.getCurrentEvent().then((event) => {
       if (event) this.event = event;
     });

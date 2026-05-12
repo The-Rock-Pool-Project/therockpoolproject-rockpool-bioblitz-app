@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   PruneReason,
   RawObservation,
@@ -51,13 +51,13 @@ function newBuilderRow(): BuilderObsInput {
   standalone: false,
 })
 export class ScoringDemoManualPage implements OnInit {
+  private rarityService = inject(RarityDatasetService);
+
   liveDataset: ScoringDataset | null = null;
   liveDatasetError: string | null = null;
   builderRows: BuilderObsInput[] = [newBuilderRow()];
   builderResult: ScoringResult | null = null;
   builderError: string | null = null;
-
-  constructor(private rarityService: RarityDatasetService) {}
 
   async ngOnInit() {
     try {

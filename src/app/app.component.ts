@@ -1,19 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { AuthService } from './services/auth/auth.service';
 import { OfflineQueueService } from './services/offline-queue/offline-queue.service';
 import { SwUpdateService } from './services/sw-update/sw-update.service';
 
 @Component({
-  selector: 'app-root',
-  templateUrl: 'app.component.html',
-  styleUrls: ['app.component.scss']
+    selector: 'app-root',
+    templateUrl: 'app.component.html',
+    styleUrls: ['app.component.scss'],
+    standalone: false
 })
 export class AppComponent {
-  constructor(
-    private authService: AuthService,
-    private offlineQueueService: OfflineQueueService,
-    private swUpdateService: SwUpdateService,
-  ) {
+  private authService = inject(AuthService);
+  private offlineQueueService = inject(OfflineQueueService);
+  private swUpdateService = inject(SwUpdateService);
+
+  constructor() {
     this.authService.init();
     this.swUpdateService.init();
 

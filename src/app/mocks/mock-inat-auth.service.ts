@@ -1,11 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 @Injectable()
 export class MockInatAuthService {
-  private _userId: number | null = 99001;
+  private router = inject(Router);
 
-  constructor(private router: Router) {}
+  private _userId: number | null = 99001;
 
   public get userId(): number | null {
     return this._userId;

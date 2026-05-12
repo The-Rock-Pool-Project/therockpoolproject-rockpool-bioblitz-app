@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { DiscoveryFlowPage } from '../discovery-flow/discovery-flow.page';
 import { AuthService } from 'src/app/services/auth/auth.service';
@@ -13,11 +13,19 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 
 
 @Component({
-  selector: 'app-observations',
-  templateUrl: './observations.page.html',
-  styleUrls: ['./observations.page.scss'],
+    selector: 'app-observations',
+    templateUrl: './observations.page.html',
+    styleUrls: ['./observations.page.scss'],
+    standalone: false
 })
 export class ObservationsPage implements OnInit, OnDestroy {
+  private modalCtrl = inject(ModalController);
+  private authService = inject(AuthService);
+  private eventService = inject(EventService);
+  private route = inject(ActivatedRoute);
+  private teamService = inject(TeamService);
+  private inatDataService = inject(InatDataService);
+
   selectedTab: string = 'me';
 
   // Observable lists for the current user and their team
@@ -34,16 +42,6 @@ export class ObservationsPage implements OnInit, OnDestroy {
   timerDisplay: string = '...';
 
   private intervalId: any;
-
-  constructor(
-    private modalCtrl: ModalController,
-    private authService: AuthService,
-    private eventService: EventService,
-    private route: ActivatedRoute,
-    private teamService: TeamService,
-  private inatDataService: InatDataService
-
-) {}
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event');

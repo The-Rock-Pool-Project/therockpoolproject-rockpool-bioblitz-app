@@ -8,6 +8,8 @@ import { AuthService } from '../auth/auth.service';
   providedIn: 'root'
 })
 export class UserService {
+  private authService = inject(AuthService);
+
 
 
   private userKeys: UserKeys = {
@@ -18,9 +20,7 @@ export class UserService {
   private _userData: UserData | null = null;
   private firestore: Firestore = inject(Firestore);
 
-  constructor(
-    private authService: AuthService
-  ) {
+  constructor() {
     this.authService.loggedIn.subscribe((status) => {
       if (status) {
         this._userId = this.authService.getCurrentUserUid();

@@ -1,15 +1,13 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { ToastController } from '@ionic/angular';
 import { filter } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class SwUpdateService {
+  private updates = inject(SwUpdate);
+  private toastCtrl = inject(ToastController);
 
-  constructor(
-    private updates: SwUpdate,
-    private toastCtrl: ToastController,
-  ) {}
 
   public init(): void {
     if (!this.updates.isEnabled) return;

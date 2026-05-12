@@ -2,9 +2,10 @@ import { Component, Input, OnInit } from '@angular/core';
 import { TeamStats, UserStats } from 'src/app/models/stats.model';
 
 @Component({
-  selector: 'app-score-row',
-  templateUrl: './score-row.component.html',
-  styleUrls: ['./score-row.component.scss'],
+    selector: 'app-score-row',
+    templateUrl: './score-row.component.html',
+    styleUrls: ['./score-row.component.scss'],
+    standalone: false
 })
 export class ScoreRowComponent implements OnInit {
   @Input() stat!: UserStats;

@@ -1,5 +1,5 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { UserService } from '../user/user.service';
 import { AuthService } from '../auth/auth.service';
 import {lastValueFrom, Observable} from 'rxjs';
@@ -26,15 +26,13 @@ import { GUIDE_TAXON_IDS } from '../../constants/taxa.constants'
 
 @Injectable({ providedIn: 'root' })
 export class InatDataService {
+  private httpClient = inject(HttpClient);
+  private userService = inject(UserService);
+  private firestore = inject(Firestore);
+  private authService = inject(AuthService);
+  private inatAuthService = inject(InatAuthService);
+  private ukScoreService = inject(UkScoreService);
 
-  constructor(
-    private httpClient: HttpClient,
-    private userService: UserService,
-    private firestore: Firestore,
-    private authService: AuthService,
-    private inatAuthService: InatAuthService,
-    private ukScoreService: UkScoreService
-  ) {}
 
   private async getHeaders(): Promise<HttpHeaders> {
     const uid = this.authService.getCurrentUserUid();

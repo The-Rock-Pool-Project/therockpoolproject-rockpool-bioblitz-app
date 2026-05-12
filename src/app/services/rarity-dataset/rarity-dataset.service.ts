@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -18,12 +18,12 @@ export interface TaxonSearchHit {
 
 @Injectable({ providedIn: 'root' })
 export class RarityDatasetService {
+  private http = inject(HttpClient);
+
   private cached: ScoringDataset | null = null;
   private rowsById: Map<number, DatasetRow> | null = null;
   private rowsList: DatasetRow[] | null = null;
   private inflight: Promise<ScoringDataset> | null = null;
-
-  constructor(private http: HttpClient) {}
 
   async load(): Promise<ScoringDataset> {
     if (this.cached) return this.cached;

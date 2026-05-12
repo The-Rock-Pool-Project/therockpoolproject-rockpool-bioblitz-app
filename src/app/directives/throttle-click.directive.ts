@@ -3,7 +3,8 @@ import { Subject, Subscription } from 'rxjs';
 import { throttleTime } from 'rxjs/operators';
 
 @Directive({
-  selector: '[appThrottleClick]'
+    selector: '[appThrottleClick]',
+    standalone: false
 })
 export class ThrottleClickDirective implements OnInit, OnDestroy {
 

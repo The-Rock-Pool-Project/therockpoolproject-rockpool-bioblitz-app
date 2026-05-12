@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
@@ -12,11 +12,19 @@ import { EMPTY, Subject, skipWhile } from 'rxjs';
 import { switchMap, takeUntil } from 'rxjs/operators';
 
 @Component({
-  selector: 'app-teams',
-  templateUrl: './teams.page.html',
-  styleUrls: ['./teams.page.scss'],
+    selector: 'app-teams',
+    templateUrl: './teams.page.html',
+    styleUrls: ['./teams.page.scss'],
+    standalone: false
 })
 export class TeamsPage implements OnInit, OnDestroy {
+  private eventService = inject(EventService);
+  private teamService = inject(TeamService);
+  private statsService = inject(StatsService);
+  private modalCtrl = inject(ModalController);
+  private alertCtrl = inject(AlertController);
+  private route = inject(ActivatedRoute);
+
   event: AppEvent | undefined;
   userTeam: Team | undefined;
   statsArray: UserStats[] = [];
@@ -24,15 +32,6 @@ export class TeamsPage implements OnInit, OnDestroy {
   currentUserId: string = '';
   canLeaveTeam: boolean = false;
   private destroy$ = new Subject<void>();
-
-  constructor(
-    private eventService: EventService,
-    private teamService: TeamService,
-    private statsService: StatsService,
-    private modalCtrl: ModalController,
-    private alertCtrl: AlertController,
-    private route: ActivatedRoute
-  ) {}
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event');

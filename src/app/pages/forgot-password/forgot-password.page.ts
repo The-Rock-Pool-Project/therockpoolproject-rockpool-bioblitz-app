@@ -1,33 +1,29 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { AuthService } from 'src/app/services/auth/auth.service';
-import { Router } from '@angular/router';
 import { LoadingController } from '@ionic/angular';
 import { validationMessages } from 'src/app/models/validationMessages';
 @Component({
-  selector: 'app-forgot-password',
-  templateUrl: './forgot-password.page.html',
-  styleUrls: ['./forgot-password.page.scss']
+    selector: 'app-forgot-password',
+    templateUrl: './forgot-password.page.html',
+    styleUrls: ['./forgot-password.page.scss'],
+    standalone: false
 })
-export class ForgotPasswordPage implements OnInit {
+export class ForgotPasswordPage {
+  private authService = inject(AuthService);
+  private loadingCtrl = inject(LoadingController);
+
 
   public forgotForm: FormGroup;
   public validationMessages;
   public sendError: string | null = null;
   public sendComplete: boolean = false;
 
-  constructor(
-    private authService: AuthService,
-    private loadingCtrl: LoadingController
-  ) { 
+  constructor() {
     this.forgotForm = new FormGroup({
       email: new FormControl('', [Validators.email, Validators.required])
     });
     this.validationMessages = validationMessages;
-  }
-
-  ngOnInit(): void {
-      
   }
 
   public async onSubmit(e: SubmitEvent): Promise<void> {

@@ -1,33 +1,31 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { validationMessages } from 'src/app/models/validationMessages';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { LoadingController } from '@ionic/angular';
 @Component({
-  selector: 'app-login',
-  templateUrl: './login.page.html',
-  styleUrls: ['./login.page.scss']
+    selector: 'app-login',
+    templateUrl: './login.page.html',
+    styleUrls: ['./login.page.scss'],
+    standalone: false
 })
-export class LoginPage implements OnInit {
+export class LoginPage {
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  private loadingCtrl = inject(LoadingController);
+
 
   public loginForm: FormGroup;
   public validationMessages;
   public loginError: string | null = null;
 
-  constructor(
-    private authService: AuthService,
-    private router: Router,
-    private loadingCtrl: LoadingController
-  ) {
+  constructor() {
     this.loginForm = new FormGroup({
       email: new FormControl('', [Validators.email, Validators.required]),
       password: new FormControl('', [Validators.required])
     });
     this.validationMessages = validationMessages;
-  }
-
-  ngOnInit() {
   }
 
   public async onSubmit(e: SubmitEvent): Promise<void> {

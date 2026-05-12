@@ -6,8 +6,8 @@
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
-  <h2 class="ion-text-center" *ngIf="step == 1">What have you discovered?</h2>
-  <div class="header__title" *ngIf="step == 3">
+  <h2 class="ion-text-center" *ngIf="step === 1">What have you discovered?</h2>
+  <div class="header__title" *ngIf="step === 3">
     <h2>We think it might be one of these</h2>
     <p>Please select a creature</p>
     <ion-searchbar
@@ -99,7 +99,7 @@
     </div>
 
     <div *ngIf="!isLoading && !isSearching">
-      <ion-grid *ngIf="(!searchMatches.length || searchQuery == '')">
+      <ion-grid *ngIf="(!searchMatches.length || searchQuery === '')">
         <ion-row>
           <ion-col size="6" *ngFor="let match of animalMatches">
             <app-animal-card
@@ -148,17 +148,17 @@
   </div>
 </ion-content>
 
-<ion-footer *ngIf="step == 1 || step == 3 || step == 4">
+<ion-footer *ngIf="step === 1 || step === 3 || step === 4">
   <ion-toolbar color="light">
     <ion-button
       expand="block"
       shape="round"
       color="tertiary"
       class="next-button"
-      [disabled]="(step === 1 && !selectedCategory) || (step == 3 && !selectedMatch) || (step == 3 && isLoading)"
-      (click)="step == 1 ? nextStep() : ( step == 3 ? confirmObservation() : closeModal(true) )"
+      [disabled]="(step === 1 && !selectedCategory) || (step === 3 && !selectedMatch) || (step === 3 && isLoading)"
+      (click)="step === 1 ? nextStep() : ( step === 3 ? confirmObservation() : closeModal(true) )"
     >
-      {{ step == 4 ? 'Close' : 'Next' }}
+      {{ step === 4 ? 'Close' : 'Next' }}
     </ion-button>
   </ion-toolbar>
 </ion-footer>

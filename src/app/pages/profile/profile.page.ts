@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { AlertController, LoadingController } from '@ionic/angular';
@@ -6,23 +6,20 @@ import { Router } from '@angular/router';
 import { UserData } from 'src/app/models/user';
 
 @Component({
-  selector: 'app-profile',
-  templateUrl: './profile.page.html',
-  styleUrls: ['./profile.page.scss'],
+    selector: 'app-profile',
+    templateUrl: './profile.page.html',
+    styleUrls: ['./profile.page.scss'],
+    standalone: false
 })
 export class ProfilePage implements OnInit {
+  private userService = inject(UserService);
+  private authService = inject(AuthService);
+  private alertCtrl = inject(AlertController);
+  private loadingCtrl = inject(LoadingController);
+  private router = inject(Router);
+
 
   public user: UserData | undefined;
-
-  constructor(
-    private userService: UserService,
-    private authService: AuthService,
-    private alertCtrl: AlertController,
-    private loadingCtrl: LoadingController,
-    private router: Router
-  ) {
-
-  }
 
   async ngOnInit() {
     this.user = await this.userService.getDetails(this.authService.getCurrentUserUid());

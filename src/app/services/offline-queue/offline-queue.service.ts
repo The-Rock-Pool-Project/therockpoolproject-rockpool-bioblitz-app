@@ -1,13 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { InatDataService } from '../inat-data/inat-data.service';
 import { EventService } from '../event/event.service';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineQueueService {
-  constructor(
-    private inatDataService: InatDataService,
-    private eventService: EventService
-  ) {}
+  private inatDataService = inject(InatDataService);
+  private eventService = inject(EventService);
+
 
   getPendingQueue(): any[] {
     return JSON.parse(localStorage.getItem('pendingObservations') || '[]');

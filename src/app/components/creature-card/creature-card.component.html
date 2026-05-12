@@ -1,4 +1,4 @@
-<ion-item class="creature" *ngIf="type == 'taxonomy'">
+<ion-item class="creature" *ngIf="type === 'taxonomy'">
   <div class="creature__img" [class.restricted]="!creature?.default_photo?.license_code" slot="start">
     <ion-img *ngIf="creature?.default_photo?.license_code" [src]="creature?.default_photo?.medium_url"></ion-img>
   </div>
@@ -11,7 +11,7 @@
 </ion-item>
 
 <ion-item
-  *ngIf="type == 'stats'"
+  *ngIf="type === 'stats'"
   class="creature creature--stats"
   [href]="inatUrl"
   target="_blank"

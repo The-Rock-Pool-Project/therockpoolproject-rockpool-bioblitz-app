@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { EventService } from 'src/app/services/event/event.service';
@@ -6,21 +6,22 @@ import { TeamService } from 'src/app/services/team/team.service';
 import { UserService } from 'src/app/services/user/user.service';
 
 @Component({
-  selector: 'app-tabs',
-  templateUrl: './tabs.page.html',
-  styleUrls: ['./tabs.page.scss'],
+    selector: 'app-tabs',
+    templateUrl: './tabs.page.html',
+    styleUrls: ['./tabs.page.scss'],
+    standalone: false
 })
 export class TabsPage {
+  private teamService = inject(TeamService);
+  private eventService = inject(EventService);
+  private userService = inject(UserService);
+  private route = inject(ActivatedRoute);
+
 
   public currentTeam: BehaviorSubject<any>;
   public isMember: Observable<boolean> | null = null;
 
-  constructor(
-    private teamService: TeamService,
-    private eventService: EventService,
-    private userService: UserService,
-    private route: ActivatedRoute
-  ) {
+  constructor() {
     const slug = this.route.snapshot.paramMap.get('event');
     this.currentTeam = this.teamService.currentTeam;
     if (this.userService.userData && slug) {

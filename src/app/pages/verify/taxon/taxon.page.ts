@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -9,23 +9,22 @@ import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 
 @Component({
-  selector: 'app-taxon',
-  templateUrl: './taxon.page.html',
-  styleUrls: ['./taxon.page.scss'],
+    selector: 'app-taxon',
+    templateUrl: './taxon.page.html',
+    styleUrls: ['./taxon.page.scss'],
+    standalone: false
 })
 export class TaxonPage implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private inatDatService = inject(InatDataService);
+  private eventService = inject(EventService);
+
 
   public observations: FirebaseObservation[] = [];
   private event: FbEvent | undefined;
   public taxonName: string = '';
   private destroy$ = new Subject<void>();
   private visibilityHandler?: () => void;
-
-  constructor(
-    private route: ActivatedRoute,
-    private inatDatService: InatDataService,
-    private eventService: EventService
-  ) {}
 
   async ngOnInit() {
     const taxon = this.route.snapshot.paramMap.get('taxon');

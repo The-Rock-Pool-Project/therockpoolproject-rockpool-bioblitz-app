@@ -1,19 +1,20 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, inject } from '@angular/core';
 import { Taxonomy } from 'src/app/models/inat';
 import { CreatureStats } from 'src/app/models/stats.model';
 import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
 
 @Component({
-  selector: 'app-creature-card',
-  templateUrl: './creature-card.component.html',
-  styleUrls: ['./creature-card.component.scss'],
+    selector: 'app-creature-card',
+    templateUrl: './creature-card.component.html',
+    styleUrls: ['./creature-card.component.scss'],
+    standalone: false
 })
 export class CreatureCardComponent implements OnInit {
+  private ukScoreService = inject(UkScoreService);
+
   @Input() public creature: any | null = null;
   public type: string = 'taxonomy';
-
-  constructor(private ukScoreService: UkScoreService) {}
 
   ngOnInit() {
     if (this.creature?.commonName) {

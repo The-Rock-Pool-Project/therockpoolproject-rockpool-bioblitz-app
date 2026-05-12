@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -8,22 +8,21 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 import { TeamService } from 'src/app/services/team/team.service';
 
 @Component({
-  selector: 'app-teams',
-  templateUrl: './teams.page.html',
-  styleUrls: ['./teams.page.scss'],
+    selector: 'app-teams',
+    templateUrl: './teams.page.html',
+    styleUrls: ['./teams.page.scss'],
+    standalone: false
 })
 export class TeamsPage implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private teamService = inject(TeamService);
+  private inatDatService = inject(InatDataService);
+  private eventService = inject(EventService);
+
 
   public team: Team | undefined;
   public observations$!: Observable<any[]>;
   private destroy$ = new Subject<void>();
-
-  constructor(
-    private route: ActivatedRoute,
-    private teamService: TeamService,
-    private inatDatService: InatDataService,
-    private eventService: EventService
-  ) {}
   
   async ngOnInit() {
     const teamId = this.route.snapshot.paramMap.get('team');

@@ -14,17 +14,17 @@
     "declaration": false,
     "downlevelIteration": true,
     "experimentalDecorators": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "importHelpers": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "target": "es2022",
     "module": "es2020",
-    "resolveJsonModule": true,
-    "esModuleInterop":   true,
     "allowSyntheticDefaultImports": true,
     "paths": {
-      "@rpp/scoring-engine": ["shared/scoring-engine/src/index.ts"]
+      "@rpp/scoring-engine": [
+        "shared/scoring-engine/src/index.ts"
+      ]
     },
     "lib": [
       "es2018",

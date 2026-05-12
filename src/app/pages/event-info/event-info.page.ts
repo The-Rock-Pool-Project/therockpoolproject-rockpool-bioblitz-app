@@ -1,8 +1,8 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Observable, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import moment from 'moment';
+import { format } from 'date-fns';
 import { AppEvent } from 'src/app/models/event-domain';
 import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
@@ -11,11 +11,20 @@ import { AuthService } from 'src/app/services/auth/auth.service';
 import { TeamService } from 'src/app/services/team/team.service';
 
 @Component({
-  selector: 'app-event-info',
-  templateUrl: './event-info.page.html',
-  styleUrls: ['./event-info.page.scss'],
+    selector: 'app-event-info',
+    templateUrl: './event-info.page.html',
+    styleUrls: ['./event-info.page.scss'],
+    standalone: false
 })
 export class EventInfoPage implements OnInit, OnDestroy {
+  private eventService = inject(EventService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private inatDataService = inject(InatDataService);
+  private userService = inject(UserService);
+  private authService = inject(AuthService);
+  private teamService = inject(TeamService);
+
   public event?: AppEvent;
   public isMember: Observable<boolean> | null = null;
   public hasResults = false;
@@ -36,16 +45,6 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private messageIntervalSub?: Subscription;
   private endTimeCheckSub?: Subscription;
   private destroy$ = new Subject<void>();
-
-  constructor(
-    private eventService: EventService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private inatDataService: InatDataService,
-    private userService: UserService,
-    private authService: AuthService,
-    private teamService: TeamService
-  ) {}
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event')!;
@@ -90,7 +89,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   formatDate() {
-    return moment(this.event?.startsAt).format('Do MMM YYYY');
+    if (!this.event?.startsAt) return '';
+    return format(new Date(this.event.startsAt), 'do MMM yyyy');
   }
 
   async joinGame(): Promise<void> {

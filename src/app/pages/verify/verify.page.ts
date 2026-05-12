@@ -1,20 +1,21 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { AppEvent } from 'src/app/models/event-domain';
 import { EventService } from 'src/app/services/event/event.service';
 
 @Component({
-  selector: 'app-verify',
-  templateUrl: './verify.page.html',
-  styleUrls: ['./verify.page.scss'],
+    selector: 'app-verify',
+    templateUrl: './verify.page.html',
+    styleUrls: ['./verify.page.scss'],
+    standalone: false
 })
 export class VerifyPage implements OnInit {
+  private eventService = inject(EventService);
+
   allEvents: AppEvent[] = [];
   upcomingEvents: AppEvent[] = [];
   pastEvents: AppEvent[] = [];
   selectedTab: 'upcoming' | 'past' = 'upcoming';
   loadingEvents = true;
-
-  constructor(private eventService: EventService) {}
 
   async ngOnInit() {
     this.allEvents = await this.eventService.getEvents();

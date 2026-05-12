@@ -10,13 +10,13 @@ import { UserData } from 'src/app/models/user';
   providedIn: 'root'
 })
 export class EventService {
+  private functions = inject(Functions);
+
   public events: AppEvent[] = [];
   public currentEvent: AppEvent | null = null;
   private firestore: Firestore = inject(Firestore);
   public isMember: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private memberSub?: Subscription;
-
-  constructor(private functions: Functions) {}
 
   public async getEvents(): Promise<AppEvent[]> {
     if (this.events.length) return this.events;

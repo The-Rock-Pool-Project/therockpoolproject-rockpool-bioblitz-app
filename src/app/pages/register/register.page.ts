@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   FormBuilder,
@@ -20,6 +20,13 @@ const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
   standalone: false,
 })
 export class RegisterPage implements OnInit {
+  private fb = inject(FormBuilder);
+  private authService = inject(AuthService);
+  private userService = inject(UserService);
+  private memberService = inject(MemberService);
+  private hubService = inject(HubService);
+  private router = inject(Router);
+
   form: FormGroup;
   hubs: Hub[] = [];
   loadingHubs = true;
@@ -27,14 +34,7 @@ export class RegisterPage implements OnInit {
   submitting = false;
   submitError: string | null = null;
 
-  constructor(
-    private fb: FormBuilder,
-    private authService: AuthService,
-    private userService: UserService,
-    private memberService: MemberService,
-    private hubService: HubService,
-    private router: Router
-  ) {
+  constructor() {
     this.form = this.fb.group({
       firstName: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(50)]],
       lastName: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(50)]],

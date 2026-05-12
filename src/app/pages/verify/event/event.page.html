@@ -18,7 +18,7 @@
       <ion-label>Taxons</ion-label>
     </ion-segment-button>
   </ion-segment>
-  <div *ngIf="tabValue == 'teams'">
+  <div *ngIf="tabValue === 'teams'">
     <ion-list *ngIf="teams.length">
       <ion-item class="team" *ngFor="let team of teams" [routerLink]="'/verify/' + event?.slug + '/' + tabValue + '/' + team.id">
         <div>
@@ -32,7 +32,7 @@
       <p>No teams yet</p>
     </div>
   </div>
-  <div *ngIf="tabValue == 'taxons'">
+  <div *ngIf="tabValue === 'taxons'">
     <ion-list>
       <ion-item class="taxon" *ngFor="let taxon of taxons" [routerLink]="'/verify/' + event?.slug + '/' + tabValue + '/' + taxon.slug">
         <ion-img [src]="'/assets/icon/taxon/' + taxon?.img" slot="start"></ion-img>

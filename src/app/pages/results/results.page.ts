@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
 import { Team } from 'src/app/models/team';
@@ -10,11 +10,17 @@ import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
 @Component({
-  selector: 'app-results',
-  templateUrl: './results.page.html',
-  styleUrls: ['./results.page.scss'],
+    selector: 'app-results',
+    templateUrl: './results.page.html',
+    styleUrls: ['./results.page.scss'],
+    standalone: false
 })
 export class ResultsPage implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private eventService = inject(EventService);
+  private teamService = inject(TeamService);
+  private statsService = inject(StatsService);
+
   event: AppEvent | undefined;
   teams: Team[] = [];
   withPotential = true;
@@ -24,13 +30,6 @@ export class ResultsPage implements OnInit, OnDestroy {
   userStats$!: Observable<UserStats[]>;
   creatureStats: CreatureStats[] = [];
   private destroy$ = new Subject<void>();
-
-  constructor(
-    private route: ActivatedRoute,
-    private eventService: EventService,
-    private teamService: TeamService,
-    private statsService: StatsService
-  ) {}
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event');

@@ -1,26 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { InatAuthService } from 'src/app/services/inat-auth/inat-auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 
 @Component({
-  selector: 'app-success',
-  templateUrl: './success.page.html',
-  styleUrls: ['./success.page.scss'],
+    selector: 'app-success',
+    templateUrl: './success.page.html',
+    styleUrls: ['./success.page.scss'],
+    standalone: false
 })
 export class SuccessPage implements OnInit {
+  private activatedRoute = inject(ActivatedRoute);
+  private userService = inject(UserService);
+  private inatAuthService = inject(InatAuthService);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+
 
   private code: string = '';
   public hasError: boolean = false;
 
-  constructor(
-    private activatedRoute: ActivatedRoute,
-    private userService: UserService,
-    private inatAuthService: InatAuthService,
-    private authService: AuthService,
-    private router: Router
-  ) { 
+  constructor() { 
     const params = this.activatedRoute.snapshot.queryParams;
     if (params && params['code']) {
       this.code = params['code'];

@@ -2,9 +2,10 @@ import { Component, Input } from '@angular/core';
 import { TeamStats } from 'src/app/models/stats.model';
 
 @Component({
-  selector: 'app-team-row',
-  templateUrl: './team-row.component.html',
-  styleUrls: ['./team-row.component.scss'],
+    selector: 'app-team-row',
+    templateUrl: './team-row.component.html',
+    styleUrls: ['./team-row.component.scss'],
+    standalone: false
 })
 export class TeamRowComponent {
   @Input() stat!: TeamStats & { teamName?: string };
