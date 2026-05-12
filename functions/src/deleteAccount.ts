@@ -31,7 +31,7 @@ export const deleteAccount = onCall(
 
     const userSnap = await db.doc(`users/${uid}`).get();
     if (userSnap.exists) {
-      const user = userSnap.data() as any;
+      const user = userSnap.data() as Record<string, unknown>;
       batch.set(db.doc(`users/${anonId}`), { ...user });
       batch.delete(db.doc(`users/${uid}`));
     }
@@ -42,7 +42,7 @@ export const deleteAccount = onCall(
       .where("members", "array-contains", uid)
       .get();
     teamsSnap.forEach((snapshot) => {
-      const data = snapshot.data() as any;
+      const data = snapshot.data() as { creator?: string };
       const ref = snapshot.ref;
 
       batch.update(ref, {

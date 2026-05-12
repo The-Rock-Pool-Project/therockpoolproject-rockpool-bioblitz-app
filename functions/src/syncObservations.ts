@@ -48,9 +48,10 @@ interface INatUmbrella {
  * @return {number} The UK observation count for the taxon
  */
 function getUkCount(taxonId: number): number {
-  const ukScoreArray = Array.isArray((ukScores as any).default) ?
-    ((ukScores as any).default as UkScoreRow[]) :
-    (ukScores as UkScoreRow[]);
+  const mod = ukScores as { default?: UkScoreRow[] } | UkScoreRow[];
+  const ukScoreArray: UkScoreRow[] = Array.isArray(mod) ?
+    mod :
+    (mod.default ?? []);
   const found = ukScoreArray.find((row) => row.id === taxonId);
   return found?.ukCount ?? 0;
 }

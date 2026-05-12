@@ -1,10 +1,18 @@
-import {onCall} from "firebase-functions/v2/https";
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { getAuth } from "firebase-admin/auth";
 
+interface INatTokenRequest {
+  code: string;
+}
+
+interface CustomTokenRequest {
+  uid: string;
+}
+
 export const getINatToken = onCall({
   region: "europe-west2",
-}, (request: any) => {
+}, (request: CallableRequest<INatTokenRequest>) => {
   // if (!request.auth) throw new HttpsError("permission-denied", "The caller must be authenticated.");
 
   const payload = {
@@ -32,7 +40,7 @@ export const getINatToken = onCall({
 
 export const createCustomToken = onCall({
   region: "europe-west2",
-}, (request: any) => {
+}, (request: CallableRequest<CustomTokenRequest>) => {
   logger.log(request.data);
   return getAuth().createCustomToken(request.data.uid).then((customToken) => {
     return customToken;

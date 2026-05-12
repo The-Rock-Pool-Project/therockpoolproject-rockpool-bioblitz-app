@@ -5,7 +5,7 @@ interface EventData {
   name?: string;
   members?: string[];
   date?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface UserStats {
@@ -22,7 +22,7 @@ interface TeamStats {
 
 interface TeamData {
   teamName: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface EventContext {
@@ -249,8 +249,8 @@ async function buildAttendeeRow(
     let obsCount: number | string = "";
     let potential: number | string = "";
     let actualScore: number | string = "";
-    if (uid && eventContext.userStats.has(uid)) {
-      const stats = eventContext.userStats.get(uid)!;
+    const stats = uid ? eventContext.userStats.get(uid) : undefined;
+    if (stats) {
       obsCount = stats.observationCount ?? 0;
       potential = stats.potentialScore ?? 0;
       actualScore = stats.actualScore ?? 0;
@@ -262,8 +262,9 @@ async function buildAttendeeRow(
       const userSnap = await db.collection("users").doc(uid).get();
       const teams = userSnap.data()?.teams as Record<string, string> || {};
       teamId = teams[eventId] || "";
-      if (teamId && eventContext.teams.has(teamId)) {
-        teamName = eventContext.teams.get(teamId)!.teamName || "";
+      const team = teamId ? eventContext.teams.get(teamId) : undefined;
+      if (team) {
+        teamName = team.teamName || "";
       }
     }
 

@@ -9,7 +9,7 @@ export interface Observation {
     created_at: Date;
     user: INatUser;
     uri: string;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export interface INatUser {
@@ -26,7 +26,7 @@ export interface INatUser {
     preferred_photo_license?: string;
     preferred_sound_license?: string;
     observations_count: number;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export enum Rank {
@@ -73,7 +73,7 @@ export interface Taxonomy {
     native: boolean;
     endemic: boolean;
     introduced: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 
