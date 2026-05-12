@@ -1,4 +1,4 @@
-@import "../../../theme/mixins.scss";
+@use "../../../theme/mixins.scss";
 
 
 ion-header {
@@ -43,7 +43,7 @@ ion-header {
   background-color: var(--rockpool-w2);
   padding: 12px;
   width: 100%;
-  font-size: rem(12);
+  font-size: mixins.rem(12);
   cursor: pointer;
   &__circle {
     display: flex;

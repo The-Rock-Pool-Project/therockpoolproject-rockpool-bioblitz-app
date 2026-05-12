@@ -1,4 +1,4 @@
-@import '../../../../theme/mixins.scss';
+@use '../../../../theme/mixins.scss';
 
 ion-list {
     padding: 20px 0;
@@ -10,7 +10,7 @@ ion-list {
     margin-bottom: 10px;
     p {
         margin: 0;
-        font-size: rem(14);
+        font-size: mixins.rem(14);
     }
     &__code {
         color: var(--ion-color-primary);

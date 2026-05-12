@@ -1,4 +1,4 @@
-@import "../../../theme/mixins.scss";
+@use "../../../theme/mixins.scss";
 
 ion-tab {
     &-bar {
@@ -7,7 +7,7 @@ ion-tab {
     }
     &-button {
         font-family: var(--rockpool-heading);
-        font-size: rem(12);
+        font-size: mixins.rem(12);
         svg {
             color: var(--ion-color-dark);
             margin-bottom: 6px;

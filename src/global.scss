@@ -1,3 +1,5 @@
+@use "theme/mixins.scss";
+
 /*
  * App Global CSS
  * ----------------------------------------------------------------------------
@@ -35,7 +37,6 @@
 /* @import "@ionic/angular/css/palettes/dark.always.css"; */
 /* @import "@ionic/angular/css/palettes/dark.class.css"; */
 //@import "@ionic/angular/css/palettes/dark.system.css";
-@import "theme/mixins.scss";
 
 .full-screen-modal {
   --width: 100vw;
@@ -49,23 +50,23 @@ body {
 
 
 h1 {
-    line-height: rem(39);
-    font-size: rem(24);
+    line-height: mixins.rem(39);
+    font-size: mixins.rem(24);
     font-family: var(--rockpool-heading);
     font-weight: 600;
 }
 
 h2 {
     font-family: var(--rockpool-heading);
-    line-height: rem(32);
-    font-size: rem(20);
+    line-height: mixins.rem(32);
+    font-size: mixins.rem(20);
     font-weight: 500;
 }
 
 h3 {
     font-family: var(--rockpool-heading);
-    line-height: rem(26);
-    font-size: rem(16);
+    line-height: mixins.rem(26);
+    font-size: mixins.rem(16);
     font-weight: 600;
 }
 
@@ -74,20 +75,20 @@ h3.light {
 }
 
 h3.subheading {
-    font-size: rem(18);
+    font-size: mixins.rem(18);
     color: var(--ion-color-tertiary);
 }
 
 p {
-    line-height: rem(26);
-    font-size: rem(16);
+    line-height: mixins.rem(26);
+    font-size: mixins.rem(16);
 }
 
 ul {
     margin: 0;
     padding: 0 0 0 24px;
     li {
-        line-height: rem(26);
+        line-height: mixins.rem(26);
     }
 }
 
@@ -99,7 +100,7 @@ ion-button {
     text-transform: none;
     letter-spacing: 0;
     font-family: var(--rockpool-heading);
-    font-size: rem(18);
+    font-size: mixins.rem(18);
     font-weight: 500;
     --border-width: 2px;
     min-height: 60px;
@@ -119,12 +120,12 @@ ion-input.input-fill-outline.sc-ion-input-md-h, ion-textarea.textarea-fill-outli
     --padding-end: 16px;
     --padding-top: 12px;
     --padding-bottom: 12px;
-    font-size: rem(16);
+    font-size: mixins.rem(16);
     --border-width: 1px;
     --border-color: var(--rockpool-w2);
     --highlight-color: var(--rockpool-input-border);
     --highlight-height: 1px;
-    line-height: rem(29);
+    line-height: mixins.rem(29);
     margin-bottom: 20px;
 }
 
@@ -136,13 +137,13 @@ ion-searchbar.sc-ion-searchbar-ios-h {
     padding-inline-end: 26px;
     --padding-top: 12px;
     --padding-bottom: 12px;
-    font-size: rem(16);
+    font-size: mixins.rem(16);
 }
 
 ion-label {
     font-family: var(--rockpool-heading);
     font-weight: 400;
-    font-size: rem(16);
+    font-size: mixins.rem(16);
     margin-bottom: 6px;
     display: block;
 }
@@ -181,7 +182,7 @@ ion-chip {
     border-radius: 8px;
     font-family: var(--rockpool-heading);
     font-weight: 500;
-    font-size: rem(12);
+    font-size: mixins.rem(12);
     margin: 0;
 }
 
@@ -272,14 +273,14 @@ p.error {
     h1 {
         margin: 0;
         line-height: 1em;
-        font-size: rem(47);
+        font-size: mixins.rem(47);
     }
     h2 {
         margin: 0;
     }
     p {
         margin: 0;
-        font-size: rem(14);
+        font-size: mixins.rem(14);
         ion-icon {
             margin-right: 5px;
         }

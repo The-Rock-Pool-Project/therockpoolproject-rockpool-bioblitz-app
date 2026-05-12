@@ -1,4 +1,4 @@
-@import '../../../theme/mixins.scss';
+@use '../../../theme/mixins.scss';
 
 .teamhead {
   display: grid;
@@ -6,7 +6,7 @@
   align-items: center;
   border-bottom: 1px solid var(--rockpool-w3);
   grid-template-columns: 1fr 1fr 0.75fr;
-  font-size: rem(14);
+  font-size: mixins.rem(14);
   color: var(--rockpool-input-grey);
   font-weight: bold;
   margin-top: 8px;

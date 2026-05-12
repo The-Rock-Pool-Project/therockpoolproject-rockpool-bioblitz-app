@@ -1,4 +1,4 @@
-@import '../../../theme/mixins.scss';
+@use '../../../theme/mixins.scss';
 
 :host {
     width: 42px;
@@ -18,7 +18,7 @@
     font-weight: 500;
     &.disabled {
         font-weight: normal;
-        font-size: rem(14);
+        font-size: mixins.rem(14);
         background: var(--rockpool-w3);
         color: var(--ion-color-dark);
     }

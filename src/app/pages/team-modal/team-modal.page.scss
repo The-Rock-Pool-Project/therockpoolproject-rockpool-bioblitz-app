@@ -1,4 +1,4 @@
-@import "../../../theme/mixins.scss";
+@use "../../../theme/mixins.scss";
 
 .selection-box {
   display: flex;
@@ -17,7 +17,7 @@
   border-radius: 10px;
   background: var(--rockpool-w3);
   p, span {
-    font-size: rem(21);
+    font-size: mixins.rem(21);
     font-weight: bold;
     margin-top: 0;
   }

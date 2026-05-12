@@ -1,4 +1,4 @@
-@import '../../../theme/mixins.scss';
+@use '../../../theme/mixins.scss';
 
 .animal-card {
   margin-bottom: 10px;
@@ -13,7 +13,7 @@
   }
   p {
       margin: 0;
-      font-size: rem(14);
+      font-size: mixins.rem(14);
   }
   &__text {
     padding: 0 8px;

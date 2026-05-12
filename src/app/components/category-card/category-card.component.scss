@@ -1,4 +1,4 @@
-@import "../../../theme/mixins.scss";
+@use "../../../theme/mixins.scss";
 
 .category-card {
   display: flex;
@@ -20,7 +20,7 @@
   }
 
   span {
-    font-size: rem(12);
+    font-size: mixins.rem(12);
     line-height: 1.2;
     word-wrap: break-word;
     max-width: 100%;

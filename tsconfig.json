@@ -12,7 +12,6 @@
     "noFallthroughCasesInSwitch": true,
     "sourceMap": true,
     "declaration": false,
-    "downlevelIteration": true,
     "experimentalDecorators": true,
     "moduleResolution": "bundler",
     "importHelpers": true,
@@ -20,7 +19,6 @@
     "esModuleInterop": true,
     "target": "es2022",
     "module": "es2020",
-    "allowSyntheticDefaultImports": true,
     "paths": {
       "@rpp/scoring-engine": [
         "shared/scoring-engine/src/index.ts"

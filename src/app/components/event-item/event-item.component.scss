@@ -1,4 +1,4 @@
-@import '../../../theme/mixins.scss';
+@use '../../../theme/mixins.scss';
 
 .event {
     --padding-start: 0;
@@ -34,7 +34,7 @@
     }
     p {
         margin: 0;
-        font-size: rem(14);
+        font-size: mixins.rem(14);
         font-family: var(--rockpool-heading);
         color: var(--ion-color-primary);
     }

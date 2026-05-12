@@ -1,4 +1,4 @@
-@import "../../../theme/mixins.scss";
+@use "../../../theme/mixins.scss";
 
 .logo {
     width: 70px;
@@ -9,10 +9,10 @@
     display: flex;
     justify-content: space-between;
     h2 {
-        font-size: rem(24);
+        font-size: mixins.rem(24);
     }
     span {
-        font-size: rem(14);
+        font-size: mixins.rem(14);
     }
 }
 
@@ -36,7 +36,7 @@ ion-spinner {
   background: var(--ion-color-light);
 
   ion-segment {
-    margin-bottom: rem(16);
+    margin-bottom: mixins.rem(16);
   }
 
   ion-searchbar {
@@ -50,7 +50,7 @@ ion-spinner {
 
     ::ng-deep .searchbar-input {
       height: 52px;
-      font-size: rem(16);
+      font-size: mixins.rem(16);
       padding-inline-start: 48px !important;
     }
 
