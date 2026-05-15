@@ -1,9 +1,16 @@
 // functions/src/syncObservations.ts
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 import * as ukScores from "./assets/uk_score.json";
 import { Observation, Response } from "./models/inat";
+import {
+  getMetrics,
+  inatFetch,
+  recordPage,
+  resetMetrics,
+} from "./services/inat-client";
 
 // Constants
 const EVENT_DURATION_MS = 90 * 60 * 1000;
@@ -11,7 +18,15 @@ const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
 const INAT_PAGE_SIZE = 200;
 const MAX_BATCH_SIZE = 500;
 const UMBRELLA_PROJECT_ID = 220230;
-const INAT_API = "https://api.inaturalist.org/v1";
+// iNat API base. Overridable via INAT_API_BASE so the load-test harness can
+// point the sync pipeline at a local mock server.
+const INAT_API = process.env.INAT_API_BASE || "https://api.inaturalist.org/v1";
+
+// Adaptive-polling intervals.
+/** Idle (not-currently-live) events are synced at most this often. */
+const IDLE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+/** A full reconciliation re-fetch runs at least this often per event. */
+const FULL_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
 
 type Team = { teamId: string; members: string[]};
 // Types
@@ -24,6 +39,20 @@ type SyncEvent = {
   inatProjectId: string;
   startsAt: string;
   endsAt?: string;
+};
+
+/** Cursor / timing state persisted on the events/{slug} Firestore doc. */
+type SyncState = {
+  lastInatObservationId: number;
+  lastSyncAt: number | null;
+  lastFullSyncAt: number | null;
+};
+
+/** Observations + deletions returned by a paginated iNat fetch. */
+type FetchResult = {
+  observations: Observation[];
+  deletedIds: string[];
+  pageCount: number;
 };
 
 interface INatRulePreference { field: string; value: string | boolean | number; }
@@ -113,13 +142,26 @@ function deriveDates(prefs: INatRulePreference[] | undefined): { startsAt: strin
 }
 
 /**
+ * Resolve an event's end time, falling back to a fixed window when iNat
+ * supplies only a start time.
+ * @param {SyncEvent} event - The event to resolve
+ * @return {Date} The event end time
+ */
+function endTimeOf(event: SyncEvent): Date {
+  const start = new Date(event.startsAt);
+  return event.endsAt ?
+    new Date(event.endsAt) :
+    new Date(start.getTime() + EVENT_DURATION_MS);
+}
+
+/**
  * Fetches recent bioblitz events from iNaturalist (umbrella project sub-projects)
  * whose start time falls within the last 4 days.
  * @return {Promise<SyncEvent[]>} array of recent events ready for sync
  */
 async function fetchRecentEvents(): Promise<SyncEvent[]> {
   const url = `${INAT_API}/projects/${UMBRELLA_PROJECT_ID}?rule_details=true`;
-  const res = await fetch(url);
+  const { res } = await inatFetch(url);
   if (!res.ok) {
     throw new Error(`[syncObservations] iNat HTTP ${res.status} fetching umbrella ${UMBRELLA_PROJECT_ID}`);
   }
@@ -150,56 +192,73 @@ async function fetchRecentEvents(): Promise<SyncEvent[]> {
 }
 
 /**
- * Fetches ALL observations from iNaturalist API (no incremental sync).
- * Always fetches complete dataset to avoid timing issues with iNaturalist processing.
+ * Walks paginated iNat observations using cursor pagination (id_above),
+ * ordered by id ascending. All calls pass through the rate-limited client.
+ * Any `X-Deleted-Observations` header values are collected for the caller.
  * @param {string} projectId - The iNaturalist project identifier
- * @param {Date} startTime - Start time for observation filtering
- * @param {Date} endTime - End time for observation filtering
- * @param {string | null} updatedSince - Ignored (always null for full sync)
- * @return {Promise<Observation[]>} Promise resolving to array of observations
+ * @param {Date} startTime - Start of the observation window
+ * @param {Date} endTime - End of the observation window
+ * @param {number} startIdAbove - iNat id to page above (0 = from the start)
+ * @param {string} [updatedSince] - Optional ISO timestamp to filter modified observations
+ * @return {Promise<FetchResult>} observations, deleted ids and page count
  */
-async function fetchINatObservations(
+export async function fetchPages(
   projectId: string,
   startTime: Date,
-  endTime: Date
-): Promise<Observation[]> {
+  endTime: Date,
+  startIdAbove: number,
+  updatedSince?: string
+): Promise<FetchResult> {
   let allObservations: Observation[] = [];
-  let page = 1;
+  const deletedIds = new Set<string>();
+  let pageCount = 0;
+  let idAbove = startIdAbove;
   let hasMore = true;
 
   while (hasMore) {
-    // Always fetch all observations - never use updated_since parameter
-    const inatUrl = `https://api.inaturalist.org/v1/observations?project_id=${projectId}&d1=${startTime.toISOString()}&d2=${endTime.toISOString()}&per_page=${INAT_PAGE_SIZE}&page=${page}&order=asc&order_by=created_at`;
+    const params = new URLSearchParams({
+      project_id: projectId,
+      d1: startTime.toISOString(),
+      d2: endTime.toISOString(),
+      per_page: String(INAT_PAGE_SIZE),
+      order: "asc",
+      order_by: "id",
+      id_above: String(idAbove),
+    });
+    if (updatedSince) params.set("updated_since", updatedSince);
 
-    // NOTE: Deliberately NOT adding updated_since parameter for reliability
+    const url = `${INAT_API}/observations?${params.toString()}`;
+    const { res, headers } = await inatFetch(url, {
+      headers: { "Cache-Control": "no-cache" },
+    });
+    if (!res.ok) {
+      throw new Error(`[syncObservations] iNat HTTP ${res.status} fetching observations`);
+    }
 
-    try {
-      const res = await fetch(inatUrl, {
-        method: "GET",
-        headers: {
-          "Cache-Control": "no-cache",
-        },
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      }
+    const body = await res.json() as Response;
+    if (!body.results || !Array.isArray(body.results)) {
+      throw new Error("Unexpected response format");
+    }
+    recordPage();
+    pageCount++;
 
-      const body = await res.json() as Response;
+    const deletedHeader = headers.get("X-Deleted-Observations");
+    if (deletedHeader) {
+      deletedHeader
+        .split(",")
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0)
+        .forEach((id) => deletedIds.add(id));
+    }
 
-      if (!body.results || !Array.isArray(body.results)) {
-        throw new Error("Unexpected response format");
-      }
-
-      allObservations = allObservations.concat(body.results);
-      hasMore = body.results.length === INAT_PAGE_SIZE;
-      page++;
-    } catch (error) {
-      console.error(`[syncObservations] Error fetching page ${page}:`, error);
-      throw error;
+    allObservations = allObservations.concat(body.results);
+    hasMore = body.results.length === INAT_PAGE_SIZE;
+    if (body.results.length > 0) {
+      idAbove = body.results.reduce((max, obs) => Math.max(max, obs.id), idAbove);
     }
   }
 
-  return allObservations;
+  return { observations: allObservations, deletedIds: [...deletedIds], pageCount };
 }
 
 /**
@@ -258,24 +317,38 @@ async function getEventTeamsWithMembers(
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
  * @param {SyncEvent} event - The event to process
  * @param {Observation[]} iNatObservations - Array of observations from iNaturalist
- * @param {string[]} currentINatIds - Array of all current observation IDs from iNaturalist
+ * @param {object} opts - Sync options: fullSync flag and header-supplied deleted ids
  * @return {Promise<void>} Promise that resolves when processing is complete
  */
 async function processEventObservations(
   db: FirebaseFirestore.Firestore,
   event: SyncEvent,
-  iNatObservations: Observation[]
+  iNatObservations: Observation[],
+  opts: { fullSync: boolean; deletedIds: string[] }
 ): Promise<void> {
   const slug = event.slug;
   const eventTeams = await getEventTeamsWithMembers(db, slug);
 
-  // Get all existing observations for this event for deletion checking
+  // Get all existing observations for this event for deletion/change checking
   const existingObsMap = await getExistingObservationsForEvent(db, slug);
 
   const obsIds = iNatObservations.map((obs) => String(obs.id));
 
   let batch = db.batch();
   let opCount = 0;
+
+  /**
+   * Commit the current batch when it reaches the Firestore limit.
+   * @return {Promise<void>}
+   */
+  const flushIfFull = async (): Promise<void> => {
+    if (opCount >= MAX_BATCH_SIZE) {
+      await batch.commit();
+      console.log(`[syncObservations] Committed batch of ${opCount} ops for event ${slug}`);
+      batch = db.batch();
+      opCount = 0;
+    }
+  };
 
   // Process updated/new observations
   for (const obs of iNatObservations) {
@@ -337,27 +410,31 @@ async function processEventObservations(
       console.log(`[syncObservations] Added new observation ${id}`);
     }
 
-    // Commit batch if it's getting large
-    if (opCount >= MAX_BATCH_SIZE) {
-      await batch.commit();
-      console.log(`[syncObservations] Committed batch of ${opCount} ops for event ${slug}`);
-      batch = db.batch();
-      opCount = 0;
+    await flushIfFull();
+  }
+
+  // Incremental sync: remove observations iNat explicitly reports as deleted
+  // (via the X-Deleted-Observations header) that we currently hold.
+  if (!opts.fullSync) {
+    for (const delId of opts.deletedIds) {
+      const existing = existingObsMap.get(delId);
+      if (existing) {
+        console.log(`[syncObservations] Deleting obs ${delId} (reported deleted by iNat)`);
+        batch.delete(existing.ref);
+        opCount++;
+        await flushIfFull();
+      }
     }
   }
 
-  // Handle deletions for observations not found in current iNat IDs
-  for (const [docId, doc] of existingObsMap) {
-    if (obsIds.indexOf(docId) == -1) {
-      console.log(`[syncObservations] Deleting obs ${docId} not found in current iNat observations`);
-      batch.delete(doc.ref);
-      opCount++;
-
-      if (opCount >= MAX_BATCH_SIZE) {
-        await batch.commit();
-        console.log(`[syncObservations] Committed deletion batch of ${opCount} ops for event ${slug}`);
-        batch = db.batch();
-        opCount = 0;
+  // Full sync: anything we hold that iNat no longer returns has been removed.
+  if (opts.fullSync) {
+    for (const [docId, doc] of existingObsMap) {
+      if (obsIds.indexOf(docId) === -1) {
+        console.log(`[syncObservations] Deleting obs ${docId} not found in current iNat observations`);
+        batch.delete(doc.ref);
+        opCount++;
+        await flushIfFull();
       }
     }
   }
@@ -572,75 +649,168 @@ async function recalculateStatsForEvent(
 }
 
 /**
+ * Loads the cursor / timing state stored on the events/{slug} Firestore doc.
+ * @param {FirebaseFirestore.Firestore} db - Firestore database instance
+ * @param {string} slug - The event slug
+ * @return {Promise<SyncState>} The persisted sync state (defaults when absent)
+ */
+async function loadSyncState(
+  db: FirebaseFirestore.Firestore,
+  slug: string
+): Promise<SyncState> {
+  const snap = await db.doc(`events/${slug}`).get();
+  const data = snap.data() ?? {};
+  const lastSync = data.lastSyncAt as admin.firestore.Timestamp | undefined;
+  const lastFull = data.lastFullSyncAt as admin.firestore.Timestamp | undefined;
+  return {
+    lastInatObservationId: typeof data.lastInatObservationId === "number" ? data.lastInatObservationId : 0,
+    lastSyncAt: lastSync?.toMillis?.() ?? null,
+    lastFullSyncAt: lastFull?.toMillis?.() ?? null,
+  };
+}
+
+/**
  * Synchronizes observations for a single event from iNaturalist to Firebase.
- * ALWAYS FULL SYNC - No incremental sync to avoid timing issues with iNaturalist.
+ * Uses incremental cursor pagination, periodically falling back to a full
+ * reconciliation re-fetch so no records are lost.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
  * @param {SyncEvent} event - The event to synchronize
- * @return {Promise<void>} Promise that resolves when synchronization is complete
+ * @param {SyncState} state - The persisted cursor / timing state
+ * @return {Promise<{observationsFetched: number, deletedCount: number}>} Per-event sync metrics
  */
 async function syncSingleEvent(
   db: FirebaseFirestore.Firestore,
-  event: SyncEvent
-): Promise<void> {
+  event: SyncEvent,
+  state: SyncState
+): Promise<{ observationsFetched: number; deletedCount: number }> {
   const slug = event.slug;
   const projectId = event.inatProjectId;
   const startTime = new Date(event.startsAt);
-  const endTime = event.endsAt ?
-    new Date(event.endsAt) :
-    new Date(startTime.getTime() + EVENT_DURATION_MS);
+  const endTime = endTimeOf(event);
+  const now = Date.now();
 
-  console.log(`[syncObservations] Full sync for event ${slug} from ${startTime.toISOString()} to ${endTime.toISOString()}`);
+  // A full reconciliation pass runs on the first sync, on a 10-minute cadence,
+  // and once after the event has ended — restoring the "zero lost records"
+  // guarantee that incremental cursor sync alone cannot give.
+  const needsFull =
+    state.lastFullSyncAt === null ||
+    now - state.lastFullSyncAt >= FULL_RECONCILE_INTERVAL_MS ||
+    (endTime.getTime() < now && state.lastFullSyncAt < endTime.getTime());
 
-  try {
-    console.log(`[syncObservations] Fetching current observation IDs for event ${slug}`);
-    // ALWAYS FULL SYNC: Pass null to never use updated_since parameter
-    const iNatObservations = await fetchINatObservations(
-      projectId,
-      startTime,
-      endTime
-    );
+  let observations: Observation[];
+  let deletedIds: string[];
 
-    console.log(`[syncObservations] Found ${iNatObservations.length} total observations for event ${slug}`);
+  if (needsFull) {
+    console.log(`[syncObservations] Full reconciliation for event ${slug}`);
+    const full = await fetchPages(projectId, startTime, endTime, 0);
+    observations = full.observations;
+    deletedIds = full.deletedIds;
+    await processEventObservations(db, event, observations, { fullSync: true, deletedIds });
+  } else {
+    console.log(`[syncObservations] Incremental sync for event ${slug} from id ${state.lastInatObservationId}`);
+    const updatedSince = state.lastSyncAt ? new Date(state.lastSyncAt).toISOString() : undefined;
+    // New observations above the stored cursor.
+    const fresh = await fetchPages(projectId, startTime, endTime, state.lastInatObservationId);
+    // Observations modified since the last sync (catches edits below the cursor).
+    const modified = updatedSince ?
+      await fetchPages(projectId, startTime, endTime, 0, updatedSince) :
+      { observations: [], deletedIds: [], pageCount: 0 };
 
-    await processEventObservations(db, event, iNatObservations);
-
-    await recalculateStatsForEvent(db, slug);
-
-    console.log(`[syncObservations] Successfully processed event ${slug} with full sync`);
-  } catch (error) {
-    console.error(`[syncObservations] Error processing event ${slug}:`, error);
-    throw error;
+    const byId = new Map<number, Observation>();
+    for (const obs of fresh.observations) byId.set(obs.id, obs);
+    for (const obs of modified.observations) byId.set(obs.id, obs);
+    observations = [...byId.values()];
+    deletedIds = [...new Set([...fresh.deletedIds, ...modified.deletedIds])];
+    await processEventObservations(db, event, observations, { fullSync: false, deletedIds });
   }
+
+  await recalculateStatsForEvent(db, slug);
+
+  // Advance the cursor to the highest observation id seen.
+  const maxId = observations.reduce(
+    (max, obs) => Math.max(max, obs.id),
+    state.lastInatObservationId
+  );
+  const stateUpdate: Record<string, unknown> = {
+    lastInatObservationId: maxId,
+    lastSyncAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+  if (needsFull) {
+    stateUpdate.lastFullSyncAt = admin.firestore.FieldValue.serverTimestamp();
+  }
+  await db.doc(`events/${slug}`).set(stateUpdate, { merge: true });
+
+  console.log(`[syncObservations] Processed event ${slug}: ${observations.length} observations, ${deletedIds.length} deletions`);
+  return { observationsFetched: observations.length, deletedCount: deletedIds.length };
 }
 
 /**
  * Scheduled function to sync observations from iNaturalist to Firebase.
- * Runs every 1 minutes to fetch and update observation data for recent events.
- * ALWAYS FULL SYNC approach for reliability.
+ * Runs once per minute: live events are synced every run, idle events at
+ * most every 5 minutes.
  */
 export const syncObservations = onSchedule(
   {
     schedule: "every 1 minutes",
     timeZone: "UTC",
     region: "europe-west2",
+    timeoutSeconds: 300,
+    memory: "512MiB",
   },
   async (): Promise<void> => {
-    console.log("[syncObservations] Starting full sync process");
-
+    const startedAt = Date.now();
     const db = admin.firestore();
+    resetMetrics();
 
     try {
       const events = await fetchRecentEvents();
-      console.log(`[syncObservations] Found ${events.length} events to process with full sync`);
+      const now = Date.now();
 
-      // Process events sequentially
+      const active: { event: SyncEvent; state: SyncState }[] = [];
+      const idleDue: { event: SyncEvent; state: SyncState }[] = [];
+
       for (const event of events) {
-        await syncSingleEvent(db, event);
+        const state = await loadSyncState(db, event.slug);
+        const start = new Date(event.startsAt).getTime();
+        const end = endTimeOf(event).getTime();
+        if (start <= now && now <= end) {
+          active.push({ event, state });
+        } else if (state.lastSyncAt === null || now - state.lastSyncAt >= IDLE_POLL_INTERVAL_MS) {
+          idleDue.push({ event, state });
+        }
       }
 
-      console.log("[syncObservations] All events processed successfully with full sync");
+      if (active.length === 0 && idleDue.length === 0) {
+        logger.info("[syncObservations] no active events", {
+          duration_ms: Date.now() - startedAt,
+        });
+        return;
+      }
+
+      let observationsFetched = 0;
+      let deletedCount = 0;
+
+      // Sync every event that is due.
+      for (const { event, state } of [...active, ...idleDue]) {
+        const result = await syncSingleEvent(db, event, state);
+        observationsFetched += result.observationsFetched;
+        deletedCount += result.deletedCount;
+      }
+
+      const metrics = getMetrics();
+      logger.info("[syncObservations] run complete", {
+        activeEvents: active.length,
+        idleEvents: idleDue.length,
+        requestCount: metrics.requestCount,
+        remainingBudget: metrics.minRemainingBudget,
+        pageCount: metrics.pageCount,
+        retryCount: metrics.retryCount,
+        observationsFetched,
+        deletedIds: deletedCount,
+        duration_ms: Date.now() - startedAt,
+      });
     } catch (error) {
-      console.error("[syncObservations] Critical error in sync process:", error);
+      logger.error("[syncObservations] Critical error in sync process", error);
       throw error; // Re-throw to trigger Cloud Functions retry
     }
   }

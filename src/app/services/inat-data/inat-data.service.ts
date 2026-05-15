@@ -2,8 +2,9 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { UserService } from '../user/user.service';
 import { AuthService } from '../auth/auth.service';
-import {lastValueFrom, Observable} from 'rxjs';
-import { timeout, map } from 'rxjs/operators';
+import {lastValueFrom, Observable, throwError, timer} from 'rxjs';
+import { timeout, map, retry } from 'rxjs/operators';
+import * as Sentry from '@sentry/angular';
 import { environment } from 'src/environments/environment';
 import {
   Firestore,
@@ -33,6 +34,33 @@ export class InatDataService {
   private inatAuthService = inject(InatAuthService);
   private ukScoreService = inject(UkScoreService);
 
+
+  /**
+   * Wraps an iNaturalist HTTP request with a light retry-with-backoff:
+   * retries 429 and 5xx up to twice with exponential backoff + jitter.
+   * Other errors (including 401, handled separately) are rethrown untouched.
+   * Each retry attempt is recorded as a Sentry breadcrumb.
+   */
+  private withInatRetry<T>(obs$: Observable<T>): Observable<T> {
+    return obs$.pipe(
+      retry({
+        count: 2,
+        delay: (error, retryCount) => {
+          const status = (error as { status?: number })?.status ?? 0;
+          const retryable = status === 429 || (status >= 500 && status < 600);
+          if (!retryable) return throwError(() => error);
+          Sentry.addBreadcrumb({
+            category: 'inat-retry',
+            level: 'warning',
+            message: 'Retrying iNaturalist request',
+            data: { status, attempt: retryCount },
+          });
+          const backoff = Math.pow(2, retryCount) * 1000 + Math.floor(Math.random() * 1000);
+          return timer(backoff);
+        },
+      })
+    );
+  }
 
   private async getHeaders(): Promise<HttpHeaders> {
     const uid = this.authService.getCurrentUserUid();
@@ -86,10 +114,10 @@ export class InatDataService {
 
   private async fetchObservations(params: any): Promise<Observation[]> {
     const headers = await this.getHeaders();
-    return lastValueFrom(this.httpClient.get(`${environment.inat.api_url}/observations`, {
+    return lastValueFrom(this.withInatRetry(this.httpClient.get(`${environment.inat.api_url}/observations`, {
       headers,
       params: params
-    })
+    }))
     ).then((data: any) => {
       return data.results as Observation[];
     }).catch(async(err) => {
@@ -136,7 +164,7 @@ export class InatDataService {
   private async postObservation(payload: any): Promise<Object> {
     const headers = await this.getHeaders();
     return await lastValueFrom(
-      this.httpClient.post(`${environment.inat.api_url}/observations`, payload, { headers }).pipe(timeout(10000))
+      this.withInatRetry(this.httpClient.post(`${environment.inat.api_url}/observations`, payload, { headers }).pipe(timeout(10000)))
     ).catch(async(err) => {
       if (err.status == 401) {
         await this.refetchAPIToken();
@@ -166,7 +194,7 @@ export class InatDataService {
     formData.append('observation_photo[position]', '0');
 
     const response: any = await lastValueFrom(
-      this.httpClient.post(`${environment.inat.api_url}/observation_photos`, formData, { headers }).pipe(timeout(20000))
+      this.withInatRetry(this.httpClient.post(`${environment.inat.api_url}/observation_photos`, formData, { headers }).pipe(timeout(20000)))
     );
 
     return response;
@@ -177,7 +205,7 @@ export class InatDataService {
     const payload = { observation: { taxon_id: taxonId } };
 
     await lastValueFrom(
-      this.httpClient.put(`${environment.inat.api_url}/observations/${observationId}`, payload, { headers })
+      this.withInatRetry(this.httpClient.put(`${environment.inat.api_url}/observations/${observationId}`, payload, { headers }))
     );
   }
 
@@ -185,7 +213,7 @@ export class InatDataService {
     const headers = await this.getHeaders();
 
     return await lastValueFrom(
-      this.httpClient.get<Observation>(`${environment.inat.api_url}/observations/${observationId}`, { headers }).pipe(map((data) => data['results'][0]))
+      this.withInatRetry(this.httpClient.get<Observation>(`${environment.inat.api_url}/observations/${observationId}`, { headers }).pipe(map((data) => data['results'][0])))
     );
   }
 
@@ -195,7 +223,7 @@ export class InatDataService {
     });
 
     return lastValueFrom(
-      this.httpClient.get<ResultWrap>(`${environment.inat.api_url}/taxa/${taxonIds.join(',')}`, { headers })
+      this.withInatRetry(this.httpClient.get<ResultWrap>(`${environment.inat.api_url}/taxa/${taxonIds.join(',')}`, { headers }))
     ).then((data: ResultWrap) => {
       const results: Taxonomy[] = (data.results as Taxonomy[]).filter((res) => res.rank == 'species')
       return results || []
@@ -215,7 +243,7 @@ export class InatDataService {
     };
 
     return lastValueFrom(
-      this.httpClient.get<ResultWrap>(`${environment.inat.api_url}/taxa`, { headers, params })
+      this.withInatRetry(this.httpClient.get<ResultWrap>(`${environment.inat.api_url}/taxa`, { headers, params }))
     ).then((data: ResultWrap) => data.results as Taxonomy[] || []);
   }
 
@@ -233,10 +261,10 @@ export class InatDataService {
         taxon_id: chunk.join(',')
       };
     const res = await lastValueFrom(
-        this.httpClient.get<ResultWrap>(
+        this.withInatRetry(this.httpClient.get<ResultWrap>(
           `${environment.inat.api_url}/taxa`,
           { headers, params }
-        )
+        ))
       ).then(res => (res.results as Taxonomy[]) || []);
     return res;
   }
@@ -246,7 +274,7 @@ export class InatDataService {
     if (!query || query.length < 3) return [];
 
     const response: any = await lastValueFrom(
-      this.httpClient.get(`${environment.inat.api_url}/taxa`, {
+      this.withInatRetry(this.httpClient.get(`${environment.inat.api_url}/taxa`, {
         headers,
         params: {
           q: query,
@@ -254,7 +282,7 @@ export class InatDataService {
           is_active: 'true',
           per_page: 50,
         }
-      })
+      }))
     );
 
     const results = response.results || [];
@@ -322,18 +350,18 @@ export class InatDataService {
     const headers = new HttpHeaders({
       'Authorization': `Bearer ${this.userService.userData?.api_token}`
     })
-    return lastValueFrom(this.httpClient.post(`${environment.inat.api_url}/projects/${projectID}/join`, null, {
+    return lastValueFrom(this.withInatRetry(this.httpClient.post(`${environment.inat.api_url}/projects/${projectID}/join`, null, {
         headers: headers
-    }))
+    })))
   }
 
   public findProject(projectSlug: string) {
     const headers = new HttpHeaders({
       'Authorization': `Bearer ${this.userService.userData?.api_token}`
     })
-    return lastValueFrom(this.httpClient.get(`${environment.inat.api_url}/projects/${projectSlug}`, {
+    return lastValueFrom(this.withInatRetry(this.httpClient.get(`${environment.inat.api_url}/projects/${projectSlug}`, {
         headers: headers
-    })).then((data: any) => {
+    }))).then((data: any) => {
       return data.results;
     })
   }

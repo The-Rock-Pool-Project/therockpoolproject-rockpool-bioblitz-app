@@ -12,7 +12,10 @@
     "deploy:prod": "firebase use prod && firebase deploy --project prod --only functions",
     "logs": "firebase functions:log",
     "test:rules": "PATH=\"$(brew --prefix openjdk 2>/dev/null || echo /usr)/bin:$PATH\" firebase emulators:exec --config ../firebase.json --only firestore \"mocha --node-option=import=tsx test/firestore-rules.test.ts --timeout 30000\"",
-    "test:mailerlite": "mocha --node-option=import=tsx test/mailerlite.test.ts --timeout 10000"
+    "test:mailerlite": "mocha --node-option=import=tsx test/mailerlite.test.ts --timeout 10000",
+    "test:inat-client": "mocha --node-option=import=tsx test/inat-client.test.ts --timeout 20000",
+    "test:load": "mocha --node-option=import=tsx test/load-sync.test.ts --timeout 60000",
+    "test": "mocha --node-option=import=tsx test/mailerlite.test.ts test/inat-client.test.ts --timeout 20000"
   },
   "engines": {
     "node": "20"
