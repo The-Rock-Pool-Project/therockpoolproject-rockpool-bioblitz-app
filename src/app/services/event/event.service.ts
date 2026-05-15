@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { arrayUnion, collection, doc, docData, Firestore, getDoc, getDocs, query, setDoc, updateDoc, where } from '@angular/fire/firestore';
+import { arrayUnion, collection, doc, docData, Firestore, getDoc, getDocs, query, runTransaction, serverTimestamp, where } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { FbEvent } from 'src/app/models/event';
@@ -82,29 +82,52 @@ export class EventService {
     }
   }
 
-  public async addToEvent(event: AppEvent, userData: UserData) {
+  public async addToEvent(
+    event: AppEvent,
+    userData: UserData,
+    uid: string,
+    childrenCount: number
+  ) {
     const ref = doc(this.firestore, `events/${event.slug}`);
-    const e = await getDoc(ref);
-    if (e.exists()) {
-      // Skip when already a member: arrayUnion would be a no-op and
-      // firestore.rules require an exact append, so a no-op write is denied.
-      const data = e.data() as FbEvent;
-      if (data.members?.includes(userData.email)) return;
-      // `date` is intentionally omitted: firestore.rules enforces
-      // `unchanged('date')` and existing Webflow-era docs may carry a date
-      // string that differs from the iNat-derived `startsAt` for the same
-      // event. The doc keeps its original date; we only append membership.
-      await updateDoc(ref, {
-        members: arrayUnion(userData.email),
-        inatIds: arrayUnion(userData.inat_user_id),
-      });
-    } else {
-      await setDoc(ref, {
-        date: event.startsAt,
-        members: [userData.email],
-        inatIds: [userData.inat_user_id],
-      });
-    }
+
+    // Membership append and the participants entry are written in a single
+    // transaction so there is never a partial-write state (e.g. member added
+    // but children count missing).
+    const alreadyMember = await runTransaction(this.firestore, async (tx) => {
+      const snap = await tx.get(ref);
+      const participant = {
+        email: userData.email,
+        childrenCount,
+        joinedAt: serverTimestamp(),
+      };
+
+      if (snap.exists()) {
+        // Skip when already a member: arrayUnion would be a no-op and
+        // firestore.rules require an exact append, so a no-op write is denied.
+        const data = snap.data() as FbEvent;
+        if (data.members?.includes(userData.email)) return true;
+        // `date` is intentionally omitted: firestore.rules enforces
+        // `unchanged('date')` and existing Webflow-era docs may carry a date
+        // string that differs from the iNat-derived `startsAt` for the same
+        // event. The doc keeps its original date; we only append membership.
+        tx.update(ref, {
+          members: arrayUnion(userData.email),
+          inatIds: arrayUnion(userData.inat_user_id),
+          [`participants.${uid}`]: participant,
+        });
+      } else {
+        tx.set(ref, {
+          date: event.startsAt,
+          members: [userData.email],
+          inatIds: [userData.inat_user_id],
+          participants: { [uid]: participant },
+        });
+      }
+      return false;
+    });
+
+    if (alreadyMember) return;
+
     this.fireJoinConfirmation(event).catch((err) =>
       console.warn('Join confirmation email failed', err)
     );

@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { AlertController } from '@ionic/angular';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Observable, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -24,6 +25,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private teamService = inject(TeamService);
+  private alertController = inject(AlertController);
 
   public event?: AppEvent;
   public isMember: Observable<boolean> | null = null;
@@ -31,6 +33,9 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public hasTeam = false;
   public canJoin: boolean = true;
   public isJoiningGame = false;
+
+  // Children-count declared on join (Story 3.2 — funder head-count reporting).
+  public childrenCount = 0;
 
   public rollingMessages: string[] = [
     'Joining the project...',
@@ -93,8 +98,55 @@ export class EventInfoPage implements OnInit, OnDestroy {
     return format(new Date(this.event.startsAt), 'do MMM yyyy');
   }
 
+  /** Whole number within the allowed 0-20 range. */
+  private isValidChildrenCount(count: number): boolean {
+    return Number.isInteger(count) && count >= 0 && count <= 20;
+  }
+
+  /**
+   * Tap on "Join the game" — open a dialog asking how many children the
+   * participant is bringing, then proceed to join. The dialog stays open
+   * until a valid 0-20 value is entered.
+   */
+  async promptChildrenCount(): Promise<void> {
+    if (this.isJoiningGame) return;
+
+    const alert = await this.alertController.create({
+      header: 'Joining the event',
+      message: 'How many children are coming with you? Enter a whole number between 0 and 20.',
+      backdropDismiss: false,
+      inputs: [
+        {
+          name: 'childrenCount',
+          type: 'number',
+          value: 0,
+          min: 0,
+          max: 20,
+        },
+      ],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Join',
+          handler: (data) => {
+            const count = Number(data.childrenCount);
+            if (!this.isValidChildrenCount(count)) {
+              return false; // keep the dialog open until the value is valid
+            }
+            this.childrenCount = count;
+            this.joinGame();
+            return true;
+          },
+        },
+      ],
+    });
+
+    await alert.present();
+  }
+
   async joinGame(): Promise<void> {
     if (this.isJoiningGame) return;
+    if (!this.isValidChildrenCount(this.childrenCount)) return;
     this.isJoiningGame = true;
     this.startRollingMessages();
 
@@ -120,7 +172,12 @@ export class EventInfoPage implements OnInit, OnDestroy {
         }
       }
 
-      await this.eventService.addToEvent(this.event, this.userService.userData);
+      await this.eventService.addToEvent(
+        this.event,
+        this.userService.userData,
+        uid,
+        this.childrenCount
+      );
       this.stopRollingMessages();
 
       this.router.navigate(['/event', this.event.slug, 'team']);

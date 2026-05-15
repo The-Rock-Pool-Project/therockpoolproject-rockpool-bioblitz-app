@@ -384,6 +384,98 @@ describe("events", () => {
       })
     );
   });
+
+  const participant = (email: string, childrenCount: number) => ({
+    email,
+    childrenCount,
+    joinedAt: Timestamp.now(),
+  });
+
+  async function seedEventWithA() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "events", "rockpool-event"), {
+        date: "2026-05-01",
+        members: [EMAIL_A],
+        inatIds: [INAT_A],
+        participants: { [UID_A]: participant(EMAIL_A, 0) },
+      });
+    });
+  }
+
+  it("allows create with the creator's own participant entry", async () => {
+    await assertSucceeds(
+      setDoc(doc(authed(UID_A), "events", "rockpool-event"), {
+        date: "2026-05-01",
+        members: [EMAIL_A],
+        inatIds: [INAT_A],
+        participants: { [UID_A]: participant(EMAIL_A, 2) },
+      })
+    );
+  });
+
+  it("denies create with a participant entry for another user", async () => {
+    await assertFails(
+      setDoc(doc(authed(UID_A), "events", "rockpool-event"), {
+        date: "2026-05-01",
+        members: [EMAIL_A],
+        inatIds: [INAT_A],
+        participants: { [UID_B]: participant(EMAIL_B, 0) },
+      })
+    );
+  });
+
+  it("denies create when childrenCount is out of the 0-20 range", async () => {
+    await assertFails(
+      setDoc(doc(authed(UID_A), "events", "rockpool-event"), {
+        date: "2026-05-01",
+        members: [EMAIL_A],
+        inatIds: [INAT_A],
+        participants: { [UID_A]: participant(EMAIL_A, 21) },
+      })
+    );
+    await testEnv.clearFirestore();
+    await assertFails(
+      setDoc(doc(authed(UID_A), "events", "rockpool-event"), {
+        date: "2026-05-01",
+        members: [EMAIL_A],
+        inatIds: [INAT_A],
+        participants: { [UID_A]: participant(EMAIL_A, -1) },
+      })
+    );
+  });
+
+  it("allows a user to append self with their own participant entry", async () => {
+    await seedEventWithA();
+    await assertSucceeds(
+      updateDoc(doc(authed(UID_B), "events", "rockpool-event"), {
+        members: [EMAIL_A, EMAIL_B],
+        inatIds: [INAT_A, INAT_B],
+        [`participants.${UID_B}`]: participant(EMAIL_B, 3),
+      })
+    );
+  });
+
+  it("denies a user writing another user's participant entry", async () => {
+    await seedEventWithA();
+    await assertFails(
+      updateDoc(doc(authed(UID_B), "events", "rockpool-event"), {
+        members: [EMAIL_A, EMAIL_B],
+        inatIds: [INAT_A, INAT_B],
+        [`participants.${UID_A}`]: participant(EMAIL_A, 9),
+      })
+    );
+  });
+
+  it("denies a join whose participant childrenCount exceeds 20", async () => {
+    await seedEventWithA();
+    await assertFails(
+      updateDoc(doc(authed(UID_B), "events", "rockpool-event"), {
+        members: [EMAIL_A, EMAIL_B],
+        inatIds: [INAT_A, INAT_B],
+        [`participants.${UID_B}`]: participant(EMAIL_B, 21),
+      })
+    );
+  });
 });
 
 describe("userStats / teamStats / taxonomyStats", () => {

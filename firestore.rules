@@ -30,6 +30,39 @@ service cloud.firestore {
         && !(element in newList);
     }
 
+    // Shape check for a single events/{slug}.participants entry.
+    function validParticipant(p) {
+      return p.keys().hasOnly(['email', 'childrenCount', 'joinedAt'])
+        && p.keys().hasAll(['email', 'childrenCount', 'joinedAt'])
+        && p.email == userDataDoc().email
+        && p.childrenCount is int
+        && p.childrenCount >= 0
+        && p.childrenCount <= 20
+        && p.joinedAt is timestamp;
+    }
+
+    // On an events/{slug} update, the participants map may only change the
+    // caller's own uid entry (add, edit or remove) — never another user's.
+    function participantsUnchangedOrOwn(uid) {
+      return request.resource.data.get('participants', {})
+          .diff(resource.data.get('participants', {}))
+          .affectedKeys().hasOnly([uid])
+        && (
+          !(uid in request.resource.data.get('participants', {}))
+          || validParticipant(request.resource.data.participants[uid])
+        );
+    }
+
+    // On an events/{slug} create, participants is optional; when present it
+    // may only carry the creator's own valid entry.
+    function createParticipantsOk(uid) {
+      return !('participants' in request.resource.data.keys())
+        || (
+          request.resource.data.participants.keys().hasOnly([uid])
+          && validParticipant(request.resource.data.participants[uid])
+        );
+    }
+
     match /userData/{uid} {
       allow read: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -130,13 +163,15 @@ service cloud.firestore {
     match /events/{slug} {
       allow read: if isAuthed();
       allow create: if isAuthed()
-        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds'])
+        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds', 'participants'])
         && request.resource.data.keys().hasAll(['date', 'members', 'inatIds'])
         && request.resource.data.members == [userDataDoc().email]
-        && request.resource.data.inatIds == [userDataDoc().inat_user_id];
+        && request.resource.data.inatIds == [userDataDoc().inat_user_id]
+        && createParticipantsOk(request.auth.uid);
       allow update: if isAuthed()
         && unchanged('date')
-        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds'])
+        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds', 'participants'])
+        && participantsUnchangedOrOwn(request.auth.uid)
         && (
           (
             appendedExactly(resource.data.members, request.resource.data.members, userDataDoc().email)

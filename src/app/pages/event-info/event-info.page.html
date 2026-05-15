@@ -65,7 +65,7 @@
       color="tertiary"
       shape="round"
       expand="block"
-      (click)="joinGame()"
+      (click)="promptChildrenCount()"
       *ngIf="(isMember | async) === false && canJoin"
     >
       Join the game
