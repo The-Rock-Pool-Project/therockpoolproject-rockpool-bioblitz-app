@@ -20,10 +20,28 @@ export interface AppEvent {
   iconUrl?: string;
   /** iNaturalist project ID (numeric, stored as string for backwards compat). */
   inatProjectId?: string;
-  /** ISO 8601 start timestamp (event begins). */
+  /** ISO 8601 start timestamp — iNat observation-window start (d1). */
   startsAt: string;
-  /** ISO 8601 end timestamp. Optional — single-day events expand to full day server-side. */
+  /** ISO 8601 end timestamp — iNat observation-window end (d2; includes verification days). */
   endsAt?: string;
+  /**
+   * Optional fields parsed from an admin `[rockpool]` block in the iNat
+   * project description (see `parseEventMeta` in functions/src/events.ts).
+   * iNat's d1/d2 cover the whole observation window; these declare the real
+   * live-event and verification timings, plus organiser notes.
+   */
+  /** ISO 8601 — when the live event actually starts. */
+  liveStartsAt?: string;
+  /** ISO 8601 — when the live event actually ends (drives the countdown). */
+  liveEndsAt?: string;
+  /** ISO 8601 — observation/verification submission deadline. */
+  verifyEndsAt?: string;
+  /** Where to meet for the event. */
+  meetingPoint?: string;
+  /** Organiser contact (email or text). */
+  contact?: string;
+  /** What participants should bring. */
+  bring?: string;
   /** Reserved for future test-event filtering; always false from iNat today. */
   isTest?: boolean;
   /** All children of the BioBlitz Battle umbrella are bioblitzes by definition. */

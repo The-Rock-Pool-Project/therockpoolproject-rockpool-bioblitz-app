@@ -88,3 +88,60 @@ flowchart TD
 
 All of this lives in one small file — `src/services/inat-client.ts` — and
 every iNaturalist call in the backend goes through it.
+
+---
+
+## Event metadata block
+
+Events come from iNaturalist. iNaturalist only stores an observation **date
+range** for a project (`d1`–`d2`), and that range covers the live event *plus*
+the days afterwards spent verifying records. The app needs more than that — the
+real live start/finish, a verification deadline, a meeting point, and so on.
+
+Organisers supply those by writing a small block inside the iNaturalist
+**project description**. The `getEvents` function parses it; the block is then
+removed so participants only see normal text.
+
+### The block
+
+Put this anywhere in the iNaturalist project's description:
+
+```
+[rockpool]
+live-start: 2026-05-18T10:00
+live-end: 2026-05-18T11:30
+verify-end: 2026-05-25
+meeting-point: Car park at Wembury Beach
+contact: cornwall@therockpoolproject.co.uk
+bring: Wellies, a coat, a fully charged phone
+[/rockpool]
+```
+
+### How it works
+
+- Everything between `[rockpool]` and `[/rockpool]` is read as `key: value`
+  lines — one per line.
+- Recognised keys:
+
+  | Key | Meaning |
+  |---|---|
+  | `live-start` | When the live event begins (drives the app's clock) |
+  | `live-end` | When the live event ends (drives the "Time remaining" countdown) |
+  | `verify-end` | Deadline for observations to be verified |
+  | `meeting-point` | Where to meet — shown on the event page |
+  | `contact` | Organiser contact — shown on the event page |
+  | `bring` | What participants should bring — shown on the event page |
+
+- **Dates/times** — use `YYYY-MM-DDTHH:MM`. Times with no zone are treated as
+  UK time (Europe/London). `verify-end` may be a date only (`2026-05-25`) — it
+  resolves to the end of that day.
+- **Anything not recognised is ignored** — unknown lines, typos, or extra notes
+  do no harm.
+- **The block is optional.** With no block (or a missing line), the app falls
+  back to iNaturalist's own dates — exactly as before. Existing events keep
+  working untouched.
+
+The whole `[rockpool]…[/rockpool]` block is stripped from the description
+before it reaches the app, so participants never see it.
+
+Parsing lives in `parseEventMeta` in `src/events.ts`.

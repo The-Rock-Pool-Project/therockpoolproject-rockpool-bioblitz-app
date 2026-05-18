@@ -42,6 +42,19 @@
     <h3 class="subheading">What happens</h3>
     <p class="body">Work in teams to discover and identify as many species as possible within 90 minutes. No experience is needed - we will provide guidance, equipment, and expert help. Happy rock pooling!</p>
 
+    <ng-container *ngIf="event?.meetingPoint || event?.bring || event?.contact">
+      <h3 class="subheading">Event details</h3>
+      <p class="body" *ngIf="event?.meetingPoint">
+        <strong>Meeting point:</strong> {{ event?.meetingPoint }}
+      </p>
+      <p class="body" *ngIf="event?.bring">
+        <strong>Bring:</strong> {{ event?.bring }}
+      </p>
+      <p class="body" *ngIf="event?.contact">
+        <strong>Contact:</strong> {{ event?.contact }}
+      </p>
+    </ng-container>
+
     <h3 class="subheading">Be prepared</h3>
     <ul class="body">
       <li>Wear suitable footwear for going on rocks</li>

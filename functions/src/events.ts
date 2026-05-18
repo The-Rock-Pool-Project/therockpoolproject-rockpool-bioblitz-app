@@ -14,6 +14,16 @@ interface AppEvent {
   inatProjectId?: string;
   startsAt: string;
   endsAt?: string;
+  // Optional fields parsed from an admin [rockpool] block in the iNat
+  // project description — see parseEventMeta. iNat's d1/d2 cover the whole
+  // observation window (live event + verification days); these give the
+  // organiser a way to declare the real live/verification timings.
+  liveStartsAt?: string;
+  liveEndsAt?: string;
+  verifyEndsAt?: string;
+  meetingPoint?: string;
+  contact?: string;
+  bring?: string;
   isTest?: boolean;
   isBioblitz: boolean;
 }
@@ -82,6 +92,80 @@ function deriveDates(prefs: INatRulePreference[] | undefined): { startsAt: strin
   return { startsAt: "" };
 }
 
+/** Fields recognised inside an admin [rockpool] metadata block. */
+interface EventMeta {
+  liveStartsAt?: string;
+  liveEndsAt?: string;
+  verifyEndsAt?: string;
+  meetingPoint?: string;
+  contact?: string;
+  bring?: string;
+}
+
+const ROCKPOOL_BLOCK = /\[rockpool\]([\s\S]*?)\[\/rockpool\]/i;
+
+/**
+ * Resolve an admin-supplied date/datetime string to a UTC ISO timestamp.
+ * Accepts: a full ISO string with Z or a numeric offset (trusted as-is); a
+ * naive datetime (no offset, interpreted as Europe/London); or a date-only
+ * value (resolved to start- or end-of-day in Europe/London).
+ *
+ * @param {string} value raw admin-supplied date string
+ * @param {boolean} endOfDay when value is date-only, resolve to 23:59:59
+ * @return {string | undefined} UTC ISO timestamp, or undefined if unparseable
+ */
+function parseZoned(value: string, endOfDay: boolean): string | undefined {
+  let naive = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(naive)) {
+    naive = `${naive}T${endOfDay ? "23:59:59" : "00:00:00"}`;
+  }
+  // Explicit Z or +/-hh:mm offset — trust it.
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(naive)) {
+    const d = new Date(naive);
+    return isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+  // Naive datetime — interpret the wall-clock time as Europe/London.
+  const probe = new Date(`${naive}Z`);
+  if (isNaN(probe.getTime())) return undefined;
+  const londonWall = new Date(probe.toLocaleString("en-US", { timeZone: "Europe/London" }));
+  const offset = probe.getTime() - londonWall.getTime();
+  return new Date(probe.getTime() + offset).toISOString();
+}
+
+/**
+ * Parse an admin [rockpool]...[/rockpool] block out of an iNat project
+ * description. Recognised `key: value` lines populate EventMeta; unknown keys
+ * are ignored. The block itself is stripped from the returned description.
+ *
+ * @param {string | undefined} description raw iNat project description
+ * @return {object} parsed meta plus the description with the block removed
+ */
+function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescription?: string } {
+  if (!description) return { meta: {}, cleanedDescription: description };
+  const match = description.match(ROCKPOOL_BLOCK);
+  if (!match) return { meta: {}, cleanedDescription: description };
+
+  const meta: EventMeta = {};
+  for (const line of match[1].split("\n")) {
+    const idx = line.indexOf(":");
+    if (idx === -1) continue;
+    const key = line.slice(0, idx).trim().toLowerCase();
+    const value = line.slice(idx + 1).trim();
+    if (!value) continue;
+    switch (key) {
+    case "live-start": meta.liveStartsAt = parseZoned(value, false); break;
+    case "live-end": meta.liveEndsAt = parseZoned(value, false); break;
+    case "verify-end": meta.verifyEndsAt = parseZoned(value, true); break;
+    case "meeting-point": meta.meetingPoint = value; break;
+    case "contact": meta.contact = value; break;
+    case "bring": meta.bring = value; break;
+    default: break; // unknown key — ignored, forward-compatible
+    }
+  }
+  const cleaned = description.replace(ROCKPOOL_BLOCK, "").trim();
+  return { meta, cleanedDescription: cleaned || undefined };
+}
+
 /**
  * Convert an iNat child project payload into the app's AppEvent shape.
  *
@@ -90,16 +174,23 @@ function deriveDates(prefs: INatRulePreference[] | undefined): { startsAt: strin
  */
 function toAppEvent(p: INatChildProject): AppEvent {
   const { startsAt, endsAt } = deriveDates(p.rule_preferences);
+  const { meta, cleanedDescription } = parseEventMeta(p.description || undefined);
   return {
     slug: p.slug,
     title: p.title,
     location: p.location || undefined,
-    description: p.description || undefined,
+    description: cleanedDescription,
     headerImageUrl: p.header_image_url || undefined,
     iconUrl: p.icon || undefined,
     inatProjectId: String(p.id),
     startsAt,
     endsAt,
+    liveStartsAt: meta.liveStartsAt,
+    liveEndsAt: meta.liveEndsAt,
+    verifyEndsAt: meta.verifyEndsAt,
+    meetingPoint: meta.meetingPoint,
+    contact: meta.contact,
+    bring: meta.bring,
     isTest: false,
     isBioblitz: true,
   };

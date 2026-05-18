@@ -57,12 +57,18 @@ export class EventService {
   }
 
   public get startTime(): Date | undefined {
-    return this.currentEvent?.startsAt ? new Date(this.currentEvent.startsAt) : undefined;
+    // Prefer the admin-declared live start; fall back to iNat d1.
+    const iso = this.currentEvent?.liveStartsAt ?? this.currentEvent?.startsAt;
+    return iso ? new Date(iso) : undefined;
   }
 
   public get endTime(): Date | undefined {
-    // Prefer iNat-sourced d2 when present; fall back to fixed 90-min window
-    // for events that only carry a start time.
+    // Prefer the admin-declared live end. iNat's d2 spans the whole
+    // observation window (live event + verification days), so it is only a
+    // fallback. Last resort: a fixed 90-minute window from the start.
+    if (this.currentEvent?.liveEndsAt) {
+      return new Date(this.currentEvent.liveEndsAt);
+    }
     if (this.currentEvent?.endsAt) {
       return new Date(this.currentEvent.endsAt);
     }
@@ -74,6 +80,10 @@ export class EventService {
   }
 
   public get obsEndTime(): Date | undefined {
+    // Prefer the admin-declared verification deadline.
+    if (this.currentEvent?.verifyEndsAt) {
+      return new Date(this.currentEvent.verifyEndsAt);
+    }
     if (this.startTime) {
       const date = this.startTime.getDate() + 4;
       return new Date(new Date(this.startTime.setDate(date)).setHours(0, 0, 0, 0));
