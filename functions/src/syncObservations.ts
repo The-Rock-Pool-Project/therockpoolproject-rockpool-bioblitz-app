@@ -41,7 +41,13 @@ type SyncEvent = {
   endsAt?: string;
 };
 
-/** Cursor / timing state persisted on the events/{slug} Firestore doc. */
+// Sync cursor state lives in its own collection — never on events/{slug},
+// which is the client-owned membership doc (date/members/inatIds/participants)
+// guarded by firestore.rules. Mixing sync fields in would break joins and
+// crash readers that expect `members`.
+const SYNC_STATE_COLLECTION = "eventSyncState";
+
+/** Cursor / timing state persisted in eventSyncState/{slug}. */
 type SyncState = {
   lastInatObservationId: number;
   lastSyncAt: number | null;
@@ -649,7 +655,7 @@ async function recalculateStatsForEvent(
 }
 
 /**
- * Loads the cursor / timing state stored on the events/{slug} Firestore doc.
+ * Loads the cursor / timing state stored in eventSyncState/{slug}.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
  * @param {string} slug - The event slug
  * @return {Promise<SyncState>} The persisted sync state (defaults when absent)
@@ -658,7 +664,7 @@ async function loadSyncState(
   db: FirebaseFirestore.Firestore,
   slug: string
 ): Promise<SyncState> {
-  const snap = await db.doc(`events/${slug}`).get();
+  const snap = await db.doc(`${SYNC_STATE_COLLECTION}/${slug}`).get();
   const data = snap.data() ?? {};
   const lastSync = data.lastSyncAt as admin.firestore.Timestamp | undefined;
   const lastFull = data.lastFullSyncAt as admin.firestore.Timestamp | undefined;
@@ -738,7 +744,7 @@ async function syncSingleEvent(
   if (needsFull) {
     stateUpdate.lastFullSyncAt = admin.firestore.FieldValue.serverTimestamp();
   }
-  await db.doc(`events/${slug}`).set(stateUpdate, { merge: true });
+  await db.doc(`${SYNC_STATE_COLLECTION}/${slug}`).set(stateUpdate, { merge: true });
 
   console.log(`[syncObservations] Processed event ${slug}: ${observations.length} observations, ${deletedIds.length} deletions`);
   return { observationsFetched: observations.length, deletedCount: deletedIds.length };

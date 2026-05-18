@@ -178,7 +178,9 @@ export class EventService {
     this.memberSub = docData(doc(this.firestore, `events/${eventId}`))
       .subscribe((event: any) => {
         if (event) {
-          const member = (event as FbEvent).members.some((m) => m == email);
+          // `members` can be absent on an events/{slug} doc (e.g. created by
+          // a non-membership writer), so guard before calling `.some`.
+          const member = (event as FbEvent).members?.some((m) => m == email) ?? false;
           this.isMember.next(member);
         } else {
           this.isMember.next(false);
