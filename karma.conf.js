@@ -39,6 +39,8 @@ module.exports = function (config) {
     autoWatch: true,
     browsers: ['Chrome'],
     singleRun: false,
-    restartOnFileChange: true
+    restartOnFileChange: true,
+    // No app-level specs yet — don't fail the run on an empty suite.
+    failOnEmptyTestSuite: false
   });
 };

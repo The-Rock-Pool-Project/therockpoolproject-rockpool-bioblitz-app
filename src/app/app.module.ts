@@ -12,7 +12,7 @@ import { environment } from 'src/environments/environment';
 import { getApp, initializeApp, provideFirebaseApp } from '@angular/fire/app';
 import { getAuth, provideAuth } from '@angular/fire/auth';
 import { getAnalytics, provideAnalytics, ScreenTrackingService, UserTrackingService } from '@angular/fire/analytics';
-import { getFirestore, provideFirestore } from '@angular/fire/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, provideFirestore } from '@angular/fire/firestore';
 import { getFunctions, provideFunctions } from '@angular/fire/functions';
 import { getMessaging, provideMessaging } from '@angular/fire/messaging';
 import { getStorage, provideStorage } from '@angular/fire/storage';
@@ -41,7 +41,9 @@ import {
 const firebaseProviders = [
   provideFirebaseApp(() => initializeApp(environment.firebase)),
   provideAuth(() => getAuth()),
-  provideFirestore(() => getFirestore()),
+  provideFirestore(() => initializeFirestore(getApp(), {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  })),
   provideFunctions(() => getFunctions(getApp(), 'europe-west2')),
   provideStorage(() => getStorage()),
   provideHttpClient(withInterceptorsFromDi()),
