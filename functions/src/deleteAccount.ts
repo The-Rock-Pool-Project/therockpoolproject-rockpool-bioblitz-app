@@ -118,17 +118,21 @@ export const deleteAccount = onCall(
       });
     }
 
-    // 6b) RPP membership doc: anonymise per Story 2.1 acceptance criterion #8.
-    // Names + email become "[deleted]" for GDPR; postcode + hub kept for
-    // statutory record / hub-level reporting. tncsAcceptedAt + createdAt +
-    // inatUserId stay as-is.
+    // 6b) RPP membership doc: clone to anonId with anonymised name/email
+    // (per Story 2.1 AC #8 — postcode/hub/createdAt/tncsAcceptedAt/inatUserId
+    // retained for hub-level reporting) and delete the original. The original
+    // must be removed so a future sign-in with the same iNat username (which
+    // produces the same Firebase UID) re-enters the registration flow.
     const memberSnap = await db.doc(`members/${uid}`).get();
     if (memberSnap.exists) {
-      batch.update(memberSnap.ref, {
+      const member = memberSnap.data() ?? {};
+      batch.set(db.doc(`members/${anonId}`), {
+        ...member,
         firstName: "[deleted]",
         lastName: "[deleted]",
         email: "[deleted]",
       });
+      batch.delete(memberSnap.ref);
     }
 
     // 7) Commit batch
