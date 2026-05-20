@@ -13,6 +13,9 @@
 
 <ion-content class="ion-padding">
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <ion-note class="prefill-banner" color="medium" *ngIf="prefilled">
+      We found your details from your Rock Pool Project subscription. Check them and update if needed.
+    </ion-note>
     <ion-list lines="full">
       <ion-item>
         <ion-label position="stacked">First name</ion-label>

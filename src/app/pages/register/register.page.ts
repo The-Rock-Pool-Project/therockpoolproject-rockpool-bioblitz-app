@@ -5,11 +5,21 @@ import {
   FormGroup,
   Validators,
 } from '@angular/forms';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { MemberService } from 'src/app/services/member/member.service';
 import { HubService } from 'src/app/services/hub/hub.service';
 import { Hub } from 'src/app/models/member';
+
+interface PrefillResult {
+  firstName: string | null;
+  lastName: string | null;
+  postcode: string | null;
+  hub: string | null;
+}
+
+const PREFILL_TIMEOUT_MS = 2000;
 
 const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
 
@@ -25,6 +35,7 @@ export class RegisterPage implements OnInit {
   private userService = inject(UserService);
   private memberService = inject(MemberService);
   private hubService = inject(HubService);
+  private functions = inject(Functions);
   private router = inject(Router);
 
   form: FormGroup;
@@ -33,6 +44,7 @@ export class RegisterPage implements OnInit {
   hubsError: string | null = null;
   submitting = false;
   submitError: string | null = null;
+  prefilled = false;
 
   constructor() {
     this.form = this.fb.group({
@@ -51,6 +63,43 @@ export class RegisterPage implements OnInit {
       this.hubsError = err instanceof Error ? err.message : String(err);
     } finally {
       this.loadingHubs = false;
+    }
+
+    await this.tryPrefillFromMailerLite();
+  }
+
+  private async tryPrefillFromMailerLite() {
+    try {
+      const lookup = httpsCallable<unknown, PrefillResult | null>(
+        this.functions,
+        'lookupSubscriberByEmail',
+      );
+      const timeout = new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), PREFILL_TIMEOUT_MS),
+      );
+      const result = await Promise.race([
+        lookup({}).then((r) => r.data),
+        timeout,
+      ]);
+      if (result) this.applyPrefill(result);
+    } catch {
+      // Silent fallback — registration must not be blocked by lookup errors.
+    }
+  }
+
+  private applyPrefill(p: PrefillResult) {
+    const patch: Record<string, string> = {};
+    if (p.firstName) patch['firstName'] = p.firstName;
+    if (p.lastName) patch['lastName'] = p.lastName;
+    if (p.postcode) patch['postcode'] = p.postcode;
+    if (p.hub) {
+      const target = p.hub.toLowerCase();
+      const match = this.hubs.find((h) => h.name.toLowerCase() === target);
+      if (match) patch['hub'] = match.id;
+    }
+    if (Object.keys(patch).length > 0) {
+      this.form.patchValue(patch);
+      this.prefilled = true;
     }
   }
 
