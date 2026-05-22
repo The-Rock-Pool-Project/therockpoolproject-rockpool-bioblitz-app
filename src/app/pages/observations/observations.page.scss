@@ -1,27 +1,29 @@
-.timer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 210px;
-  padding-bottom: 10px;
-  ion-grid {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  &__time {
-    margin-top: auto;
-    margin-bottom: 10px;
-  }
-}
-
-ion-spinner {
-  margin: 20px auto;
-  display: block;
-}
-
 .inat-button {
-  margin-bottom: 0;
   min-height: 48px;
+  margin: 12px 0 16px;
 }
 
+.obs-filters {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rockpool-w3);
+}
+
+// Label floats left, control floats right (Ionic label-placement="start" +
+// justify="space-between"). Brand font; muted-grey label, dark value.
+.obs-filter {
+  font-family: var(--rockpool-heading);
+  margin: 6px 0;
+  --highlight-color-focused: var(--ion-color-primary);
+
+  &::part(label) {
+    color: var(--rockpool-grey);
+  }
+}
+
+.obs-group-header {
+  font-family: var(--rockpool-heading);
+  font-size: 16px;
+  color: var(--rockpool-grey);
+  margin: 16px 0 4px;
+}

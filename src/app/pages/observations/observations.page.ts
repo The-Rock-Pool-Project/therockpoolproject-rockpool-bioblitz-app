@@ -2,11 +2,18 @@ import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { DiscoveryFlowPage } from '../discovery-flow/discovery-flow.page';
 import { EventService } from 'src/app/services/event/event.service';
+import { TeamService } from 'src/app/services/team/team.service';
 import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
+
+type SortBy = 'time' | 'name' | 'score' | 'recorder';
+
+interface ObservationGroup {
+  teamName: string | null;
+  observations: any[];
+}
 
 
 @Component({
@@ -18,82 +25,95 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 export class ObservationsPage implements OnInit, OnDestroy {
   private modalCtrl = inject(ModalController);
   private eventService = inject(EventService);
+  private teamService = inject(TeamService);
   private route = inject(ActivatedRoute);
   private inatDataService = inject(InatDataService);
 
-  // Every observation for the event's project, newest first.
-  observations$!: Observable<any[]>;
-
   event: AppEvent | undefined;
-  canObserve: boolean = true;
 
-  start: Date | undefined;
-  end: Date | undefined;
+  // Filter state.
+  filterTeam = 'all';
+  groupByTeam = false;
+  sortBy: SortBy = 'time';
 
-  updateCountdown: number = 60;
-  timerDisplay: string = '...';
+  // Displayed list — a single group when ungrouped, one per team when grouped.
+  groups: ObservationGroup[] = [];
 
-  private intervalId: any;
+  // Teams for the "Filter by team" dropdown options.
+  teams: any[] = [];
+
+  private rawObservations: any[] = [];
+  private teamNames = new Map<string, string>();
+  private obsSub?: Subscription;
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event');
     if (slug) {
       this.event = await this.eventService.getCurrentEvent(slug);
-      this.start = this.eventService.startTime;
-      this.end = this.eventService.endTime;
+    }
+    if (!this.event?.slug) return;
+
+    const teams = await this.teamService.getTeams(this.event.slug);
+    this.teams = teams;
+    for (const t of teams) {
+      this.teamNames.set(t.code, t.teamName);
     }
 
-    if (this.event?.slug) {
-      this.observations$ = this.inatDataService
-        .getFirebaseObservationsByEvent(this.event.slug)
-        .pipe(map((obs) => [...obs].sort((a, b) => this.obsTime(b) - this.obsTime(a))));
-    }
-
-    this.startTimerLoop();
+    this.obsSub = this.inatDataService
+      .getFirebaseObservationsByEvent(this.event.slug)
+      .subscribe((obs) => {
+        this.rawObservations = obs ?? [];
+        this.rebuild();
+      });
   }
 
   ngOnDestroy(): void {
-    clearInterval(this.intervalId);
+    this.obsSub?.unsubscribe();
   }
 
-  startTimerLoop() {
-    this.updateTimer();
-    this.intervalId = setInterval(() => {
-      this.updateTimer();
-      const now = new Date();
-      this.updateCountdown = 60 - now.getSeconds();
-    }, 1000);
+  /** Re-applies the current sort + grouping when a filter control changes. */
+  onFilterChange(): void {
+    this.rebuild();
   }
 
-  updateTimer() {
-    const now = new Date();
-    if (!this.start || !this.end) {
-      this.timerDisplay = 'Not scheduled';
-      this.canObserve = false;
+  /** Recomputes `groups` from the raw observations + current filter state. */
+  private rebuild(): void {
+    const filtered = this.filterTeam === 'all'
+      ? this.rawObservations
+      : this.rawObservations.filter((o) => o?.teamId === this.filterTeam);
+    const sorted = [...filtered].sort(this.comparator());
+
+    if (!this.groupByTeam) {
+      this.groups = [{ teamName: null, observations: sorted }];
       return;
     }
 
-    if (now < this.start) {
-      this.timerDisplay = 'Not started';
-      this.canObserve = false;
-      return;
+    const byTeam = new Map<string, any[]>();
+    for (const obs of sorted) {
+      const code = obs?.teamId || '';
+      if (!byTeam.has(code)) byTeam.set(code, []);
+      byTeam.get(code)!.push(obs);
     }
+    this.groups = [...byTeam.entries()]
+      .map(([code, observations]) => ({
+        teamName: this.teamNames.get(code) || 'No team',
+        observations,
+      }))
+      .sort((a, b) => a.teamName.localeCompare(b.teamName));
+  }
 
-    const remaining = this.end.getTime() - now.getTime();
-    if (remaining <= 0) {
-      this.timerDisplay = '00:00';
-      return;
+  private comparator(): (a: any, b: any) => number {
+    switch (this.sortBy) {
+      case 'name':
+        return (a, b) => (a?.name || '').localeCompare(b?.name || '');
+      case 'score':
+        return (a, b) => (b?.score || 0) - (a?.score || 0);
+      case 'recorder':
+        return (a, b) => (a?.userId || '').localeCompare(b?.userId || '');
+      case 'time':
+      default:
+        return (a, b) => this.obsTime(b) - this.obsTime(a);
     }
-
-    const obsEnd = this.eventService.obsEndTime;
-    if (obsEnd && obsEnd.getTime() - now.getTime() <= 0) {
-      this.canObserve = false;
-    }
-
-    const mins = Math.floor(remaining / 60000);
-    const secs = Math.floor((remaining % 60000) / 1000);
-    this.timerDisplay = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    this.canObserve = true;
   }
 
   openINatApp() {

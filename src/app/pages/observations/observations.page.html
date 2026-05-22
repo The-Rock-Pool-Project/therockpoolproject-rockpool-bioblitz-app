@@ -1,26 +1,19 @@
 <ion-header>
-  <div class="header header--orange ion-text-center round-box timer">
+  <div class="header header--black round-box">
     <ion-grid>
-      <ion-row class="timer__time">
+      <ion-row>
         <ion-col>
-          <h1>{{ timerDisplay }}</h1>
-          <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
-          <span *ngIf="timerDisplay === '00:00'">Time's up!</span>
-          <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '00:00'">Time remaining</span>
+          <ion-toolbar>
+            <ion-buttons slot="start">
+              <ion-back-button defaultHref="/event-list" color="light" text="" icon="arrow-back"></ion-back-button>
+            </ion-buttons>
+          </ion-toolbar>
         </ion-col>
       </ion-row>
       <ion-row>
         <ion-col>
-          <ion-button
-            expand="block"
-            color="primary"
-            class="inat-button"
-            shape="round"
-            (click)="openINatApp()"
-          >
-            Go to iNat App
-          </ion-button>
-
+          <span>Rockpool Challenge</span>
+          <h2>{{ event?.title }}</h2>
         </ion-col>
       </ion-row>
     </ion-grid>
@@ -29,16 +22,67 @@
 
 <ion-content>
   <div class="ion-padding-start ion-padding-end">
-    <ng-container *ngIf="observations$ | async as observations">
+    <ion-button
+      expand="block"
+      color="primary"
+      class="inat-button"
+      shape="round"
+      (click)="openINatApp()"
+    >
+      Go to iNat App
+    </ion-button>
+
+    <div class="obs-filters">
+      <ion-select
+        class="obs-filter"
+        label="Filter by team"
+        label-placement="start"
+        justify="space-between"
+        interface="popover"
+        [(ngModel)]="filterTeam"
+        (ionChange)="onFilterChange()"
+      >
+        <ion-select-option value="all">All teams</ion-select-option>
+        <ion-select-option *ngFor="let t of teams" [value]="t.code">{{ t.teamName }}</ion-select-option>
+      </ion-select>
+
+      <ion-toggle
+        class="obs-filter"
+        label-placement="start"
+        justify="space-between"
+        [(ngModel)]="groupByTeam"
+        (ionChange)="onFilterChange()"
+      >
+        Group by team
+      </ion-toggle>
+
+      <ion-select
+        class="obs-filter"
+        label="Sort by"
+        label-placement="start"
+        justify="space-between"
+        interface="popover"
+        [(ngModel)]="sortBy"
+        (ionChange)="onFilterChange()"
+      >
+        <ion-select-option value="time">Observation time</ion-select-option>
+        <ion-select-option value="name">Species name</ion-select-option>
+        <ion-select-option value="score">Species score</ion-select-option>
+        <ion-select-option value="recorder">Recorder name</ion-select-option>
+      </ion-select>
+    </div>
+
+    <ng-container *ngFor="let group of groups">
+      <h3 class="obs-group-header" *ngIf="group.teamName">{{ group.teamName }}</h3>
       <ion-row>
-        <ion-col size="12" *ngFor="let observation of observations">
+        <ion-col size="12" *ngFor="let observation of group.observations">
           <app-observation-card [observation]="observation"></app-observation-card>
         </ion-col>
       </ion-row>
     </ng-container>
   </div>
 <!--Old observation button-->
-<!--  <ion-fab slot="fixed" vertical="bottom" horizontal="end" *ngIf="canObserve">-->
+<!--  <ion-fab slot="fixed" vertical="bottom" horizontal="end">-->
 <!--    <ion-fab-button color="primary" (click)="openDiscoveryFlow()">-->
 <!--      <ion-icon name="camera-outline"></ion-icon>-->
 <!--    </ion-fab-button>-->

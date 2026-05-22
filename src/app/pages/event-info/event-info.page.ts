@@ -42,6 +42,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public canLeaveTeam = false;
   public canJoin: boolean = true;
   public isJoiningGame = false;
+  public start?: Date;
+  public timerDisplay = '...';
 
   // Children-count declared on join (Story 3.2 — funder head-count reporting).
   public childrenCount = 0;
@@ -78,6 +80,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     const endTime = this.eventService.endTime;
     const startTime = this.eventService.startTime;
+    this.start = startTime;
+    this.updateTimer();
 
     if (startTime && endTime) {
       this.hasResults = startTime < now;
@@ -89,6 +93,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
         if (!this.hasResults && current > startTime) {
           this.hasResults = true;
         }
+        this.updateTimer();
       });
     }
 
@@ -138,6 +143,29 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const end = this.eventService.endTime;
     if (!start || !end) return '';
     return `${format(start, 'HH:mm')} – ${format(end, 'HH:mm')}, ${format(start, 'do MMMM yyyy')}`;
+  }
+
+  /** Updates the live countdown shown below the welcome. */
+  private updateTimer(): void {
+    const now = new Date();
+    const start = this.eventService.startTime;
+    const end = this.eventService.endTime;
+    if (!start || !end) {
+      this.timerDisplay = 'Not scheduled';
+      return;
+    }
+    if (now < start) {
+      this.timerDisplay = 'Not started';
+      return;
+    }
+    const remaining = end.getTime() - now.getTime();
+    if (remaining <= 0) {
+      this.timerDisplay = '00:00';
+      return;
+    }
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    this.timerDisplay = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
   /** Fetches the participant's iNaturalist profile for the welcome message. */

@@ -44,6 +44,13 @@
       <h2>Welcome {{ username }}</h2>
     </div>
 
+    <div class="event-timer header--orange ion-text-center round-box">
+      <h1>{{ timerDisplay }}</h1>
+      <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
+      <span *ngIf="timerDisplay === '00:00'">Time's up!</span>
+      <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '00:00'">Time remaining</span>
+    </div>
+
     <div class="status-block" *ngIf="team">
       <div class="status-chips">
         <span class="chip chip--team">You're in Team {{ team.teamName }} | Code: {{ team.code }}</span>
