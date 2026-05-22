@@ -7,19 +7,18 @@
   padding: 12px 5px;
   align-items: center;
   border-bottom: 1px solid var(--rockpool-w3);
-  grid-template-columns: 1fr 1fr 0.75fr;
+  grid-template-columns: 1.6fr 0.6fr 1.3fr 1fr;
 
   > div {
     min-width: 50px;
   }
 
-  &__num {
-    color: var(--ion-color-primary);
-    margin-right: 5px;
-  }
-
   &__name {
     font-weight: bold;
+  }
+
+  &__rank {
+    text-align: center;
   }
 
   &__obs {
@@ -37,15 +36,11 @@
     text-align: center;
   }
 
-  &__title,
-  &__points {
-    flex: 1 1 100%;
-  }
   &__points {
     text-align: right;
   }
 
   &.potential {
-    grid-template-columns: 2fr 0.5fr 0.75fr 0.75fr;
+    grid-template-columns: 1.4fr 0.55fr 1.15fr 0.75fr 0.8fr;
   }
 }

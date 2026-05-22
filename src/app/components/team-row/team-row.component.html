@@ -1,8 +1,7 @@
 <div class="scoreitem" [class.potential]="withPotential">
-  <div class="scoreitem__title">
-    <span class="scoreitem__num">{{ index }}.</span>
-    <span class="scoreitem__name">{{ stat.teamName }}</span>
-  </div>
+  <div class="scoreitem__name">{{ stat.teamName }}</div>
+
+  <div class="scoreitem__rank">{{ index }}</div>
 
   <div class="scoreitem__obs">
     <span><ion-icon name="search-sharp"></ion-icon>{{ stat.observationCount }}</span>

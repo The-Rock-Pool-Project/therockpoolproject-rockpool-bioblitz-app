@@ -1,9 +1,9 @@
 <div class="scorehead"  *ngIf="!isGuide" [class.potential]="withPotential">
-  <span>Blitzers</span>
-  <span *ngIf="!withPotential">Observations</span>
-  <span *ngIf="withPotential">Obs</span>
-  <span *ngIf="withPotential">Potential</span>
-  <span>Actual</span>
+  <span>Name</span>
+  <span>Rank</span>
+  <span>Observations</span>
+  <span *ngIf="withPotential">Score</span>
+  <span>Verified</span>
 </div>
 <div class="scorehead guide" *ngIf="isGuide">
   <span>Entity</span>

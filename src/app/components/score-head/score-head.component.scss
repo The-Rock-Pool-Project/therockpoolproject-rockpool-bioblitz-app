@@ -5,8 +5,8 @@
     padding: 12px 5px;
     align-items: center;
     border-bottom: 1px solid var(--rockpool-w3);
-    grid-template-columns: 1fr 1fr 0.75fr;
-    font-size: mixins.rem(14);
+    grid-template-columns: 1.6fr 0.6fr 1.3fr 1fr;
+    font-size: mixins.rem(12);
     color: var(--rockpool-input-grey);
     font-weight: bold;
     margin-top: 8px;
@@ -16,14 +16,14 @@
         text-overflow: ellipsis;
         min-width: 50px;
     }
-    span:nth-child(2), span:nth-child(3) {
+    span:nth-child(2), span:nth-child(3), span:nth-child(4) {
         text-align: center;
     }
     span:last-child {
         text-align: right;
     }
     &.potential {
-        grid-template-columns: 2fr 0.5fr 0.75fr 0.75fr;
+        grid-template-columns: 1.4fr 0.55fr 1.15fr 0.75fr 0.8fr;
     }
     &.guide {
         grid-template-columns: 1fr 1fr;
