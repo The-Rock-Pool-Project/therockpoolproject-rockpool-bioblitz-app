@@ -1,3 +1,23 @@
 .header p {
     line-height: 1.4em;
 }
+
+.stats {
+    display: flex;
+    justify-content: space-between;
+    text-align: center;
+    margin-top: 8px;
+
+    > div {
+        flex: 1;
+    }
+
+    h2 {
+        margin: 0;
+        font-size: 24px;
+    }
+
+    span {
+        font-size: 13px;
+    }
+}

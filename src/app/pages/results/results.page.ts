@@ -29,6 +29,8 @@ export class ResultsPage implements OnInit, OnDestroy {
   teamStats: Array<TeamStats & { teamName?: string }> = [];
   userStats$!: Observable<UserStats[]>;
   creatureStats: CreatureStats[] = [];
+  memberCount = 0;
+  additionalParticipants = 0;
   private destroy$ = new Subject<void>();
 
   async ngOnInit() {
@@ -43,6 +45,11 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.withPotential = obsEnd ? now < obsEnd : true;
 
     this.teams = await this.teamService.getTeams(this.event.slug);
+
+    const fbEvent = await this.eventService.getFBEvent(this.event.slug);
+    this.memberCount = fbEvent?.members?.length ?? 0;
+    this.additionalParticipants = Object.values(fbEvent?.participants ?? {})
+      .reduce((total: number, p: any) => total + (p?.childrenCount || 0), 0);
 
     this.statsService.getTeamStats(this.event.slug)
       .pipe(takeUntil(this.destroy$))

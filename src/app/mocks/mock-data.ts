@@ -32,6 +32,11 @@ export const MOCK_FB_EVENT = {
   date: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },
   members: ['rockpooler@example.com', 'marine.fan@example.com', 'tidewatcher@example.com'],
   inatIds: [99001, 99002, 99003],
+  participants: {
+    [MOCK_USER_UID]: { email: 'rockpooler@example.com', childrenCount: 2, joinedAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } },
+    'mock-uid-def456': { email: 'marine.fan@example.com', childrenCount: 1, joinedAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } },
+    'mock-uid-ghi789': { email: 'tidewatcher@example.com', childrenCount: 0, joinedAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } },
+  },
 };
 
 // ── Team ──────────────────────────────────────────────────────────────
