@@ -21,6 +21,7 @@ export class MockInatAuthService {
       email: 'rockpooler@example.com',
       id: 99001,
       observations_count: 12,
+      icon_url: 'https://i.pravatar.cc/150?u=mock-user',
     });
   }
 

@@ -78,10 +78,6 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/verify/verify.module').then( m => m.VerifyPageModule)
   },
   {
-    path: 'event/:event/results',
-    loadChildren: () => import('./pages/results/results.module').then(m => m.ResultsPageModule)
-  },
-  {
     path: 'scoring-demo',
     ...(!isFake && { canActivate: [AuthGuard, adminGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/scoring-demo/scoring-demo.module').then(m => m.ScoringDemoPageModule)

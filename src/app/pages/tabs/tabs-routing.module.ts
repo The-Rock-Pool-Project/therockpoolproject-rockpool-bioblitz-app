@@ -41,6 +41,12 @@ const routes: Routes = [
         loadChildren: () => import('../teams/teams.module').then(m => m.TeamsPageModule),
       },
       {
+        path: 'results',
+        canActivate: tabGuards,
+        data: tabData,
+        loadChildren: () => import('../results/results.module').then(m => m.ResultsPageModule),
+      },
+      {
         path: 'guide',
         canActivate: tabGuards,
         data: tabData,

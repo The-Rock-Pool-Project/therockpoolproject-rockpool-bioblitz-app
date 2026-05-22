@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { AppEvent } from 'src/app/models/event-domain';
 import { EventService } from 'src/app/services/event/event.service';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
+import { InatAuthService } from 'src/app/services/inat-auth/inat-auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { TeamService } from 'src/app/services/team/team.service';
@@ -22,12 +23,15 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private inatDataService = inject(InatDataService);
+  private inatAuthService = inject(InatAuthService);
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private teamService = inject(TeamService);
   private alertController = inject(AlertController);
 
   public event?: AppEvent;
+  public username?: string;
+  public profilePic?: string;
   public isMember: Observable<boolean> | null = null;
   public hasResults = false;
   public hasTeam = false;
@@ -57,6 +61,9 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const now = new Date();
 
     const uid = this.authService.getCurrentUserUid();
+    if (uid) {
+      this.loadProfile(uid);
+    }
     const email = this.authService.getCurrentUser()?.email ?? null;
     if (email && this.event?.slug) {
       this.isMember = this.eventService.isUserAMember(email, this.event.slug);
@@ -96,6 +103,22 @@ export class EventInfoPage implements OnInit, OnDestroy {
   formatDate() {
     if (!this.event?.startsAt) return '';
     return format(new Date(this.event.startsAt), 'do MMM yyyy');
+  }
+
+  /** Fetches the participant's iNaturalist profile for the welcome message. */
+  private async loadProfile(uid: string): Promise<void> {
+    try {
+      if (!this.userService.userData) {
+        await this.userService.getDetails(uid);
+      }
+      const token = this.userService.userData?.auth_token;
+      if (!token) return;
+      const inatUser = await this.inatAuthService.getiNatDetails(token);
+      this.username = inatUser?.login;
+      this.profilePic = inatUser?.['icon_url'] ?? inatUser?.['icon'];
+    } catch (err) {
+      console.error('Could not load iNaturalist profile', err);
+    }
   }
 
   /** Whole number within the allowed 0-20 range. */
@@ -211,15 +234,5 @@ export class EventInfoPage implements OnInit, OnDestroy {
       this.event.slug,
       'team',
     ]);
-  }
-
-  goToResults() {
-    const now = new Date();
-    const startTime = this.eventService.startTime;
-    if (startTime && now >= startTime) {
-      this.router.navigate(['/event', this.event?.slug, 'results']);
-    } else {
-      alert('Results will be available once the event starts.');
-    }
   }
 }

@@ -45,3 +45,25 @@
     font-weight: 500;
   }
 }
+
+.welcome {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 16px;
+
+    h2 {
+        margin: 0;
+        font-family: var(--rockpool-heading);
+        font-size: 20px;
+        color: var(--ion-color-dark);
+    }
+
+    .welcome-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+}

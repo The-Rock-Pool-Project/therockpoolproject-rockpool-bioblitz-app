@@ -12,6 +12,10 @@ export class MockEventService {
     return this.events;
   }
 
+  public async getJoinedEventSlugs(_email: string): Promise<Set<string>> {
+    return new Set([MOCK_EVENT_SLUG]);
+  }
+
   public async getEventBySlug(slug: string): Promise<any | undefined> {
     if (slug === MOCK_EVENT_SLUG) {
       this.currentEvent = MOCK_EVENT;

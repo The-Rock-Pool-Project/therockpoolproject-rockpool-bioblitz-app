@@ -39,6 +39,11 @@
   </ng-container>
 
   <ng-template #normalContent>
+    <div class="welcome" *ngIf="username">
+      <img class="welcome-avatar" *ngIf="profilePic" [src]="profilePic" alt="" />
+      <h2>Welcome {{ username }}</h2>
+    </div>
+
     <h3 class="subheading">What happens</h3>
     <p class="body">Work in teams to discover and identify as many species as possible within 90 minutes. No experience is needed - we will provide guidance, equipment, and expert help. Happy rock pooling!</p>
 
@@ -95,14 +100,13 @@
     </ion-button>
 
     <ion-button
-      [disabled]="!hasResults"
       color="primary"
       shape="round"
       expand="block"
       fill="outline"
-      (click)="goToResults()"
+      (click)="navigateToTeam()"
     >
-      Results
+      Team Info
     </ion-button>
   </ng-template>
 </ion-content>
