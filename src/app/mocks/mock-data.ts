@@ -20,6 +20,8 @@ export const MOCK_EVENT: AppEvent = {
   slug: 'mock-bioblitz-lyme-regis',
   title: 'Lyme Regis Rockpool BioBlitz',
   location: 'Lyme Regis',
+  inatProjectId: '220230',
+  description: '<p>Join us for a rockpool BioBlitz at Lyme Regis! Work with your team to discover and record as many marine species as you can.</p><p>No experience needed — bring suitable footwear and a sense of adventure. <strong>Happy rock pooling!</strong></p>',
   startsAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
   endsAt: new Date(Date.now() + 80 * 60 * 1000).toISOString(),
   isBioblitz: true,

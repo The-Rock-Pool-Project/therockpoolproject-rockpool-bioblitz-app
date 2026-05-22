@@ -1,8 +1,8 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { ActivatedRoute, Router } from '@angular/router';
-import { interval, Observable, Subject, Subscription } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { EMPTY, interval, Observable, Subject, Subscription } from 'rxjs';
+import { switchMap, takeUntil } from 'rxjs/operators';
 import { format } from 'date-fns';
 import { AppEvent } from 'src/app/models/event-domain';
 import { EventService } from 'src/app/services/event/event.service';
@@ -11,6 +11,8 @@ import { InatAuthService } from 'src/app/services/inat-auth/inat-auth.service';
 import { UserService } from 'src/app/services/user/user.service';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { TeamService } from 'src/app/services/team/team.service';
+import { StatsService } from 'src/app/services/stats/stats.service';
+import { Team } from 'src/app/models/team';
 
 @Component({
     selector: 'app-event-info',
@@ -27,6 +29,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private teamService = inject(TeamService);
+  private statsService = inject(StatsService);
   private alertController = inject(AlertController);
 
   public event?: AppEvent;
@@ -35,6 +38,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public isMember: Observable<boolean> | null = null;
   public hasResults = false;
   public hasTeam = false;
+  public team?: Team;
+  public canLeaveTeam = false;
   public canJoin: boolean = true;
   public isJoiningGame = false;
 
@@ -88,9 +93,23 @@ export class EventInfoPage implements OnInit, OnDestroy {
     }
 
     await this.teamService.loadUserTeam(uid, slug);
-    this.teamService.currentTeam.pipe(takeUntil(this.destroy$)).subscribe(team => {
-      this.hasTeam = !!team;
-    });
+    this.teamService.currentTeam
+      .pipe(
+        switchMap((team) => {
+          this.team = team || undefined;
+          this.hasTeam = !!team;
+          this.canLeaveTeam = false;
+          if (team?.members?.length && this.event?.slug) {
+            return this.statsService.getStatsForUserIds(team.members, this.event.slug);
+          }
+          return EMPTY;
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((stats) => {
+        const myStats = stats.find((s) => s.userId === uid);
+        this.canLeaveTeam = myStats?.observationCount === 0;
+      });
   }
 
   ngOnDestroy() {
@@ -105,6 +124,22 @@ export class EventInfoPage implements OnInit, OnDestroy {
     return format(new Date(this.event.startsAt), 'do MMM yyyy');
   }
 
+  /** Event Start = 30 minutes before the game start. */
+  formatEventStart(): string {
+    const start = this.eventService.startTime;
+    if (!start) return '';
+    const eventStart = new Date(start.getTime() - 30 * 60 * 1000);
+    return format(eventStart, 'HH:mm, do MMMM yyyy');
+  }
+
+  /** The live game window, e.g. "10:00 – 12:00, 30th April 2026". */
+  formatGameTime(): string {
+    const start = this.eventService.startTime;
+    const end = this.eventService.endTime;
+    if (!start || !end) return '';
+    return `${format(start, 'HH:mm')} – ${format(end, 'HH:mm')}, ${format(start, 'do MMMM yyyy')}`;
+  }
+
   /** Fetches the participant's iNaturalist profile for the welcome message. */
   private async loadProfile(uid: string): Promise<void> {
     try {
@@ -115,7 +150,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
       if (!token) return;
       const inatUser = await this.inatAuthService.getiNatDetails(token);
       this.username = inatUser?.login;
-      this.profilePic = inatUser?.['icon_url'] ?? inatUser?.['icon'];
+      this.profilePic = inatUser?.['medium_user_icon_url'] ?? inatUser?.['user_icon_url'];
     } catch (err) {
       console.error('Could not load iNaturalist profile', err);
     }
@@ -234,5 +269,38 @@ export class EventInfoPage implements OnInit, OnDestroy {
       this.event.slug,
       'team',
     ]);
+  }
+
+  /** Opens the event's linked iNaturalist project in a new tab. */
+  openInatProject(): void {
+    const projectId = this.event?.inatProjectId;
+    if (!projectId) return;
+    window.open(`https://www.inaturalist.org/projects/${projectId}`, '_blank', 'noopener');
+  }
+
+  async leaveTeam(): Promise<void> {
+    if (!this.team || !this.event) return;
+    const uid = this.authService.getCurrentUserUid();
+
+    const alert = await this.alertController.create({
+      header: 'Please confirm',
+      message: 'Are you sure you want to leave the team?',
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Ok',
+          handler: async () => {
+            if (!this.team || !this.event) return;
+            try {
+              await this.teamService.removeUserFromTeam(uid, this.team.code, this.event.slug);
+            } catch (error) {
+              console.error('Failed to leave team:', error);
+            }
+          },
+        },
+      ],
+    });
+
+    await alert.present();
   }
 }

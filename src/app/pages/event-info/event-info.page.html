@@ -44,8 +44,39 @@
       <h2>Welcome {{ username }}</h2>
     </div>
 
-    <h3 class="subheading">What happens</h3>
-    <p class="body">Work in teams to discover and identify as many species as possible within 90 minutes. No experience is needed - we will provide guidance, equipment, and expert help. Happy rock pooling!</p>
+    <div class="status-block" *ngIf="team">
+      <div class="status-chips">
+        <span class="chip chip--team">You're in Team {{ team.teamName }} | Code: {{ team.code }}</span>
+      </div>
+      <p class="status-cta">Now go to your iNaturalist app to record your observations!</p>
+      <p class="status-line"><strong>Event Start:</strong> {{ formatEventStart() }}</p>
+      <p class="status-line"><strong>Game Time:</strong> {{ formatGameTime() }}</p>
+      <p class="status-line"><strong>Location:</strong> {{ event?.location || 'No specific recording location' }}</p>
+      <ion-button
+        *ngIf="canLeaveTeam"
+        expand="block"
+        color="warning"
+        shape="round"
+        class="leave-team-btn"
+        (click)="leaveTeam()"
+      >
+        Leave Team
+      </ion-button>
+    </div>
+
+    <ion-button
+      *ngIf="team && event?.inatProjectId"
+      class="inat-project-btn"
+      color="primary"
+      shape="round"
+      expand="block"
+      (click)="openInatProject()"
+    >
+      <ion-icon name="search-outline" slot="start"></ion-icon>
+      Go to iNaturalist Project
+    </ion-button>
+
+    <div class="event-description" *ngIf="event?.description" [innerHTML]="event?.description"></div>
 
     <ng-container *ngIf="event?.meetingPoint || event?.bring || event?.contact">
       <h3 class="subheading">Event details</h3>
@@ -59,24 +90,6 @@
         <strong>Contact:</strong> {{ event?.contact }}
       </p>
     </ng-container>
-
-    <h3 class="subheading">Be prepared</h3>
-    <ul class="body">
-      <li>Wear suitable footwear for going on rocks</li>
-      <li>Bring a coat and sunscreen (if sunny)</li>
-      <li>Charge your phone before hand</li>
-      <li>Don't forget to setup or join a team</li>
-    </ul>
-
-    <div class="info">
-      <h3>Rules for rock pooling:</h3>
-      <ul class="body">
-        <li>Ensure children are supervised at all times</li>
-        <li>Treat all animals, habitats, and other beach users with respect</li>
-        <li>Check tide times and weather conditions before heading out</li>
-        <li>Listen carefully to the briefing given by the event director</li>
-      </ul>
-    </div>
 
     <ion-button
       [disabled]="isJoiningGame"
