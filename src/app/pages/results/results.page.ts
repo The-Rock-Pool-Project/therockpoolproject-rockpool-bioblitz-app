@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
 import { Team } from 'src/app/models/team';
-import { TeamStats, UserStats, CreatureStats } from 'src/app/models/stats.model';
+import { TeamStats, UserStats } from 'src/app/models/stats.model';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
@@ -24,11 +24,10 @@ export class ResultsPage implements OnInit, OnDestroy {
   event: AppEvent | undefined;
   teams: Team[] = [];
   withPotential = true;
-  activeTab: 'teams' | 'blitzers' | 'creatures' = 'teams';
+  activeTab: 'teams' | 'blitzers' = 'teams';
 
   teamStats: Array<TeamStats & { teamName?: string }> = [];
   userStats$!: Observable<UserStats[]>;
-  creatureStats: CreatureStats[] = [];
   memberCount = 0;
   additionalParticipants = 0;
   private destroy$ = new Subject<void>();
@@ -60,8 +59,6 @@ export class ResultsPage implements OnInit, OnDestroy {
         }));
       });
     this.userStats$ = this.statsService.getUserStats(this.event.slug);
-
-    this.creatureStats = await this.statsService.getCreatureStats(this.event.slug);
   }
 
   ngOnDestroy() {

@@ -48,7 +48,6 @@
     <ion-segment [(ngModel)]="activeTab" mode="md">
       <ion-segment-button value="teams">Teams</ion-segment-button>
       <ion-segment-button value="blitzers">Bioblitzers</ion-segment-button>
-      <ion-segment-button value="creatures">Observations</ion-segment-button>
     </ion-segment>
 
     <ng-container *ngIf="activeTab === 'teams'">
@@ -87,19 +86,6 @@
           </ion-col>
         </ion-row>
 
-      </ion-grid>
-      </div>
-    </ng-container>
-
-    <!-- Creatures Tab -->
-    <ng-container *ngIf="activeTab === 'creatures'">
-      <div class="ion-padding-start ion-padding-end">
-      <ion-grid>
-        <ion-row *ngFor="let stat of creatureStats; let i = index">
-          <ion-col>
-            <app-creature-card [creature]="stat"></app-creature-card>
-          </ion-col>
-        </ion-row>
       </ion-grid>
       </div>
     </ng-container>

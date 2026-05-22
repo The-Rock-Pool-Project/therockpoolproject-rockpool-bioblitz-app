@@ -30,7 +30,7 @@ const routes: Routes = [
       },
       {
         path: 'observations',
-        canActivate: tabGuards,
+        canActivate: isFake ? [] : [AuthGuard],
         data: tabData,
         loadChildren: () => import('../observations/observations.module').then(m => m.ObservationsPageModule),
       },

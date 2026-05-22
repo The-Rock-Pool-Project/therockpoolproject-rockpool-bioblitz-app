@@ -8,8 +8,6 @@ import { ScoreRowModule } from 'src/app/components/score-row/score-row.module';
 import { TeamRowModule } from 'src/app/components/team-row/team-row.module';
 import { FormsModule } from '@angular/forms';
 import {TeamHeadModule} from "../../components/team-head/team-head.module";
-import { CreatureHeadModule } from 'src/app/components/creature-head/creature-head.module';
-import { CreatureCardModule } from 'src/app/components/creature-card/creature-card.module';
 
 
 @NgModule({
@@ -22,9 +20,7 @@ import { CreatureCardModule } from 'src/app/components/creature-card/creature-ca
     ScoreHeadModule,
     ScoreRowModule,
     TeamRowModule,
-    TeamHeadModule,
-    CreatureHeadModule,
-    CreatureCardModule
+    TeamHeadModule
   ]
 })
 export class ResultsPageModule {}

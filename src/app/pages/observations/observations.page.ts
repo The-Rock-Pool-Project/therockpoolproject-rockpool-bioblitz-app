@@ -1,14 +1,11 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { DiscoveryFlowPage } from '../discovery-flow/discovery-flow.page';
-import { AuthService } from 'src/app/services/auth/auth.service';
 import { EventService } from 'src/app/services/event/event.service';
 import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
-import { TeamService } from 'src/app/services/team/team.service';
-import { UserService } from 'src/app/services/user/user.service';
-import { Observable, firstValueFrom } from 'rxjs';
-import { Firestore, collection, collectionData, query, where } from '@angular/fire/firestore';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 
 
@@ -20,17 +17,12 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 })
 export class ObservationsPage implements OnInit, OnDestroy {
   private modalCtrl = inject(ModalController);
-  private authService = inject(AuthService);
   private eventService = inject(EventService);
   private route = inject(ActivatedRoute);
-  private teamService = inject(TeamService);
   private inatDataService = inject(InatDataService);
 
-  selectedTab: string = 'me';
-
-  // Observable lists for the current user and their team
-  userObservations$!: Observable<any[]>;
-  teamObservations$!: Observable<any[]>;
+  // Every observation for the event's project, newest first.
+  observations$!: Observable<any[]>;
 
   event: AppEvent | undefined;
   canObserve: boolean = true;
@@ -51,18 +43,10 @@ export class ObservationsPage implements OnInit, OnDestroy {
       this.end = this.eventService.endTime;
     }
 
-    const userId = this.authService.getCurrentUserUid();
-    const team = await firstValueFrom(this.teamService.currentTeam);
-
-    if (this.event?.slug && userId) {
-      const { userObservations$, teamObservations$ } =
-        this.inatDataService.getUserAndTeamObservations(
-          this.event.slug,
-          userId,
-          team?.code
-        );
-      if (userObservations$) this.userObservations$ = userObservations$;
-      if (teamObservations$) this.teamObservations$ = teamObservations$;
+    if (this.event?.slug) {
+      this.observations$ = this.inatDataService
+        .getFirebaseObservationsByEvent(this.event.slug)
+        .pipe(map((obs) => [...obs].sort((a, b) => this.obsTime(b) - this.obsTime(a))));
     }
 
     this.startTimerLoop();
@@ -127,33 +111,6 @@ export class ObservationsPage implements OnInit, OnDestroy {
     }
   }
 
-
-  // Legacy loader (not currently in use)
-  // async loadObservations() {
-  //   try {
-  //     this.loadingObs = true;
-  //     const userId = this.authService.getCurrentUserUid();
-  //     if (!userId) return;
-  //
-  //     const start = this.eventService.startTime;
-  //     const end = this.eventService.endTime;
-  //     const team = this.teamService.currentTeam.getValue();
-  //     const ids = team && team.inatUsers ? team.inatUsers : [this.userService.userData?.inat_user_id];
-  //     if (start && end) {
-  //       this.teamObservations = await this.inatDataService.getObservations(ids, start, end);
-  //     } else {
-  //       this.teamObservations = await this.inatDataService.getObservations(ids);
-  //     }
-  //     this.userObservations = this.teamObservations.filter(
-  //       (obs) => obs.userId == this.authService.getCurrentUserUid()
-  //     );
-  //     this.loadingObs = false;
-  //   } catch (error) {
-  //     console.error('Error loading observations:', error);
-  //     this.loadingObs = false;
-  //   }
-  // }
-
   async openDiscoveryFlow() {
     const modal = await this.modalCtrl.create({
       component: DiscoveryFlowPage,
@@ -164,5 +121,17 @@ export class ObservationsPage implements OnInit, OnDestroy {
     const { data } = await modal.onDidDismiss();
     if (data?.completed) {
     }
+  }
+
+  /**
+   * Milliseconds for an observation's timestamp — tolerant of Firestore
+   * Timestamps, `{ seconds }` shapes, and plain Date / ISO values.
+   */
+  private obsTime(o: any): number {
+    const t = o?.timestamp;
+    if (!t) return 0;
+    if (typeof t.toMillis === 'function') return t.toMillis();
+    if (typeof t.seconds === 'number') return t.seconds * 1000;
+    return new Date(t).getTime();
   }
 }
