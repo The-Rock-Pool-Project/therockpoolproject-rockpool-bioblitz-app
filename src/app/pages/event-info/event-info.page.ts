@@ -103,17 +103,25 @@ export class EventInfoPage implements OnInit, OnDestroy {
         switchMap((team) => {
           this.team = team || undefined;
           this.hasTeam = !!team;
-          this.canLeaveTeam = false;
           if (team?.members?.length && this.event?.slug) {
+            // Optimistic: assume the user can leave until stats prove
+            // otherwise. Avoids flicker between rapid team emissions (e.g.
+            // pending-write then server-confirm) that would otherwise hide
+            // the button until the stats listener catches up.
+            this.canLeaveTeam = true;
             return this.statsService.getStatsForUserIds(team.members, this.event.slug);
           }
+          this.canLeaveTeam = false;
           return EMPTY;
         }),
         takeUntil(this.destroy$)
       )
       .subscribe((stats) => {
         const myStats = stats.find((s) => s.userId === uid);
-        this.canLeaveTeam = myStats?.observationCount === 0;
+        // Allow leave when user has no recorded observations. Treat missing
+        // stats as zero (e.g. just-joined team before userStats listener has
+        // emitted) so the button shows immediately.
+        this.canLeaveTeam = (myStats?.observationCount ?? 0) === 0;
       });
   }
 
@@ -160,12 +168,11 @@ export class EventInfoPage implements OnInit, OnDestroy {
     }
     const remaining = end.getTime() - now.getTime();
     if (remaining <= 0) {
-      this.timerDisplay = '00:00';
+      this.timerDisplay = '0';
       return;
     }
-    const mins = Math.floor(remaining / 60000);
-    const secs = Math.floor((remaining % 60000) / 1000);
-    this.timerDisplay = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const mins = Math.ceil(remaining / 60000);
+    this.timerDisplay = String(mins);
   }
 
   /** Fetches the participant's iNaturalist profile for the welcome message. */

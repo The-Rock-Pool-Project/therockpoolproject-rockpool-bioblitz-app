@@ -44,11 +44,18 @@
       <h2>Welcome {{ username }}</h2>
     </div>
 
-    <div class="event-timer header--orange ion-text-center round-box">
-      <h1>{{ timerDisplay }}</h1>
-      <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
-      <span *ngIf="timerDisplay === '00:00'">Time's up!</span>
-      <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '00:00'">Time remaining</span>
+    <div class="event-timer-wrap" aria-hidden="false">
+      <span class="bubble bubble--ocean-deep"></span>
+      <span class="bubble bubble--ocean"></span>
+      <span class="bubble bubble--ocean-light"></span>
+      <span class="bubble bubble--rose"></span>
+      <span class="bubble bubble--shore"></span>
+      <div class="event-timer ion-text-center">
+        <h1>{{ timerDisplay }}</h1>
+        <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
+        <span *ngIf="timerDisplay === '0'">Time's up!</span>
+        <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '0' && timerDisplay !== 'Not scheduled'">Minutes remaining</span>
+      </div>
     </div>
 
     <div class="status-block" *ngIf="team">

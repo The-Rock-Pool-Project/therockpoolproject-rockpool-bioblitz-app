@@ -104,17 +104,126 @@
     margin-bottom: 20px;
 }
 
+.event-timer-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(240px, 60vw, 300px);
+    margin: 0 0 24px;
+    overflow: visible;
+    isolation: isolate;
+}
+
 .event-timer {
-    padding: 16px 20px;
-    margin: 0 0 20px;
+    position: relative;
+    z-index: 1;
+    width: clamp(180px, 46vw, 230px);
+    height: clamp(180px, 46vw, 230px);
+    border-radius: 50%;
+    background: rgba(247, 152, 36, 0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
 
     h1 {
         margin: 0;
         font-size: 44px;
         line-height: 1.1;
+        color: var(--ion-color-dark);
     }
 
     span {
         font-size: 14px;
+        margin-top: 6px;
+        color: var(--ion-color-dark);
     }
+}
+
+.bubble {
+    position: absolute;
+    border-radius: 50%;
+    z-index: 0;
+    pointer-events: none;
+    will-change: transform;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+    animation-timing-function: ease-in-out;
+
+    &--ocean-deep {
+        width: 58px;
+        height: 58px;
+        background: rgba(77, 86, 245, 0.7);
+        top: 12%;
+        left: 8%;
+        animation-name: drift-a;
+        animation-duration: 14s;
+    }
+
+    &--ocean {
+        width: 76px;
+        height: 76px;
+        background: rgba(0, 166, 251, 0.7);
+        top: 62%;
+        left: 4%;
+        animation-name: drift-b;
+        animation-duration: 16s;
+    }
+
+    &--ocean-light {
+        width: 44px;
+        height: 44px;
+        background: rgba(209, 244, 255, 0.85);
+        top: 18%;
+        right: 10%;
+        animation-name: drift-c;
+        animation-duration: 12s;
+    }
+
+    &--rose {
+        width: 52px;
+        height: 52px;
+        background: rgba(255, 192, 191, 0.75);
+        bottom: 10%;
+        right: 14%;
+        animation-name: drift-d;
+        animation-duration: 15s;
+    }
+
+    &--shore {
+        width: 32px;
+        height: 32px;
+        background: rgba(253, 189, 25, 0.75);
+        top: 48%;
+        right: 6%;
+        animation-name: drift-e;
+        animation-duration: 17s;
+    }
+}
+
+@keyframes drift-a {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(22px, 34px); }
+}
+@keyframes drift-b {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(30px, -24px); }
+}
+@keyframes drift-c {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(-26px, 26px); }
+}
+@keyframes drift-d {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(-32px, -22px); }
+}
+@keyframes drift-e {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(-16px, 22px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bubble { animation: none; }
 }

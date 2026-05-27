@@ -131,20 +131,50 @@ export class TeamService {
   async removeUserFromTeam(uid: string, code: string, eventId: string) {
     const teamRef = doc(this.firestore, `teams/${code}`);
     const userRef = doc(this.firestore, `users/${uid}`);
+    // inat_user_id lives on userData/{uid}, not users/{uid}. The Firestore
+    // rules for teams.update require an exact arrayRemove (size -1) of both
+    // members[uid] and inatUsers[inat_user_id], so we need the live id from
+    // the same place the rule reads it from (userDataDoc()).
+    const userDataRef = doc(this.firestore, `userData/${uid}`);
 
-    const userSnap = await getDoc(userRef);
-    const userData: any = userSnap.exists() ? userSnap.data() : null;
-    const inatId = userData?.inat_user_id;
+    try {
+      const userDataSnap = await getDoc(userDataRef);
+      const inatId = userDataSnap.exists() ? (userDataSnap.data() as any).inat_user_id : undefined;
 
-    await updateDoc(teamRef, {
-      members: arrayRemove(uid),
-      inatUsers: inatId ? arrayRemove(inatId) : [],
-    });
+      const teamSnap = await getDoc(teamRef);
+      if (teamSnap.exists()) {
+        const teamData: any = teamSnap.data();
+        const inMembers = Array.isArray(teamData.members) && teamData.members.includes(uid);
+        const inInat = typeof inatId === 'number' && Array.isArray(teamData.inatUsers) && teamData.inatUsers.includes(inatId);
+        if (inMembers && inInat) {
+          await updateDoc(teamRef, {
+            members: arrayRemove(uid),
+            inatUsers: arrayRemove(inatId),
+          });
+        } else {
+          console.warn('[removeUserFromTeam] user not present in team arrays; skipping team update', { uid, inatId, inMembers, inInat });
+        }
+      }
+    } catch (err) {
+      console.error('[removeUserFromTeam] teams/{code} update failed', { uid, code, err });
+      throw err;
+    }
 
-    await updateDoc(userRef, {
-      [`teams.${eventId}`]: deleteField(),
-    });
-    await deleteDoc(doc(this.firestore, 'userStats', `${eventId}_${uid}`));
+    try {
+      await updateDoc(userRef, {
+        [`teams.${eventId}`]: deleteField(),
+      });
+    } catch (err) {
+      console.error('[removeUserFromTeam] users/{uid} update failed', { uid, eventId, err });
+      throw err;
+    }
+
+    try {
+      await deleteDoc(doc(this.firestore, 'userStats', `${eventId}_${uid}`));
+    } catch (err) {
+      // Non-fatal: stats doc may not exist or may be owned by sync function.
+      console.warn('[removeUserFromTeam] userStats delete failed', { uid, eventId, err });
+    }
 
     this.teamSub?.unsubscribe();
     this.teamSub = undefined;
