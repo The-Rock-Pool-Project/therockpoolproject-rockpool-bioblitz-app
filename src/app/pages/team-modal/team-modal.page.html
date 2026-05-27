@@ -7,12 +7,40 @@
     </ion-buttons>
   </ion-toolbar>
   <div class="ion-padding-bottom">
-    <h2 *ngIf="step < 4">{{ mode === 'create' ? 'Create Team' : 'Join Team' }}</h2>
+    <h2 *ngIf="step === 1">Sort out your team</h2>
+    <h2 *ngIf="step === 2">Create Team</h2>
+    <h2 *ngIf="step === 3">Join Team</h2>
     <h2 *ngIf="step === 4">Team Created 🎉</h2>
   </div>
 </ion-header>
 
 <ion-content class="ion-padding">
+  <!-- Step 1: Choose create or join -->
+  <ng-container *ngIf="step === 1">
+    <div class="selection-box">
+      <p class="selection-intro">
+        You can start a fresh team or jump into one a teammate has already set up.
+      </p>
+      <ion-button
+        expand="block"
+        color="tertiary"
+        shape="round"
+        (click)="chooseCreate()"
+      >
+        Create a new team
+      </ion-button>
+      <ion-button
+        expand="block"
+        color="primary"
+        fill="outline"
+        shape="round"
+        (click)="chooseJoin()"
+      >
+        Join an existing team
+      </ion-button>
+    </div>
+  </ng-container>
+
   <!-- Step 2: Create team form -->
   <ng-container *ngIf="step === 2">
     <div class="form-section">

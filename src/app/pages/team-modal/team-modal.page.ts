@@ -21,7 +21,7 @@ export class TeamModalPage {
   private alertCtrl = inject(AlertController);
   private router = inject(Router);
 
-  @Input() mode: 'create' | 'join' = 'create';
+  @Input() mode: 'create' | 'join' | 'choose' = 'choose';
   @Input() eventId: string = '';
 
   step = 1;
@@ -46,12 +46,22 @@ export class TeamModalPage {
   ];
 
   async ionViewWillEnter() {
-    this.step = this.mode === 'create' ? 2 : 3;
+    this.step = this.mode === 'create' ? 2 : this.mode === 'join' ? 3 : 1;
 
     const uid = this.authService.getCurrentUserUid();
     await this.teamService.loadUserTeam(uid, this.eventId);
     const current = this.teamService.currentTeam.getValue();
     this.userInTeam = !!current;
+  }
+
+  chooseCreate() {
+    this.mode = 'create';
+    this.step = 2;
+  }
+
+  chooseJoin() {
+    this.mode = 'join';
+    this.step = 3;
   }
 
   closeModal() {

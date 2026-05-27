@@ -54,11 +54,41 @@ export class ResultsPage implements OnInit, OnDestroy {
 
     this.statsService.getTeamStats(this.event.slug)
       .pipe(takeUntil(this.destroy$))
-      .subscribe((data) => {
-        const named = data.map(stat => ({
-          ...stat,
-          teamName: this.teams.find(t => t.id === stat.teamId)?.teamName || 'Unknown Team',
-        }));
+      .subscribe(async (data) => {
+        // Re-fetch teams when stats reference any teamId we don't know about
+        // yet. `this.teams` is loaded once in ngOnInit, so a team created
+        // after the page mounted would otherwise look like an orphan and get
+        // dropped below.
+        if (this.event?.slug) {
+          const unknown = data.some(s => !this.teams.find(t => t.id === s.teamId));
+          if (unknown) {
+            this.teams = await this.teamService.getTeams(this.event.slug);
+          }
+        }
+
+        // Drop orphan teamStats whose team doc has been deleted — they would
+        // otherwise show as "Unknown Team" rows. Then dedupe to keep the
+        // highest-scoring entry per teamId, in case addTeam was attempted
+        // more than once and left duplicate teamStats with the same teamId.
+        const byTeam = new Map<string, TeamStats>();
+        for (const stat of data) {
+          const team = this.teams.find(t => t.id === stat.teamId);
+          if (!team) continue;
+          const existing = byTeam.get(stat.teamId);
+          if (
+            !existing ||
+            stat.actualScore > existing.actualScore ||
+            (stat.actualScore === existing.actualScore && stat.potentialScore > existing.potentialScore)
+          ) {
+            byTeam.set(stat.teamId, stat);
+          }
+        }
+        const named = [...byTeam.values()]
+          .sort((a, b) => b.actualScore - a.actualScore || b.potentialScore - a.potentialScore)
+          .map(stat => ({
+            ...stat,
+            teamName: this.teams.find(t => t.id === stat.teamId)?.teamName ?? '',
+          }));
         this.teamStats = this.attachRanks(named);
       });
     this.userStats$ = this.statsService

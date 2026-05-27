@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { AlertController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular';
+import { TeamModalPage } from '../team-modal/team-modal.page';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, interval, Observable, Subject, Subscription } from 'rxjs';
 import { switchMap, takeUntil } from 'rxjs/operators';
@@ -31,6 +32,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private teamService = inject(TeamService);
   private statsService = inject(StatsService);
   private alertController = inject(AlertController);
+  private modalCtrl = inject(ModalController);
 
   public event?: AppEvent;
   public username?: string;
@@ -297,13 +299,22 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   async navigateToTeam() {
-    if (!this.event) return;
+    await this.presentTeamModal('choose');
+  }
 
-    this.router.navigate([
-      '/event',
-      this.event.slug,
-      'team',
-    ]);
+  private async presentTeamModal(mode: 'create' | 'join' | 'choose') {
+    if (!this.event) return;
+    const modal = await this.modalCtrl.create({
+      component: TeamModalPage,
+      componentProps: { mode, eventId: this.event.slug },
+      cssClass: 'full-screen-modal',
+    });
+    await modal.present();
+    await modal.onDidDismiss();
+    const uid = this.authService.getCurrentUserUid();
+    if (uid && this.event?.slug) {
+      await this.teamService.loadUserTeam(uid, this.event.slug);
+    }
   }
 
   /** Opens the event's linked iNaturalist project in a new tab. */
