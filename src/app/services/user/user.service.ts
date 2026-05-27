@@ -88,17 +88,36 @@ export class UserService {
       [event]: code
     };
 
-    await setDoc(userRef, { teams: updatedTeams }, { merge: true });
+    try {
+      await setDoc(userRef, { teams: updatedTeams }, { merge: true });
+    } catch (err) {
+      console.error('[addToTeam] users/{uid} write failed', { userId, event, code, err });
+      throw err;
+    }
 
+    // firestore.rules disallow update on userStats. Only write if the doc
+    // doesn't exist; a stale doc (e.g. from a prior team join that wasn't
+    // cleaned up) would otherwise trigger a permissions error and hang the
+    // join flow.
     const statsRef = doc(this.firestore, 'userStats', `${event}_${userId}`);
-    await setDoc(statsRef, {
-      userId,
-      eventId: event,
-      observationCount: 0,
-      potentialScore: 0,
-      actualScore: 0,
-      createdAt: new Date()
-    }, { merge: true });
+    const statsSnap = await getDoc(statsRef);
+    if (!statsSnap.exists()) {
+      try {
+        await setDoc(statsRef, {
+          userId,
+          eventId: event,
+          observationCount: 0,
+          potentialScore: 0,
+          actualScore: 0,
+          createdAt: new Date()
+        });
+      } catch (err) {
+        console.error('[addToTeam] userStats create failed', { userId, event, err });
+        throw err;
+      }
+    } else {
+      console.warn('[addToTeam] userStats already exists; skipping create', { userId, event });
+    }
 
     return;
   }

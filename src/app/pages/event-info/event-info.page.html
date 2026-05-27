@@ -114,7 +114,7 @@
       shape="round"
       expand="block"
       (click)="navigateToTeam()"
-      *ngIf="(isMember | async) && !hasTeam && !hasResults"
+      *ngIf="(isMember | async) && !hasTeam && canJoin"
     >
       Join a team
     </ion-button>

@@ -30,24 +30,34 @@ export class TeamService {
 
   public async addTeam(name: string, code: string, event: string, creator: string, inatId: number) {
     const teamRef = doc(this.firestore, `teams/${code}`);
-    await setDoc(teamRef, {
-      teamName: name.trim(),
-      creator: creator,
-      members: [creator],
-      inatUsers: [inatId],
-      createdAt: new Date().toISOString(),
-      eventId: event,
-      projectId: null
-    });
-    return addDoc(collection(this.firestore, 'teamStats'), {
-        teamId: code,
+    try {
+      await setDoc(teamRef, {
+        teamName: name.trim(),
+        creator: creator,
+        members: [creator],
+        inatUsers: [inatId],
+        createdAt: new Date().toISOString(),
         eventId: event,
-        observationCount: 0,
-        potentialScore: 0,
-        actualScore: 0,
-        createdAt: new Date(),
-      }
-    );
+        projectId: null
+      });
+    } catch (err) {
+      console.error('[addTeam] teams/{code} write failed', { code, event, creator, inatId, err });
+      throw err;
+    }
+    try {
+      return await addDoc(collection(this.firestore, 'teamStats'), {
+          teamId: code,
+          eventId: event,
+          observationCount: 0,
+          potentialScore: 0,
+          actualScore: 0,
+          createdAt: new Date(),
+        }
+      );
+    } catch (err) {
+      console.error('[addTeam] teamStats create failed', { code, event, err });
+      throw err;
+    }
   }
 
   public async teamExists(code: string, event: string) {
@@ -61,7 +71,23 @@ export class TeamService {
 
   public async addUserToTeam(uid: string, inatId: number, code: string) {
     const teamDoc = doc(this.firestore, `teams/${code}`);
-    return await updateDoc(teamDoc, { members: arrayUnion(uid), inatUsers: arrayUnion(inatId) });
+    // Pre-flight: arrayUnion is a no-op if the value already exists, but the
+    // firestore.rules require an exact append (size +1). Skip the write when
+    // the user is already a member so we don't trip a permissions error.
+    const snap = await getDoc(teamDoc);
+    if (snap.exists()) {
+      const data: any = snap.data();
+      if (Array.isArray(data.members) && data.members.includes(uid)) {
+        console.warn('[addUserToTeam] user already in members; skipping arrayUnion', { uid, code });
+        return;
+      }
+    }
+    try {
+      return await updateDoc(teamDoc, { members: arrayUnion(uid), inatUsers: arrayUnion(inatId) });
+    } catch (err) {
+      console.error('[addUserToTeam] teams/{code} update failed', { uid, inatId, code, err });
+      throw err;
+    }
   }
 
   async loadUserTeam(uid: string, eventId: string) {

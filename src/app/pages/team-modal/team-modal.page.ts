@@ -1,4 +1,5 @@
 import { Component, Input, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { wordlist } from 'src/assets/data/wordlist';
@@ -18,6 +19,7 @@ export class TeamModalPage {
   private userService = inject(UserService);
   private toastCtrl = inject(ToastController);
   private alertCtrl = inject(AlertController);
+  private router = inject(Router);
 
   @Input() mode: 'create' | 'join' = 'create';
   @Input() eventId: string = '';
@@ -56,95 +58,114 @@ export class TeamModalPage {
     this.modalCtrl.dismiss();
   }
 
+  async closeSuccessDialog() {
+    await this.modalCtrl.dismiss({ action: 'created', joinCode: this.joinCode });
+    if (this.eventId) {
+      this.router.navigate(['/event', this.eventId, 'event-info']);
+    }
+  }
+
   async createTeam() {
     if (!this.teamName.trim() || this.isCreating) return;
     this.isCreating = true;
     this.joining = true;
     this.startRollingMessages();
-    const uid = this.authService.getCurrentUserUid();
-    const alreadyInTeam = await this.teamService.userAlreadyInTeam(uid, this.eventId);
-    if (alreadyInTeam) {
-      console.warn('User already in a team for this event');
-      this.isCreating = false;
-      this.stopRollingMessages();
-      return;
-    }
 
-    const code = await this.generateUniqueJoinCode();
-    if (!this.userService.userData?.inat_user_id) {
-      alert("inat user not found. Please try again.");
+    try {
+      const uid = this.authService.getCurrentUserUid();
+      const alreadyInTeam = await this.teamService.userAlreadyInTeam(uid, this.eventId);
+      if (alreadyInTeam) {
+        await this.showError('You are already in a team for this event.');
+        return;
+      }
+
+      if (!this.userService.userData?.inat_user_id) {
+        await this.showError('iNat user not found. Please sign in again and retry.');
+        return;
+      }
+
+      const code = await this.generateUniqueJoinCode();
+      await this.teamService.addTeam(
+        this.teamName,
+        code,
+        this.eventId,
+        uid,
+        this.userService.userData.inat_user_id
+      );
+      await this.userService.addToTeam(code, this.eventId, uid);
+      this.teamService.loadUserTeam(uid, this.eventId);
+      this.joinCode = code;
+      this.step = 4;
+    } catch (err) {
+      console.error('[createTeam] failed', err);
+      await this.showError('Could not create team. Please try again.');
+    } finally {
       this.isCreating = false;
       this.joining = false;
       this.stopRollingMessages();
-      return;
     }
-    await this.teamService.addTeam(
-      this.teamName,
-      code,
-      this.eventId,
-      uid,
-      this.userService.userData.inat_user_id
-    );
-    await this.userService.addToTeam(code, this.eventId, uid);
-    this.teamService.loadUserTeam(uid, this.eventId);
-    this.joinCode = code;
-    this.isCreating = false;
-    this.joining = false;
-    this.stopRollingMessages();
-    this.step = 4;
   }
 
   async joinTeam() {
     if (!this.joinCode.trim() || this.isCreating) return;
     this.isCreating = true;
-
     this.joining = true;
     this.startRollingMessages();
 
-    const uid = this.authService.getCurrentUserUid();
-    const alreadyInTeam = await this.teamService.userAlreadyInTeam(uid, this.eventId);
-    if (alreadyInTeam) {
-      console.warn('User already in a team for this event');
-      this.isCreating = false;
-      return;
-    }
+    let dismissed = false;
+    try {
+      const uid = this.authService.getCurrentUserUid();
+      const alreadyInTeam = await this.teamService.userAlreadyInTeam(uid, this.eventId);
+      if (alreadyInTeam) {
+        await this.showError('You are already in a team for this event.');
+        return;
+      }
 
-    const joinCodeClean = this.joinCode.toLowerCase();
-    const exists = await this.teamService.teamExists(joinCodeClean, this.eventId);
+      const joinCodeClean = this.joinCode.toLowerCase();
+      const exists = await this.teamService.teamExists(joinCodeClean, this.eventId);
+      if (!exists) {
+        await this.showError('That join code cannot be found for this event. Please try again.');
+        this.step = 3;
+        return;
+      }
 
-    if (!exists) {
+      if (!this.userService.userData?.inat_user_id) {
+        await this.showError('iNat user not found. Please sign in again and retry.');
+        return;
+      }
+
+      await this.teamService.addUserToTeam(
+        uid,
+        this.userService.userData.inat_user_id,
+        joinCodeClean
+      );
+      await this.userService.addToTeam(joinCodeClean, this.eventId, uid);
+      this.teamService.loadUserTeam(uid, this.eventId);
+
       this.stopRollingMessages();
-      const alert = await this.alertCtrl.create({
-      header: 'Team not found',
-      message: 'That team name cannot be found for this event. Please try again.',
+      this.isCreating = false;
+      this.joining = false;
+      dismissed = true;
+      await this.modalCtrl.dismiss({ action: 'joined', joinCode: joinCodeClean });
+    } catch (err) {
+      console.error('[joinTeam] failed', err);
+      await this.showError('Could not join team. Please try again.');
+    } finally {
+      if (!dismissed) {
+        this.isCreating = false;
+        this.joining = false;
+        this.stopRollingMessages();
+      }
+    }
+  }
+
+  private async showError(message: string) {
+    const alert = await this.alertCtrl.create({
+      header: 'Something went wrong',
+      message,
       buttons: ['Ok'],
-      });
-      alert.present();
-      this.step = 3;
-      this.joining = false;
-      this.isCreating = false;
-      return;
-    }
-
-    if (!this.userService.userData?.inat_user_id) {
-      this.stopRollingMessages();
-      alert("inat user not found. Please try again.");
-      this.joining = false;
-      this.isCreating = false;
-      return;
-    }
-
-    await this.teamService.addUserToTeam(
-      uid,
-      this.userService.userData.inat_user_id,
-      joinCodeClean
-    );
-    await this.userService.addToTeam(joinCodeClean, this.eventId, uid);
-    this.teamService.loadUserTeam(uid, this.eventId);
-
-    this.stopRollingMessages();
-    await this.modalCtrl.dismiss({ action: 'joined', joinCode: joinCodeClean });
-    this.isCreating = false;
+    });
+    await alert.present();
   }
 
   startRollingMessages() {

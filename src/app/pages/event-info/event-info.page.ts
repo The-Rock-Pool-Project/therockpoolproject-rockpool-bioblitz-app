@@ -264,12 +264,12 @@ export class EventInfoPage implements OnInit, OnDestroy {
         uid,
         this.childrenCount
       );
-      this.stopRollingMessages();
 
       this.router.navigate(['/event', this.event.slug, 'team']);
     } catch (err) {
       console.error(err);
       alert('An error occurred while joining the event.');
+    } finally {
       this.stopRollingMessages();
       this.isJoiningGame = false;
     }

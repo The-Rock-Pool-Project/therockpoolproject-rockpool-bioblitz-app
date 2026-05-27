@@ -8,8 +8,8 @@ import { Team } from 'src/app/models/team';
 import { UserStats } from 'src/app/models/stats.model';
 import { AlertController, ModalController } from '@ionic/angular';
 import { TeamModalPage } from '../team-modal/team-modal.page';
-import { EMPTY, Subject, skipWhile } from 'rxjs';
-import { switchMap, takeUntil } from 'rxjs/operators';
+import { EMPTY, Subject } from 'rxjs';
+import { filter, switchMap, takeUntil } from 'rxjs/operators';
 
 @Component({
     selector: 'app-teams',
@@ -45,7 +45,7 @@ export class TeamsPage implements OnInit, OnDestroy {
 
     this.teamService.currentTeam
       .pipe(
-        skipWhile((v) => !v),
+        filter((v) => !!v),
         switchMap((team) => {
           this.userTeam = team;
           this.loading = false;
@@ -104,5 +104,12 @@ export class TeamsPage implements OnInit, OnDestroy {
       cssClass: 'full-screen-modal'
     });
     await modal.present();
+    await modal.onDidDismiss();
+    // Re-trigger team load so currentTeam + stats listener get a fresh
+    // snapshot. The in-modal loadUserTeam fires before the Firestore listen
+    // channel may have synced the just-written team/userStats docs.
+    if (this.event?.slug && this.currentUserId) {
+      await this.teamService.loadUserTeam(this.currentUserId, this.event.slug);
+    }
   }
 }
