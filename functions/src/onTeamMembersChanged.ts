@@ -14,8 +14,9 @@ export const onTeamMembersChanged = onDocumentUpdated(
     region: "europe-west2",
   },
   async (event) => {
+    const afterRef = event.data?.after.ref;
     const after = event.data?.after.data();
-    if (!after) return;
+    if (!afterRef || !after) return;
 
     const members = Array.isArray(after.members) ? after.members : [];
     if (members.length > 0) return;
@@ -26,7 +27,7 @@ export const onTeamMembersChanged = onDocumentUpdated(
     logger.info(`onTeamMembersChanged: team ${teamCode} is empty; cleaning up`);
 
     const batch = db.batch();
-    batch.delete(event.data!.after.ref);
+    batch.delete(afterRef);
 
     const statsSnap = await db
       .collection("teamStats")

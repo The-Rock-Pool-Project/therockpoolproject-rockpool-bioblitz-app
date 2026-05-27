@@ -38,8 +38,10 @@ interface INatChildProject {
   header_image_url?: string;
   icon?: string;
   location?: string;
+  place_id?: number;
   rule_preferences?: INatRulePreference[];
 }
+interface INatPlace { id: number; display_name?: string; name?: string; }
 interface INatProjectRule {
   operator: string;
   operand_type: string;
@@ -100,6 +102,7 @@ interface EventMeta {
   meetingPoint?: string;
   contact?: string;
   bring?: string;
+  location?: string;
 }
 
 const ROCKPOOL_BLOCK = /\[rockpool\]([\s\S]*?)\[\/rockpool\]/i;
@@ -159,6 +162,7 @@ function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescrip
     case "meeting-point": meta.meetingPoint = value; break;
     case "contact": meta.contact = value; break;
     case "bring": meta.bring = value; break;
+    case "location": meta.location = value; break;
     default: break; // unknown key — ignored, forward-compatible
     }
   }
@@ -170,15 +174,21 @@ function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescrip
  * Convert an iNat child project payload into the app's AppEvent shape.
  *
  * @param {INatChildProject} p iNat sub-project from the umbrella response
+ * @param {Map<number, string>} placeNames resolved iNat place display names keyed by place_id
  * @return {AppEvent} domain event used by the frontend
  */
-function toAppEvent(p: INatChildProject): AppEvent {
+function toAppEvent(p: INatChildProject, placeNames: Map<number, string>): AppEvent {
   const { startsAt, endsAt } = deriveDates(p.rule_preferences);
   const { meta, cleanedDescription } = parseEventMeta(p.description || undefined);
+  // Preferred location source order: admin override in [rockpool] block,
+  // iNat place name resolved from place_id, then iNat project location field
+  // (typically a "lat,lng" string — last-resort fallback).
+  const placeName = p.place_id ? placeNames.get(p.place_id) : undefined;
+  const location = meta.location || placeName || p.location || undefined;
   return {
     slug: p.slug,
     title: p.title,
-    location: p.location || undefined,
+    location,
     description: cleanedDescription,
     headerImageUrl: p.header_image_url || undefined,
     iconUrl: p.icon || undefined,
@@ -219,13 +229,49 @@ export const getEvents = onCall({ region: "europe-west2" }, async (request: Call
   }
 
   const rules = umbrella.project_observation_rules ?? [];
+
+  const placeIds = new Set<number>();
+  for (const rule of rules) {
+    const pid = rule.project?.place_id;
+    if (typeof pid === "number") placeIds.add(pid);
+  }
+  const placeNames = await fetchPlaceNames([...placeIds]);
+
   const events: AppEvent[] = [];
   for (const rule of rules) {
     if (rule.operator !== "in_project?" || !rule.project) continue;
-    const event = toAppEvent(rule.project);
+    const event = toAppEvent(rule.project, placeNames);
     if (event.startsAt) events.push(event);
   }
 
   logger.info(`Returning ${events.length} events from umbrella ${UMBRELLA_PROJECT_ID}`);
   return events;
 });
+
+/**
+ * Batch-resolve iNat place IDs to their display names. Returns an empty map
+ * on failure or when no IDs are supplied — callers fall back to the project's
+ * own `location` field. iNat's batch endpoint accepts a comma-separated list.
+ *
+ * @param {number[]} ids unique iNat place IDs to resolve
+ * @return {Promise<Map<number, string>>} display name keyed by place ID
+ */
+async function fetchPlaceNames(ids: number[]): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  if (ids.length === 0) return map;
+  try {
+    const res = await fetch(`${INAT_API}/places/${ids.join(",")}`);
+    if (!res.ok) {
+      logger.warn(`fetchPlaceNames HTTP ${res.status}`);
+      return map;
+    }
+    const payload = (await res.json()) as { results?: INatPlace[] };
+    for (const place of payload.results ?? []) {
+      const name = place.display_name || place.name;
+      if (typeof place.id === "number" && name) map.set(place.id, name);
+    }
+  } catch (err) {
+    logger.warn("fetchPlaceNames failed", err);
+  }
+  return map;
+}
