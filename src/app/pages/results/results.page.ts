@@ -7,7 +7,9 @@ import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { Observable, Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { map, takeUntil } from 'rxjs/operators';
+
+type Ranked<T> = T & { rank: number; joint: boolean };
 
 @Component({
     selector: 'app-results',
@@ -26,8 +28,8 @@ export class ResultsPage implements OnInit, OnDestroy {
   withPotential = true;
   activeTab: 'teams' | 'blitzers' = 'teams';
 
-  teamStats: Array<TeamStats & { teamName?: string }> = [];
-  userStats$!: Observable<UserStats[]>;
+  teamStats: Array<Ranked<TeamStats & { teamName?: string }>> = [];
+  userStats$!: Observable<Ranked<UserStats>[]>;
   memberCount = 0;
   additionalParticipants = 0;
   private destroy$ = new Subject<void>();
@@ -53,16 +55,40 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.statsService.getTeamStats(this.event.slug)
       .pipe(takeUntil(this.destroy$))
       .subscribe((data) => {
-        this.teamStats = data.map(stat => ({
+        const named = data.map(stat => ({
           ...stat,
           teamName: this.teams.find(t => t.id === stat.teamId)?.teamName || 'Unknown Team',
         }));
+        this.teamStats = this.attachRanks(named);
       });
-    this.userStats$ = this.statsService.getUserStats(this.event.slug);
+    this.userStats$ = this.statsService
+      .getUserStats(this.event.slug)
+      .pipe(map((stats) => this.attachRanks(stats)));
   }
 
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  // Competition ranking (1,1,3): rows with identical actualScore +
+  // potentialScore share a rank and the next non-tied row skips ahead. A row
+  // is marked `joint: true` when it shares its rank with the row above or
+  // below, so the UI can suffix it with "(joint)".
+  private attachRanks<T extends { actualScore: number; potentialScore: number }>(
+    items: T[],
+  ): Ranked<T>[] {
+    const result: Ranked<T>[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const prev = items[i - 1];
+      const next = items[i + 1];
+      const tied = (a: T, b?: T) =>
+        !!b && a.actualScore === b.actualScore && a.potentialScore === b.potentialScore;
+      const tiedPrev = tied(items[i], prev);
+      const tiedNext = tied(items[i], next);
+      const rank = tiedPrev ? result[i - 1].rank : i + 1;
+      result.push({ ...items[i], rank, joint: tiedPrev || tiedNext });
+    }
+    return result;
   }
 }

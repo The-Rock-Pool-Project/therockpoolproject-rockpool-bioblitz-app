@@ -10,5 +10,6 @@ import { TeamStats } from 'src/app/models/stats.model';
 export class TeamRowComponent {
   @Input() stat!: TeamStats & { teamName?: string };
   @Input() index: number = 0;
+  @Input() joint: boolean = false;
   @Input() withPotential: boolean = false;
 }

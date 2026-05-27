@@ -56,11 +56,12 @@
         <ion-row>
           <ion-col><app-team-head [withPotential]="withPotential"></app-team-head></ion-col>
         </ion-row>
-        <ion-row *ngFor="let stat of teamStats; let i = index">
+        <ion-row *ngFor="let stat of teamStats">
           <ion-col>
             <app-team-row
               [stat]="stat"
-              [index]="i + 1"
+              [index]="stat.rank"
+              [joint]="stat.joint"
               [withPotential]="withPotential">
             </app-team-row>
 
@@ -76,11 +77,12 @@
         <ion-row>
           <ion-col><app-score-head [withPotential]="withPotential"></app-score-head></ion-col>
         </ion-row>
-        <ion-row *ngFor="let stat of userStats$ | async; let i = index">
+        <ion-row *ngFor="let stat of userStats$ | async">
           <ion-col>
             <app-score-row
               [stat]="stat"
-              [index]="i + 1"
+              [index]="stat.rank"
+              [joint]="stat.joint"
               [withPotential]="withPotential">
             </app-score-row>
           </ion-col>

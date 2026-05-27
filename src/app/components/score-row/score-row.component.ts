@@ -10,6 +10,7 @@ import { TeamStats, UserStats } from 'src/app/models/stats.model';
 export class ScoreRowComponent implements OnInit {
   @Input() stat!: UserStats;
   @Input() index: number = 0;
+  @Input() joint: boolean = false;
   @Input() withPotential: boolean = false;
 
   public isCurrentUser = false;

@@ -1,7 +1,7 @@
 <div class="scoreitem" [class.potential]="withPotential" [class.current-user]="isCurrentUser">
   <div class="scoreitem__name">{{ stat.userId }}</div>
 
-  <div class="scoreitem__rank">{{ index }}</div>
+  <div class="scoreitem__rank">{{ index }}<span class="joint" *ngIf="joint"> (joint)</span></div>
 
   <div class="scoreitem__obs">
     <span><ion-icon name="search-sharp"></ion-icon>{{ stat.observationCount }}</span>
