@@ -45,9 +45,10 @@
     </div>
   </ion-header>
   <div>
-    <ion-segment [(ngModel)]="activeTab" mode="md">
+    <ion-segment [(ngModel)]="activeTab" (ionChange)="onTabChange()" mode="md">
       <ion-segment-button value="teams">Teams</ion-segment-button>
       <ion-segment-button value="blitzers">Bioblitzers</ion-segment-button>
+      <ion-segment-button value="attendees" *ngIf="isParticipant">Attendees</ion-segment-button>
     </ion-segment>
 
     <ng-container *ngIf="activeTab === 'teams'">
@@ -89,6 +90,40 @@
         </ion-row>
 
       </ion-grid>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'attendees'">
+      <div class="ion-padding-start ion-padding-end attendees">
+        <div class="attendees-summary" *ngIf="attendeesSummary">
+          <span class="chip"><strong>{{ attendeesSummary.totalAttendees }}</strong> attendees</span>
+          <span class="chip"><strong>{{ attendeesSummary.totalChildren }}</strong> children</span>
+          <span class="chip"><strong>{{ attendeesSummary.teamCount }}</strong> teams</span>
+        </div>
+
+        <div class="attendees-loading ion-text-center" *ngIf="attendeesLoading">
+          <ion-spinner color="primary" name="crescent"></ion-spinner>
+        </div>
+
+        <p class="attendees-error" *ngIf="attendeesError && !attendeesLoading">{{ attendeesError }}</p>
+
+        <ng-container *ngIf="!attendeesLoading && !attendeesError">
+          <div class="attendees-table">
+            <div class="attendees-row attendees-row--head">
+              <span class="attendees-cell attendees-cell--name">Name</span>
+              <span class="attendees-cell attendees-cell--team">Team</span>
+              <span class="attendees-cell attendees-cell--children">Children</span>
+            </div>
+            <div class="attendees-row" *ngFor="let a of attendees">
+              <span class="attendees-cell attendees-cell--name">{{ a.displayName }}</span>
+              <span class="attendees-cell attendees-cell--team">{{ a.teamName || '—' }}</span>
+              <span class="attendees-cell attendees-cell--children">{{ a.childrenCount }}</span>
+            </div>
+            <p class="attendees-empty" *ngIf="attendees.length === 0">
+              No attendees yet.
+            </p>
+          </div>
+        </ng-container>
       </div>
     </ng-container>
   </div>

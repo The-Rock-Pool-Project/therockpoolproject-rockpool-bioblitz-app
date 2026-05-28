@@ -6,6 +6,26 @@ import { FbEvent } from 'src/app/models/event';
 import { AppEvent } from 'src/app/models/event-domain';
 import { UserData } from 'src/app/models/user';
 
+export interface AttendeeRow {
+  uid: string;
+  displayName: string;
+  teamCode: string | null;
+  teamName: string | null;
+  childrenCount: number;
+  joinedAt: string | null;
+}
+
+export interface AttendeesSummary {
+  totalAttendees: number;
+  totalChildren: number;
+  teamCount: number;
+}
+
+export interface AttendeesResult {
+  attendees: AttendeeRow[];
+  summary: AttendeesSummary;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -181,6 +201,15 @@ export class EventService {
     const q = query(ref, where('members', 'array-contains', email));
     const snap = await getDocs(q);
     return new Set(snap.docs.map((d) => d.id));
+  }
+
+  public async getEventAttendees(eventSlug: string): Promise<AttendeesResult> {
+    const fn = httpsCallable<{ eventSlug: string }, AttendeesResult>(
+      this.functions,
+      'getEventAttendees',
+    );
+    const res = await fn({ eventSlug });
+    return res.data;
   }
 
   public isUserAMember(email: string, eventId: string) {

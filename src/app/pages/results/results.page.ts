@@ -3,7 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
 import { Team } from 'src/app/models/team';
 import { TeamStats, UserStats } from 'src/app/models/stats.model';
-import { EventService } from 'src/app/services/event/event.service';
+import { AttendeeRow, AttendeesSummary, EventService } from 'src/app/services/event/event.service';
+import { AuthService } from 'src/app/services/auth/auth.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { Observable, Subject } from 'rxjs';
@@ -22,16 +23,24 @@ export class ResultsPage implements OnInit, OnDestroy {
   private eventService = inject(EventService);
   private teamService = inject(TeamService);
   private statsService = inject(StatsService);
+  private authService = inject(AuthService);
 
   event: AppEvent | undefined;
   teams: Team[] = [];
   withPotential = true;
-  activeTab: 'teams' | 'blitzers' = 'teams';
+  activeTab: 'teams' | 'blitzers' | 'attendees' = 'teams';
 
   teamStats: Array<Ranked<TeamStats & { teamName?: string }>> = [];
   userStats$!: Observable<Ranked<UserStats>[]>;
   memberCount = 0;
   additionalParticipants = 0;
+
+  isParticipant = false;
+  attendees: AttendeeRow[] = [];
+  attendeesSummary: AttendeesSummary | null = null;
+  attendeesLoading = false;
+  attendeesError: string | null = null;
+  private attendeesLoaded = false;
   private destroy$ = new Subject<void>();
 
   async ngOnInit() {
@@ -51,6 +60,9 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.memberCount = fbEvent?.members?.length ?? 0;
     this.additionalParticipants = Object.values(fbEvent?.participants ?? {})
       .reduce((total: number, p: any) => total + (p?.childrenCount || 0), 0);
+
+    const uid = this.authService.getCurrentUserUid();
+    this.isParticipant = !!(uid && fbEvent?.participants?.[uid]);
 
     this.statsService.getTeamStats(this.event.slug)
       .pipe(takeUntil(this.destroy$))
@@ -99,6 +111,29 @@ export class ResultsPage implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  async onTabChange() {
+    if (this.activeTab === 'attendees' && !this.attendeesLoaded) {
+      await this.loadAttendees();
+    }
+  }
+
+  private async loadAttendees() {
+    if (!this.event?.slug) return;
+    this.attendeesLoading = true;
+    this.attendeesError = null;
+    try {
+      const result = await this.eventService.getEventAttendees(this.event.slug);
+      this.attendees = result.attendees;
+      this.attendeesSummary = result.summary;
+      this.attendeesLoaded = true;
+    } catch (err) {
+      console.error('[results] failed to load attendees', err);
+      this.attendeesError = 'Could not load attendees.';
+    } finally {
+      this.attendeesLoading = false;
+    }
   }
 
   // Competition ranking (1,1,3): rows with identical actualScore +

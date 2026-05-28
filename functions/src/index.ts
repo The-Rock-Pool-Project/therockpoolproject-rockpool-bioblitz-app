@@ -20,6 +20,7 @@ import { triggerPostEventFollowUp } from "./triggerPostEventFollowUp";
 import { onEventJoin } from "./onEventJoin";
 import { lookupSubscriberByEmail } from "./lookupSubscriberByEmail";
 import { onTeamMembersChanged } from "./onTeamMembersChanged";
+import { getEventAttendees } from "./getEventAttendees";
 
 initializeApp();
 
@@ -34,4 +35,5 @@ exports.triggerPostEventFollowUp = triggerPostEventFollowUp;
 exports.onEventJoin = onEventJoin;
 exports.lookupSubscriberByEmail = lookupSubscriberByEmail;
 exports.onTeamMembersChanged = onTeamMembersChanged;
+exports.getEventAttendees = getEventAttendees;
 
