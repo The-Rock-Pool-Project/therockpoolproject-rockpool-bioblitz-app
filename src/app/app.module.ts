@@ -8,6 +8,7 @@ import * as Sentry from '@sentry/angular';
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
 import { environment } from 'src/environments/environment';
+import { PwaInstallBannerModule } from './components/pwa-install-banner/pwa-install-banner.module';
 
 import { getApp, initializeApp, provideFirebaseApp } from '@angular/fire/app';
 import { getAuth, provideAuth } from '@angular/fire/auth';
@@ -78,6 +79,7 @@ const mockProviders = environment.isFake
     mode: 'ios'
     }),
     AppRoutingModule,
+    PwaInstallBannerModule,
     ServiceWorkerModule.register('ngsw-worker.js', {
       enabled: environment.production,
       registrationStrategy: 'registerWhenStable:30000'

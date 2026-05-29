@@ -1,0 +1,23 @@
+<ng-container *ngIf="state$ | async as state">
+  <div class="pwa-banner" *ngIf="state">
+    <div class="pwa-banner__icon">
+      <ion-icon name="download-outline"></ion-icon>
+    </div>
+    <div class="pwa-banner__body">
+      <strong>Install Rock Pool Challenge</strong>
+      <p *ngIf="state === 'native'">Quick access from your home screen, plus offline support.</p>
+      <p *ngIf="state === 'ios'">
+        Tap the <ion-icon name="share-outline" aria-label="Share"></ion-icon> Share button, then
+        <strong>Add to Home Screen</strong>.
+      </p>
+    </div>
+    <div class="pwa-banner__actions">
+      <ion-button *ngIf="state === 'native'" size="small" shape="round" color="tertiary" (click)="install()">
+        Install
+      </ion-button>
+      <ion-button size="small" fill="clear" color="medium" (click)="dismiss()">
+        Not now
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
