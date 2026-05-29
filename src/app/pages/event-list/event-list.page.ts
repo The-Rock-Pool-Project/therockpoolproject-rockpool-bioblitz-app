@@ -62,6 +62,20 @@ export class EventListPage implements OnInit, OnDestroy {
     this.selectedTab = tab;
   }
 
+  async doRefresh(ev: CustomEvent) {
+    try {
+      this.eventService.clearEventCache();
+      this.allEvents = await this.eventService.getEvents();
+      const email = this.userService.userData?.email;
+      const joinedSlugs = email
+        ? await this.eventService.getJoinedEventSlugs(email)
+        : new Set<string>();
+      this.splitAndSortEvents(joinedSlugs);
+    } finally {
+      (ev.target as HTMLIonRefresherElement).complete();
+    }
+  }
+
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();

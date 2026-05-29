@@ -28,8 +28,15 @@ export class TeamService {
 
   constructor() { }
 
+  // Team docs are keyed by `${eventId}_${code}` so the 4-digit join code can
+  // collide across events without the second event silently overwriting the
+  // first event's team doc. All read/write paths build the id through here.
+  private teamDocId(eventId: string, code: string): string {
+    return `teams/${eventId}_${code}`;
+  }
+
   public async addTeam(name: string, code: string, event: string, creator: string, inatId: number) {
-    const teamRef = doc(this.firestore, `teams/${code}`);
+    const teamRef = doc(this.firestore, this.teamDocId(event, code));
     try {
       await setDoc(teamRef, {
         teamName: name.trim(),
@@ -61,16 +68,12 @@ export class TeamService {
   }
 
   public async teamExists(code: string, event: string) {
-    const existing = await getDoc(doc(this.firestore, `teams/${code}`));
-    if (existing.exists() && existing.data()['eventId'] == event) {
-     return existing;
-    } else {
-      return;
-    }
+    const existing = await getDoc(doc(this.firestore, this.teamDocId(event, code)));
+    return existing.exists() ? existing : undefined;
   }
 
-  public async addUserToTeam(uid: string, inatId: number, code: string) {
-    const teamDoc = doc(this.firestore, `teams/${code}`);
+  public async addUserToTeam(uid: string, inatId: number, code: string, eventId: string) {
+    const teamDoc = doc(this.firestore, this.teamDocId(eventId, code));
     // Pre-flight: arrayUnion is a no-op if the value already exists, but the
     // firestore.rules require an exact append (size +1). Skip the write when
     // the user is already a member so we don't trip a permissions error.
@@ -101,10 +104,12 @@ export class TeamService {
       const userData: any = userSnap.data();
       const currentTeamCode = userData.teams?.[eventId || ''];
       if (currentTeamCode) {
-        this.teamSub = docData(doc(this.firestore, `teams/${currentTeamCode}`), { idField: 'code' })
+        this.teamSub = docData(doc(this.firestore, this.teamDocId(eventId, currentTeamCode)))
           .subscribe((data: any) => {
             if (data) {
-              this.currentTeam.next(data as Team);
+              // Doc id is prefixed with eventId for cross-event collision
+              // safety; expose the bare 4-digit code as `code` for the UI.
+              this.currentTeam.next({ ...data, code: currentTeamCode } as Team);
             } else {
               this.currentTeam.next(null);
             }
@@ -118,7 +123,11 @@ export class TeamService {
   async getTeams(eventId: string): Promise<Team[]> {
     const q = query(collection(this.firestore, 'teams'), where('eventId', '==', eventId));
     const snap = await getDocs(q);
-    return snap.docs.map((doc) => { return Object.assign({ id: doc.id }, doc.data() as Team)   });
+    const prefix = `${eventId}_`;
+    return snap.docs.map((d) => {
+      const bareCode = d.id.startsWith(prefix) ? d.id.slice(prefix.length) : d.id;
+      return Object.assign({ id: bareCode, code: bareCode }, d.data() as Team);
+    });
   }
 
   public async userAlreadyInTeam(uid: string, eventId: string): Promise<boolean> {
@@ -129,7 +138,7 @@ export class TeamService {
   }
 
   async removeUserFromTeam(uid: string, code: string, eventId: string) {
-    const teamRef = doc(this.firestore, `teams/${code}`);
+    const teamRef = doc(this.firestore, this.teamDocId(eventId, code));
     const userRef = doc(this.firestore, `users/${uid}`);
     // inat_user_id lives on userData/{uid}, not users/{uid}. The Firestore
     // rules for teams.update require an exact arrayRemove (size -1) of both
@@ -137,6 +146,11 @@ export class TeamService {
     // the same place the rule reads it from (userDataDoc()).
     const userDataRef = doc(this.firestore, `userData/${uid}`);
 
+    // Team-doc cleanup is best-effort: a failure here (stale code pointing at
+    // a non-existent doc, rule denial, etc.) must NOT block clearing the
+    // user-side membership pointer below, otherwise the user appears stuck in
+    // a team they've already left. The onTeamMembersChanged Cloud Function
+    // sweeps any orphan team docs once their members array empties.
     try {
       const userDataSnap = await getDoc(userDataRef);
       const inatId = userDataSnap.exists() ? (userDataSnap.data() as any).inat_user_id : undefined;
@@ -156,8 +170,7 @@ export class TeamService {
         }
       }
     } catch (err) {
-      console.error('[removeUserFromTeam] teams/{code} update failed', { uid, code, err });
-      throw err;
+      console.warn('[removeUserFromTeam] teams/{code} update failed; continuing to clear user-side membership', { uid, code, err });
     }
 
     try {

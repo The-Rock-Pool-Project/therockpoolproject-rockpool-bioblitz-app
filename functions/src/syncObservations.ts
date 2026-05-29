@@ -186,7 +186,12 @@ async function fetchRecentEvents(): Promise<SyncEvent[]> {
     const { startsAt, endsAt } = deriveDates(rule.project.rule_preferences);
     if (!startsAt) continue;
     const start = new Date(startsAt);
-    if (start < fourDaysAgo || start > now) continue;
+    // Sync any event that is currently live or ended within the recent window.
+    // Filtering on start alone misses long-running test events whose d1 is
+    // weeks ago but whose d2 is still in the future — those need to keep
+    // syncing while observations are being added.
+    const end = endsAt ? new Date(endsAt) : new Date(start.getTime() + EVENT_DURATION_MS);
+    if (end < fourDaysAgo || start > now) continue;
     events.push({
       slug: rule.project.slug,
       inatProjectId: String(rule.project.id),

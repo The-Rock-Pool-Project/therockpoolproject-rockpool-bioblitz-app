@@ -214,7 +214,7 @@ service cloud.firestore {
         && request.resource.data.actualScore == 0
         && request.resource.data.keys().hasAll(['teamId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt'])
         && request.resource.data.keys().hasOnly(['teamId', 'eventId', 'observationCount', 'potentialScore', 'actualScore', 'createdAt', 'updatedAt'])
-        && get(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.creator == request.auth.uid
+        && get(/databases/$(database)/documents/teams/$(request.resource.data.eventId + "_" + request.resource.data.teamId)).data.creator == request.auth.uid
         && request.resource.data.eventId is string;
       allow update: if false;
       allow delete: if false;

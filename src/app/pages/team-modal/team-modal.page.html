@@ -60,9 +60,12 @@
       <ion-label>Join Code</ion-label>
       <ion-input
         [(ngModel)]="joinCode"
-        placeholder="Enter code"
+        placeholder="0000"
         fill="outline"
         mode="md"
+        type="tel"
+        inputmode="numeric"
+        maxlength="4"
       ></ion-input>
     </div>
   </ng-container>

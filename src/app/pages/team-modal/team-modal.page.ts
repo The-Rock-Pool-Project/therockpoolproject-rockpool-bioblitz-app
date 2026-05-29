@@ -2,7 +2,6 @@ import { Component, Input, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
 import { AuthService } from 'src/app/services/auth/auth.service';
-import { wordlist } from 'src/assets/data/wordlist';
 import { TeamService } from 'src/app/services/team/team.service';
 import { UserService } from 'src/app/services/user/user.service';
 
@@ -131,7 +130,7 @@ export class TeamModalPage {
         return;
       }
 
-      const joinCodeClean = this.joinCode.toLowerCase();
+      const joinCodeClean = this.joinCode.trim();
       const exists = await this.teamService.teamExists(joinCodeClean, this.eventId);
       if (!exists) {
         await this.showError('That join code cannot be found for this event. Please try again.');
@@ -147,7 +146,8 @@ export class TeamModalPage {
       await this.teamService.addUserToTeam(
         uid,
         this.userService.userData.inat_user_id,
-        joinCodeClean
+        joinCodeClean,
+        this.eventId
       );
       await this.userService.addToTeam(joinCodeClean, this.eventId, uid);
       this.teamService.loadUserTeam(uid, this.eventId);
@@ -193,15 +193,12 @@ export class TeamModalPage {
   }
 
   async generateUniqueJoinCode(): Promise<string> {
-    let attempts = 0;
-    while (attempts < 10) {
-      const word1 = wordlist[Math.floor(Math.random() * wordlist.length)];
-      const word2 = wordlist[Math.floor(Math.random() * wordlist.length)];
-      const code = `${word1}-${word2}`.toLowerCase();
-
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      const code = String(buf[0] % 10000).padStart(4, '0');
       const duplicate = await this.teamService.teamExists(code, this.eventId);
       if (!duplicate) return code;
-      attempts++;
     }
     throw new Error('Failed to generate a unique join code after 10 attempts');
   }

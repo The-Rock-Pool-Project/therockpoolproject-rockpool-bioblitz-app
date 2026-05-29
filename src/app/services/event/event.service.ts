@@ -38,6 +38,11 @@ export class EventService {
   public isMember: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private memberSub?: Subscription;
 
+  public clearEventCache(): void {
+    this.events = [];
+    this.currentEvent = null;
+  }
+
   public async getEvents(): Promise<AppEvent[]> {
     if (this.events.length) return this.events;
 

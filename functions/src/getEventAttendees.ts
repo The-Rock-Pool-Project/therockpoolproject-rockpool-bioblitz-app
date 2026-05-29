@@ -100,12 +100,17 @@ export const getEventAttendees = onCall(
 
     const teamByUid = new Map<string, { code: string; teamName: string }>();
     const teamsWithParticipants = new Set<string>();
+    // Doc id is `${eventId}_${code}` so the bare 4-digit code surfaces to
+    // clients (callers compare against `users/{uid}.teams[eventId]` which
+    // stores the bare code).
+    const teamPrefix = `${slug}_`;
     for (const teamDoc of teamsSnap.docs) {
       const data = teamDoc.data();
       const teamMembers: string[] = Array.isArray(data.members) ? data.members : [];
+      const bareCode = teamDoc.id.startsWith(teamPrefix) ? teamDoc.id.slice(teamPrefix.length) : teamDoc.id;
       for (const uid of teamMembers) {
         if (participants[uid]) {
-          teamByUid.set(uid, { code: teamDoc.id, teamName: data.teamName ?? "Unknown team" });
+          teamByUid.set(uid, { code: bareCode, teamName: data.teamName ?? "Unknown team" });
           teamsWithParticipants.add(teamDoc.id);
         }
       }
