@@ -21,6 +21,7 @@ module.exports = {
     "/lib/**/*", // Ignore built files.
     "/generated/**/*", // Ignore generated files.
     "/test/**/*", // Ignore rules test files (not part of deploy build).
+    "/src/scoring/**/*", // Vendored copy of shared/scoring-engine; lint at the source.
   ],
   plugins: [
     "@typescript-eslint",

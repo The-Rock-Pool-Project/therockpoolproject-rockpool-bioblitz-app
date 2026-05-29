@@ -3,8 +3,15 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
-import * as ukScores from "./assets/uk_score.json";
+import rarityDataset from "./assets/rarity_scores.json";
 import { Observation, Response } from "./models/inat";
+import {
+  loadDatasetFromFile,
+  scoreObservations,
+  RawObservation,
+  ScoringDataset,
+  DatasetFile,
+} from "./scoring";
 import {
   getMetrics,
   inatFetch,
@@ -29,8 +36,45 @@ const IDLE_POLL_INTERVAL_MS = 5 * 60 * 1000;
 const FULL_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
 
 type Team = { teamId: string; members: string[]};
-// Types
-type UkScoreRow = { id: number; ukCount: number; [key: string]: unknown };
+
+/**
+ * Module-scoped scoring dataset. Loaded once per cold start from the bundled
+ * `rarity_scores.json` (datasetVersion `rarity_scores2.1.1`). Used for both
+ * per-observation point lookup and the R-faithful per-user/per-team
+ * aggregation in `recalculateStatsForEvent`. The same lookup is also used to
+ * resolve community-taxon ancestry without an extra iNat fetch.
+ */
+const DATASET: ScoringDataset = loadDatasetFromFile(rarityDataset as DatasetFile);
+
+/**
+ * Per-taxon ancestry index built off the bundled dataset. Used to populate
+ * `communityTaxonAncestry` on observation docs at write time, so the verified
+ * branch of the scoring engine can leaf-prune on the community taxon without
+ * needing a follow-up `/v1/taxa/<id>` round-trip. Taxa missing from the
+ * dataset resolve to null — the engine treats that as exclude-from-verified.
+ */
+const ANCESTRY_BY_TAXON: Map<number, string> = (() => {
+  const m = new Map<number, string>();
+  for (const row of (rarityDataset as DatasetFile).rows) {
+    if (typeof row.taxonId === "number" && typeof row.ancestry === "string") {
+      m.set(row.taxonId, row.ancestry);
+    }
+  }
+  return m;
+})();
+
+/**
+ * Resolve the rarity-points value for a single taxon ID. Mirrors the
+ * dataset's `lookup` map with the documented `fallbackUnknown` (200) when
+ * the taxon isn't present.
+ *
+ * @param {number | null | undefined} taxonId iNat taxon ID
+ * @return {number} points in the 1-100 range, or `fallbackUnknown` (200)
+ */
+function pointsForTaxon(taxonId: number | null | undefined): number {
+  if (taxonId == null) return DATASET.fallbackUnknown;
+  return DATASET.lookup.get(taxonId) ?? DATASET.fallbackUnknown;
+}
 
 // Subset of AppEvent that the sync pipeline needs. Sourced from iNat's
 // umbrella project — see fetchRecentEvents below.
@@ -75,43 +119,6 @@ interface INatUmbrella {
   project_observation_rules?: INatProjectRule[];
 }
 
-
-// Helper functions
-/**
- * Retrieves the UK observation count for a given taxon ID.
- * @param {number} taxonId - The taxon identifier
- * @return {number} The UK observation count for the taxon
- */
-function getUkCount(taxonId: number): number {
-  const mod = ukScores as { default?: UkScoreRow[] } | UkScoreRow[];
-  const ukScoreArray: UkScoreRow[] = Array.isArray(mod) ?
-    mod :
-    (mod.default ?? []);
-  const found = ukScoreArray.find((row) => row.id === taxonId);
-  return found?.ukCount ?? 0;
-}
-
-/**
- * Calculates the score based on observation count using predefined ranges.
- * @param {number} observationsCount - The number of observations
- * @return {number} The calculated score (1-10)
- */
-function calculateScore(observationsCount: number): number {
-  const scoreRanges = [
-    { min: 1, max: 1, score: 10 },
-    { min: 2, max: 2, score: 9 },
-    { min: 3, max: 3, score: 8 },
-    { min: 4, max: 4, score: 7 },
-    { min: 5, max: 6, score: 6 },
-    { min: 7, max: 12, score: 5 },
-    { min: 13, max: 29, score: 4 },
-    { min: 30, max: 84, score: 3 },
-    { min: 85, max: 357, score: 2 },
-    { min: 358, max: Infinity, score: 1 },
-  ];
-  const found = scoreRanges.find((r) => observationsCount >= r.min && observationsCount <= r.max);
-  return found ? found.score : 1;
-}
 
 /**
  * Read a single rule_preferences value as a string.
@@ -381,15 +388,29 @@ async function processEventObservations(
 
     const existing = existingObsMap.get(id);
     const taxonId = obs.taxon?.id ?? null;
-    const ukCount = taxonId ? getUkCount(taxonId) : 0;
-    const score = calculateScore(ukCount);
+    // Per-obs `score` is informational only — the league table aggregation
+    // re-scores everything via the engine in `recalculateStatsForEvent`. We
+    // still surface the per-taxon points (1-100, with the dataset fallback
+    // of 200 for taxa outside `rarity_scores.json`) so observation cards
+    // can show a sensible value without re-loading the dataset client-side.
+    const score = pointsForTaxon(taxonId);
     const actualScore: number | null = obs.quality_grade === "research" ? score : null;
     const photo = obs.taxon && obs.taxon.default_photo && obs.taxon.default_photo.license_code ? obs.taxon.default_photo.medium_url : null;
+    const communityTaxonId: number | null =
+      typeof (obs as { community_taxon_id?: number }).community_taxon_id === "number" ?
+        (obs as { community_taxon_id?: number }).community_taxon_id ?? null :
+        null;
+    const communityTaxonAncestry: string | null = communityTaxonId != null ?
+      (ANCESTRY_BY_TAXON.get(communityTaxonId) ?? null) :
+      null;
 
     const updates = {
       eventId: slug,
       userId,
       taxonId,
+      taxonAncestry: obs.taxon?.ancestry ?? "",
+      communityTaxonId,
+      communityTaxonAncestry,
       name: obs.taxon?.preferred_common_name ?? obs.taxon?.name ?? "unknown",
       scientificName: obs.taxon?.name ?? null,
       imageUrl: obs.photos[0]?.url.replace("square", "medium") ?? null,
@@ -407,12 +428,18 @@ async function processEventObservations(
 
     const ref = db.collection("observations").doc(id);
     if (existing) {
-      // Only update if the observation has actually changed
+      // Only update if the observation has actually changed. Includes the
+      // engine-input fields (`taxonAncestry`, `communityTaxonId`,
+      // `communityTaxonAncestry`) so legacy obs docs that lack them get
+      // backfilled the first time `processEventObservations` rewrites them.
       const existingData = existing.data();
       const hasChanged = !existingData ||
         existingData.updatedAt !== obs.updated_at ||
         existingData.score !== score ||
-        existingData.actualScore !== actualScore;
+        existingData.actualScore !== actualScore ||
+        existingData.taxonAncestry !== updates.taxonAncestry ||
+        (existingData.communityTaxonId ?? null) !== communityTaxonId ||
+        (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry;
 
       if (hasChanged) {
         batch.update(ref, updates);
@@ -492,7 +519,10 @@ async function recalculateStatsForEvent(
     team.members.forEach((member) => allUserIds.add(member));
   });
 
-  // Initialize aggregation objects
+  // Initialize aggregation objects. potentialScore/actualScore come from the
+  // engine's `total`/`verified` branches; observationCount stays as the raw
+  // count of obs the user/team recorded (engine output also exposes a
+  // post-prune kept count, but the UI assumes raw count today).
   const userAgg: Record<string, { observationCount: number; potentialScore: number; actualScore: number }> = {};
   const teamAgg: Record<string, { observationCount: number; potentialScore: number; actualScore: number }> = {};
   const creatureAgg: Record<number, { commonName: string; latinName: string; imageUrl: string | null; count: number; score: number }> = {};
@@ -509,45 +539,82 @@ async function recalculateStatsForEvent(
   // Track which taxon IDs are present in current observations
   const currentTaxonIds = new Set<number>();
 
-  // Aggregate data from all observations
+  // Per-obs taxon metadata kept aside so per-creature aggregation can use the
+  // same name/image that was on the source observation (engine output doesn't
+  // carry those — they're display-only fields).
+  const taxonMeta = new Map<number, { commonName: string; latinName: string; imageUrl: string | null }>();
+
+  // Historical observations may carry a prefixed teamId
+  // (`${eventId}_${code}`) from before the team-doc-id prefix-strip fix.
+  // Normalise once here so every downstream consumer (raw-count loop,
+  // engine input, perTaxon mapping) sees the bare code.
+  const obsTeamPrefix = `${eventId}_`;
+  const normaliseTeamId = (raw: unknown): string | null => {
+    if (typeof raw !== "string" || raw.length === 0) return null;
+    return raw.startsWith(obsTeamPrefix) ? raw.slice(obsTeamPrefix.length) : raw;
+  };
+
+  // Engine input + raw-count pass over the observations.
+  const rawObservations: RawObservation[] = [];
   for (const doc of allObsSnap.docs) {
     const obs = doc.data();
+    const teamKey = normaliseTeamId(obs.teamId);
 
-    // Per-user aggregation
     userAgg[obs.userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
     userAgg[obs.userId].observationCount++;
-    userAgg[obs.userId].potentialScore += obs.score || 0;
-    userAgg[obs.userId].actualScore += obs.actualScore || 0;
 
-    // Per-team aggregation (if team exists). Historical observations may
-    // carry a prefixed teamId (`${eventId}_${code}`) from before the
-    // prefix-strip fix; normalise here so the aggregation key matches the
-    // bare code used everywhere else.
-    if (obs.teamId) {
-      const obsTeamPrefix = `${eventId}_`;
-      const teamKey = obs.teamId.startsWith(obsTeamPrefix) ?
-        obs.teamId.slice(obsTeamPrefix.length) :
-        obs.teamId;
+    if (teamKey) {
       teamAgg[teamKey] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
       teamAgg[teamKey].observationCount++;
-      teamAgg[teamKey].potentialScore += obs.score || 0;
-      teamAgg[teamKey].actualScore += obs.actualScore || 0;
     }
 
-    // Per-creature aggregation
     const taxonId = obs.taxonId as number;
     if (taxonId) {
       currentTaxonIds.add(taxonId);
-      creatureAgg[taxonId] ??= {
-        commonName: obs.name,
-        latinName: obs.scientificName,
-        imageUrl: obs.taxonImg || null,
-        count: 0,
-        score: 0,
-      };
-      creatureAgg[taxonId].count++;
-      creatureAgg[taxonId].score = obs.score || 0;
+      if (!taxonMeta.has(taxonId)) {
+        taxonMeta.set(taxonId, {
+          commonName: obs.name,
+          latinName: obs.scientificName,
+          imageUrl: obs.taxonImg || null,
+        });
+      }
     }
+
+    rawObservations.push({
+      id: doc.id,
+      userId: obs.userId,
+      teamId: teamKey,
+      taxonId: taxonId,
+      taxonAncestry: typeof obs.taxonAncestry === "string" ? obs.taxonAncestry : "",
+      communityTaxonId: typeof obs.communityTaxonId === "number" ? obs.communityTaxonId : null,
+      communityTaxonAncestry: typeof obs.communityTaxonAncestry === "string" ? obs.communityTaxonAncestry : null,
+      observedAt: typeof obs.timestamp === "string" ? obs.timestamp : new Date(0).toISOString(),
+    });
+  }
+
+  // R-faithful aggregation: leaf prune + dedup per user, then re-run per team
+  // across the union of its members' observations. `total` populates
+  // potentialScore; `verified` populates actualScore.
+  const scoringResult = scoreObservations(rawObservations, DATASET);
+  for (const [userId, breakdown] of scoringResult.perUser) {
+    userAgg[userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
+    userAgg[userId].potentialScore = breakdown.total;
+    userAgg[userId].actualScore = breakdown.verified;
+  }
+  for (const [teamId, breakdown] of scoringResult.perTeam) {
+    teamAgg[teamId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
+    teamAgg[teamId].potentialScore = breakdown.total;
+    teamAgg[teamId].actualScore = breakdown.verified;
+  }
+  for (const [taxonId, agg] of scoringResult.perTaxon) {
+    const meta = taxonMeta.get(taxonId) ?? { commonName: "unknown", latinName: "", imageUrl: null };
+    creatureAgg[taxonId] = {
+      commonName: meta.commonName,
+      latinName: meta.latinName,
+      imageUrl: meta.imageUrl,
+      count: agg.count,
+      score: agg.points,
+    };
   }
 
   // Update stats in batches
