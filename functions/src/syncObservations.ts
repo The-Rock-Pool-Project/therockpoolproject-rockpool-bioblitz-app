@@ -309,11 +309,17 @@ async function getEventTeamsWithMembers(
     .select("members")
     .get();
 
+  // Team docs are stored at `teams/${eventId}_${code}` for cross-event
+  // collision safety, but the client (and the observation/teamStats records
+  // it reads) keys off the bare 4-digit code. Strip the prefix here so every
+  // downstream consumer sees the same id.
+  const prefix = `${eventId}_`;
   existingObsSnap.forEach((doc) => {
     const members = doc.data().members;
     if (members.length) {
+      const bareId = doc.id.startsWith(prefix) ? doc.id.slice(prefix.length) : doc.id;
       const team: Team = {
-        teamId: doc.id,
+        teamId: bareId,
         members: doc.data().members,
       };
       teams.push(team);
@@ -513,12 +519,19 @@ async function recalculateStatsForEvent(
     userAgg[obs.userId].potentialScore += obs.score || 0;
     userAgg[obs.userId].actualScore += obs.actualScore || 0;
 
-    // Per-team aggregation (if team exists)
+    // Per-team aggregation (if team exists). Historical observations may
+    // carry a prefixed teamId (`${eventId}_${code}`) from before the
+    // prefix-strip fix; normalise here so the aggregation key matches the
+    // bare code used everywhere else.
     if (obs.teamId) {
-      teamAgg[obs.teamId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
-      teamAgg[obs.teamId].observationCount++;
-      teamAgg[obs.teamId].potentialScore += obs.score || 0;
-      teamAgg[obs.teamId].actualScore += obs.actualScore || 0;
+      const obsTeamPrefix = `${eventId}_`;
+      const teamKey = obs.teamId.startsWith(obsTeamPrefix) ?
+        obs.teamId.slice(obsTeamPrefix.length) :
+        obs.teamId;
+      teamAgg[teamKey] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
+      teamAgg[teamKey].observationCount++;
+      teamAgg[teamKey].potentialScore += obs.score || 0;
+      teamAgg[teamKey].actualScore += obs.actualScore || 0;
     }
 
     // Per-creature aggregation
