@@ -192,6 +192,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // syncObservations community-taxon ancestry cache — populated server-side
+    // by Admin SDK fetches against iNat's `/v1/taxa/<id>` endpoint. No client
+    // access.
+    match /taxonAncestry/{taxonId} {
+      allow read, write: if false;
+    }
+
     match /userStats/{docId} {
       allow read: if isAuthed();
       allow create: if isAuthed()

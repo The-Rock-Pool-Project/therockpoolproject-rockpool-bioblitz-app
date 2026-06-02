@@ -76,6 +76,129 @@ function pointsForTaxon(taxonId: number | null | undefined): number {
   return DATASET.lookup.get(taxonId) ?? DATASET.fallbackUnknown;
 }
 
+/** Firestore collection caching community-taxon ancestry strings fetched
+ *  live from iNat for taxa outside the bundled rarity dataset. */
+const TAXON_ANCESTRY_COLLECTION = "taxonAncestry";
+/** iNat's `/v1/taxa/<id1>,<id2>,...` batch endpoint accepts up to 30 ids. */
+const INAT_TAXA_BATCH_SIZE = 30;
+
+interface INatTaxonAncestryResponse {
+  results?: Array<{ id: number; ancestor_ids?: number[]; ancestry?: string }>;
+}
+
+/**
+ * Fetch community-taxon ancestry strings from iNat in batches. Used as the
+ * last-resort source when a community_taxon_id isn't in either the bundled
+ * rarity dataset or the persisted Firestore cache. Each chunk is at most
+ * INAT_TAXA_BATCH_SIZE ids. Failures are logged but never thrown — unresolved
+ * taxa simply don't appear in the returned map.
+ *
+ * @param {number[]} ids unique iNat taxon ids to resolve
+ * @return {Promise<Map<number, string>>} ancestry-by-id, slash-separated
+ */
+async function fetchTaxonAncestriesFromINat(ids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (ids.length === 0) return out;
+  for (let i = 0; i < ids.length; i += INAT_TAXA_BATCH_SIZE) {
+    const chunk = ids.slice(i, i + INAT_TAXA_BATCH_SIZE);
+    const url = `${INAT_API}/taxa/${chunk.join(",")}`;
+    try {
+      const { res } = await inatFetch(url);
+      if (!res.ok) {
+        logger.warn(`[syncObservations] /v1/taxa HTTP ${res.status} for ${chunk.length} ids`);
+        continue;
+      }
+      const body = (await res.json()) as INatTaxonAncestryResponse;
+      for (const t of body.results ?? []) {
+        if (typeof t.id !== "number") continue;
+        // iNat returns either `ancestor_ids: number[]` (most useful) or, in
+        // some endpoint variants, a slash-joined `ancestry: string`. Prefer
+        // the array form; fall back to the string.
+        if (Array.isArray(t.ancestor_ids) && t.ancestor_ids.length > 0) {
+          out.set(t.id, t.ancestor_ids.join("/"));
+        } else if (typeof t.ancestry === "string" && t.ancestry.length > 0) {
+          out.set(t.id, t.ancestry);
+        }
+      }
+    } catch (err) {
+      logger.warn(`[syncObservations] fetchTaxonAncestriesFromINat error for chunk starting ${chunk[0]}`, err);
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolve community-taxon ancestry strings for a set of ids using a 3-tier
+ * lookup chain: bundled rarity dataset → Firestore cache (`taxonAncestry/`)
+ * → live iNat fetch. Live-fetched ancestries are written back to the cache
+ * so subsequent sync ticks short-circuit on them.
+ *
+ * R-Shiny scoring depends on the verified branch knowing every obs's
+ * community-taxon ancestry to leaf-prune correctly. Returning `null` for an
+ * unresolved taxon means the engine will skip that obs in the verified
+ * branch, which can hide score from the league table — flagged in Cloud Logs.
+ *
+ * @param {FirebaseFirestore.Firestore} db Firestore instance
+ * @param {number[]} ids unique community-taxon ids referenced by this sync
+ *   batch
+ * @return {Promise<Map<number, string>>} ancestry-by-id (subset of `ids`
+ *   that were resolved; missing ids weren't found anywhere)
+ */
+async function resolveCommunityAncestries(
+  db: FirebaseFirestore.Firestore,
+  ids: number[],
+): Promise<Map<number, string>> {
+  const resolved = new Map<number, string>();
+  if (ids.length === 0) return resolved;
+
+  // Tier 1 — bundled dataset.
+  const stillMissing: number[] = [];
+  for (const id of ids) {
+    const fromDataset = ANCESTRY_BY_TAXON.get(id);
+    if (fromDataset) {
+      resolved.set(id, fromDataset);
+    } else {
+      stillMissing.push(id);
+    }
+  }
+  if (stillMissing.length === 0) return resolved;
+
+  // Tier 2 — Firestore cache.
+  const refs = stillMissing.map((id) => db.collection(TAXON_ANCESTRY_COLLECTION).doc(String(id)));
+  const snaps = await db.getAll(...refs);
+  const uncached: number[] = [];
+  snaps.forEach((snap, idx) => {
+    const id = stillMissing[idx];
+    const v = snap.exists ? (snap.data()?.ancestry as string | undefined) : undefined;
+    if (typeof v === "string" && v.length > 0) {
+      resolved.set(id, v);
+    } else {
+      uncached.push(id);
+    }
+  });
+  if (uncached.length === 0) return resolved;
+
+  // Tier 3 — live iNat fetch + cache write-through.
+  const live = await fetchTaxonAncestriesFromINat(uncached);
+  if (live.size > 0) {
+    const batch = db.batch();
+    for (const [id, ancestry] of live) {
+      resolved.set(id, ancestry);
+      batch.set(db.collection(TAXON_ANCESTRY_COLLECTION).doc(String(id)), { ancestry });
+    }
+    try {
+      await batch.commit();
+    } catch (err) {
+      logger.warn(`[syncObservations] taxonAncestry cache write failed for ${live.size} entries`, err);
+    }
+  }
+  const stillUnresolved = uncached.filter((id) => !resolved.has(id));
+  if (stillUnresolved.length > 0) {
+    logger.warn(`[syncObservations] could not resolve ancestry for ${stillUnresolved.length} community taxa`, { ids: stillUnresolved });
+  }
+  return resolved;
+}
+
 // Subset of AppEvent that the sync pipeline needs. Sourced from iNat's
 // umbrella project — see fetchRecentEvents below.
 type SyncEvent = {
@@ -382,6 +505,21 @@ async function processEventObservations(
 
   const obsIds = iNatObservations.map((obs) => String(obs.id));
 
+  // Resolve community-taxon ancestry up-front so each obs write can populate
+  // `communityTaxonAncestry`. Without this, taxa outside the bundled rarity
+  // dataset would set the field to null, which the scoring engine treats as
+  // "exclude from verified branch" — diverging from R-Shiny.
+  const communityTaxonIds: number[] = [];
+  const seen = new Set<number>();
+  for (const obs of iNatObservations) {
+    const ctid = (obs as { community_taxon_id?: number }).community_taxon_id;
+    if (typeof ctid === "number" && !seen.has(ctid)) {
+      seen.add(ctid);
+      communityTaxonIds.push(ctid);
+    }
+  }
+  const communityAncestry = await resolveCommunityAncestries(db, communityTaxonIds);
+
   let batch = db.batch();
   let opCount = 0;
 
@@ -425,7 +563,7 @@ async function processEventObservations(
         (obs as { community_taxon_id?: number }).community_taxon_id ?? null :
         null;
     const communityTaxonAncestry: string | null = communityTaxonId != null ?
-      (ANCESTRY_BY_TAXON.get(communityTaxonId) ?? null) :
+      (communityAncestry.get(communityTaxonId) ?? null) :
       null;
 
     const updates = {
