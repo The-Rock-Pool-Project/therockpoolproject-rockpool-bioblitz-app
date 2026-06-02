@@ -1,8 +1,8 @@
 import { Component, Input, OnInit, inject } from '@angular/core';
 import { Taxonomy } from 'src/app/models/inat';
 import { CreatureStats } from 'src/app/models/stats.model';
-import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
+import { RarityDatasetService } from 'src/app/services/rarity-dataset/rarity-dataset.service';
 
 @Component({
     selector: 'app-creature-card',
@@ -12,6 +12,7 @@ import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
 })
 export class CreatureCardComponent implements OnInit {
   private ukScoreService = inject(UkScoreService);
+  private rarityDataset = inject(RarityDatasetService);
 
   @Input() public creature: any | null = null;
   public type: string = 'taxonomy';
@@ -31,7 +32,9 @@ export class CreatureCardComponent implements OnInit {
   }
 
   /**
-   * Returns the UK-based score for this creature.
+   * Rarity points for this creature, on the 1-100 scale from
+   * `rarity_scores.json`. Falls back to 200 for taxa outside the dataset,
+   * mirroring the cloud-function aggregation.
    */
   get ukScore(): number {
     if (!this.creature) return 0;
@@ -40,14 +43,10 @@ export class CreatureCardComponent implements OnInit {
       return this.creature.score ?? 0;
     }
 
-    const taxonId = this.creature.id;
-    return calculateScore(this.ukScoreService.getUkCount(taxonId) ?? 0);
+    return this.rarityDataset.pointsForTaxon(this.creature.id);
   }
   get inatUrl(): string | null {
     const taxonId = this.type === 'stats' ? this.creature?.taxonId : this.creature?.id;
     return taxonId ? `https://www.inaturalist.org/taxa/${taxonId}` : null;
   }
-
-
-  protected readonly calculateScore = calculateScore;
 }

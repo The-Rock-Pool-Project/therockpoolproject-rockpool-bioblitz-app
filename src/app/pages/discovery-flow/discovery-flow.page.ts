@@ -4,8 +4,8 @@ import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { AnimalMatch } from 'src/app/models/animal-match.model';
 import { CATEGORIES, TAXON_IDS } from 'src/app/constants/taxa.constants';
-import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
+import { RarityDatasetService } from 'src/app/services/rarity-dataset/rarity-dataset.service';
 
 import * as ExifReader from 'exifreader';
 import { EventService } from 'src/app/services/event/event.service';
@@ -22,6 +22,7 @@ import { OfflineQueueService } from 'src/app/services/offline-queue/offline-queu
 })
 export class DiscoveryFlowPage {
   private ukScoreService = inject(UkScoreService);
+  private rarityDataset = inject(RarityDatasetService);
   private modalCtrl = inject(ModalController);
   private inatDataService = inject(InatDataService);
   private authService = inject(AuthService);
@@ -51,7 +52,11 @@ export class DiscoveryFlowPage {
   searchQuery = '';
 
   categories = [...CATEGORIES, { name: 'Other', taxonIds: [], img: 'taxonomy-other.svg' }];
-  protected calculateScore = calculateScore;
+
+  /** Rarity points for a candidate taxon — used by the template. */
+  protected pointsForTaxon(taxonId: number | null | undefined): number {
+    return this.rarityDataset.pointsForTaxon(taxonId ?? null);
+  }
 
   visionError: string | null = null;
 

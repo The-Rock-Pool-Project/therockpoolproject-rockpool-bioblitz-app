@@ -70,6 +70,22 @@ function findRulePref(prefs: INatRulePreference[] | undefined, field: string): s
 }
 
 /**
+ * Resolve a date-or-datetime string to an end-of-day ISO timestamp when the
+ * input is date-only (`YYYY-MM-DD`). A string that already carries a time
+ * component is parsed as-is.
+ *
+ * @param {string} v iNat rule_preference value
+ * @return {string} ISO timestamp for the event-window end
+ */
+function endOfDayIfDateOnly(v: string): string {
+  const trimmed = v.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T23:59:59Z`).toISOString();
+  }
+  return new Date(trimmed).toISOString();
+}
+
+/**
  * Map iNat rule_preferences date fields to ISO start/end strings.
  * Two schemas in use:
  *   - d1/d2: ISO timestamp range (most events) — used directly
@@ -82,7 +98,14 @@ function deriveDates(prefs: INatRulePreference[] | undefined): { startsAt: strin
   const d1 = findRulePref(prefs, "d1");
   const d2 = findRulePref(prefs, "d2");
   if (d1) {
-    return { startsAt: new Date(d1).toISOString(), endsAt: d2 ? new Date(d2).toISOString() : undefined };
+    return {
+      startsAt: new Date(d1).toISOString(),
+      // Bare-date d2 values (e.g. "2026-05-31") need padding to end-of-day,
+      // otherwise `new Date(...)` parses as midnight UTC and trims the final
+      // calendar day off the event window — diverging from the iNat project
+      // page. Same fix lives in syncObservations.ts:endOfDayIfDateOnly.
+      endsAt: d2 ? endOfDayIfDateOnly(d2) : undefined,
+    };
   }
   const observedOn = findRulePref(prefs, "observed_on");
   if (observedOn) {

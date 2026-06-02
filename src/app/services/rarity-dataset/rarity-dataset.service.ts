@@ -69,4 +69,20 @@ export class RarityDatasetService {
   getRow(taxonId: number): DatasetRow | null {
     return this.rowsById?.get(taxonId) ?? null;
   }
+
+  /**
+   * Synchronous rarity-points lookup. Mirrors `pointsForTaxon` in
+   * `functions/src/syncObservations.ts` so the per-observation client display
+   * matches the league-table aggregation.
+   *
+   * Returns `0` if the dataset hasn't finished loading yet — callers should
+   * trigger `load()` at bootstrap (done in `AppComponent`) so cards render
+   * with real values. Returns `fallbackUnknown` (200) for taxa outside the
+   * dataset.
+   */
+  pointsForTaxon(taxonId: number | null | undefined): number {
+    const ds = this.cached;
+    if (!ds || taxonId == null) return 0;
+    return ds.lookup.get(taxonId) ?? ds.fallbackUnknown;
+  }
 }

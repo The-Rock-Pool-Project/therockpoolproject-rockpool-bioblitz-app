@@ -17,8 +17,8 @@ import {
   collectionData,
   orderBy
 } from '@angular/fire/firestore';
-import { calculateScore } from 'src/app/utils/scoring.utils';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
+import { RarityDatasetService } from 'src/app/services/rarity-dataset/rarity-dataset.service';
 import { Observation, ResultWrap, Taxonomy } from 'src/app/models/inat';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
 import { InatAuthService } from '../inat-auth/inat-auth.service';
@@ -33,6 +33,7 @@ export class InatDataService {
   private authService = inject(AuthService);
   private inatAuthService = inject(InatAuthService);
   private ukScoreService = inject(UkScoreService);
+  private rarityDataset = inject(RarityDatasetService);
 
 
   /**
@@ -93,7 +94,7 @@ export class InatDataService {
     return results.map((obs: Observation) => {
       const taxon = obs.taxon || {};
       const imageUrl = obs.photos[0]?.url;
-      const ukCount = this.ukScoreService.getUkCount(taxon.id) ?? 0;
+      const points = this.rarityDataset.pointsForTaxon(taxon.id ?? null);
 
       return {
         id: obs.id,
@@ -101,8 +102,8 @@ export class InatDataService {
         userId: obs.user.login,
         name: taxon.preferred_common_name || taxon.name || 'Unknown',
         scientificName: taxon.name || 'Unknown',
-        score: calculateScore(ukCount),
-        actualScore: obs.quality_grade == 'research' ? calculateScore(ukCount) : null,
+        score: points,
+        actualScore: obs.quality_grade == 'research' ? points : null,
         status: obs.quality_grade || 'casual',
         imageUrl,
         inatUrl: obs.uri,
@@ -310,8 +311,7 @@ export class InatDataService {
   ) {
     const observationRef = doc(this.firestore, `observations/${observation.id}`);
 
-    const ukCount = this.ukScoreService.getUkCount(observation.taxon.id) ?? 0;
-    const score = calculateScore(ukCount);
+    const score = this.rarityDataset.pointsForTaxon(observation.taxon.id ?? null);
 
     const data: FirebaseObservation = {
       id: observation.id,

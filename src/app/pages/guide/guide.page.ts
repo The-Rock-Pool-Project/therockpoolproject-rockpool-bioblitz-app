@@ -9,7 +9,6 @@ import {
   GUIDE_TAXON_IDS
 } from 'src/app/constants/taxa.constants';
 import { Taxonomy } from 'src/app/models/inat';
-import { calculateScore } from 'src/app/utils/scoring.utils';
 
 @Component({
     selector: 'app-guide',
@@ -114,5 +113,4 @@ export class GuidePage implements OnInit, AfterViewInit {
     }, 500);
   }
 
-  protected readonly calculateScore = calculateScore;
 }

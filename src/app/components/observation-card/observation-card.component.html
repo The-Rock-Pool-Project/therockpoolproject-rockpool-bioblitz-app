@@ -9,7 +9,7 @@
   </div>
   <app-points-circle
     *ngIf="observation && !verify"
-    [score]="calculateScore(ukCount)"
+    [score]="score"
     slot="end">
   </app-points-circle>
   <ion-button *ngIf="verify && !observation?.actualScore" slot="end" shape="round" color="tertiary" (click)="openInat()">Verify<ion-icon name="arrow-forward"></ion-icon></ion-button>
