@@ -170,11 +170,15 @@ export class EventInfoPage implements OnInit, OnDestroy {
     }
     const remaining = end.getTime() - now.getTime();
     if (remaining <= 0) {
-      this.timerDisplay = '0';
+      this.timerDisplay = '0 mins';
       return;
     }
-    const mins = Math.ceil(remaining / 60000);
-    this.timerDisplay = String(mins);
+    const totalMins = Math.ceil(remaining / 60000);
+    const hours = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    this.timerDisplay = hours > 0 ?
+      `${hours} hrs ${String(mins).padStart(2, '0')} mins` :
+      `${mins} mins`;
   }
 
   /** Fetches the participant's iNaturalist profile for the welcome message. */

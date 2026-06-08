@@ -53,8 +53,8 @@
       <div class="event-timer ion-text-center">
         <h1>{{ timerDisplay }}</h1>
         <span *ngIf="timerDisplay === 'Not started'">Blitz starting at {{ start | date:'HH:mm' }}</span>
-        <span *ngIf="timerDisplay === '0'">Time's up!</span>
-        <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '0' && timerDisplay !== 'Not scheduled'">Minutes remaining</span>
+        <span *ngIf="timerDisplay === '0 mins'">Time's up!</span>
+        <span *ngIf="timerDisplay !== 'Not started' && timerDisplay !== '0 mins' && timerDisplay !== 'Not scheduled'">Time remaining</span>
       </div>
     </div>
 
