@@ -1,6 +1,4 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { ModalController } from '@ionic/angular';
-import { DiscoveryFlowPage } from '../discovery-flow/discovery-flow.page';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { ActivatedRoute } from '@angular/router';
@@ -23,7 +21,6 @@ interface ObservationGroup {
     standalone: false
 })
 export class ObservationsPage implements OnInit, OnDestroy {
-  private modalCtrl = inject(ModalController);
   private eventService = inject(EventService);
   private teamService = inject(TeamService);
   private route = inject(ActivatedRoute);
@@ -116,31 +113,17 @@ export class ObservationsPage implements OnInit, OnDestroy {
     }
   }
 
-  openINatApp() {
-    const userAgent = navigator.userAgent || navigator.vendor;
-
-    if (/android/i.test(userAgent)) {
-      // Android deep link via intent
-      window.location.href =
-        'intent://observations#Intent;package=org.inaturalist.android;end;';
-    } else if (/iPad|iPhone|iPod/.test(userAgent) && typeof (window as any).MSStream === 'undefined') {
-      window.location.href = 'https://apps.apple.com/gb/app/inaturalist-classic/id421397028';
-    } else {
-      // Desktop
-      window.open('https://www.inaturalist.org/observations', '_blank');
-    }
-  }
-
-  async openDiscoveryFlow() {
-    const modal = await this.modalCtrl.create({
-      component: DiscoveryFlowPage,
-      cssClass: 'full-screen-modal',
-    });
-    await modal.present();
-
-    const { data } = await modal.onDidDismiss();
-    if (data?.completed) {
-    }
+  /**
+   * Open the iNaturalist observations page for this event's project in a new
+   * tab. Scoped to the project when we have an `inatProjectId`; falls back
+   * to the global observations page otherwise.
+   */
+  openInaturalist() {
+    const projectId = this.event?.inatProjectId;
+    const url = projectId ?
+      `https://www.inaturalist.org/observations?project_id=${projectId}` :
+      "https://www.inaturalist.org/observations";
+    window.open(url, "_blank", "noopener");
   }
 
   /**

@@ -38,7 +38,7 @@
         </ion-row>
         <ion-row>
           <ion-col>
-            <p>All points are estimates while we wait for discoveries to be validated. Only entries that reach "Research Grade" will go towards your score</p>
+            <p>Only points from the records verified by the iNaturalist community will count towards the final result.</p>
           </ion-col>
         </ion-row>
       </ion-grid>
@@ -69,28 +69,36 @@
           </ion-col>
         </ion-row>
       </ion-grid>
+      <p class="results-empty" *ngIf="teamStats.length === 0">
+        Team scores will be shown here soon as species are recorded during the BioBlitz.
+      </p>
       </div>
     </ng-container>
 
     <ng-container *ngIf="activeTab === 'blitzers'">
-      <div class="ion-padding-start ion-padding-end">
-      <ion-grid>
-        <ion-row>
-          <ion-col><app-score-head [withPotential]="withPotential"></app-score-head></ion-col>
-        </ion-row>
-        <ion-row *ngFor="let stat of userStats$ | async">
-          <ion-col>
-            <app-score-row
-              [stat]="stat"
-              [index]="stat.rank"
-              [joint]="stat.joint"
-              [withPotential]="withPotential">
-            </app-score-row>
-          </ion-col>
-        </ion-row>
+      <ng-container *ngIf="userStats$ | async as userStats">
+        <div class="ion-padding-start ion-padding-end">
+        <ion-grid>
+          <ion-row>
+            <ion-col><app-score-head [withPotential]="withPotential"></app-score-head></ion-col>
+          </ion-row>
+          <ion-row *ngFor="let stat of userStats">
+            <ion-col>
+              <app-score-row
+                [stat]="stat"
+                [index]="stat.rank"
+                [joint]="stat.joint"
+                [withPotential]="withPotential">
+              </app-score-row>
+            </ion-col>
+          </ion-row>
 
-      </ion-grid>
-      </div>
+        </ion-grid>
+        <p class="results-empty" *ngIf="userStats.length === 0">
+          Team scores will be shown here soon as species are recorded during the BioBlitz.
+        </p>
+        </div>
+      </ng-container>
     </ng-container>
 
     <ng-container *ngIf="activeTab === 'attendees'">

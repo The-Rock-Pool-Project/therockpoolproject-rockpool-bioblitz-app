@@ -22,6 +22,17 @@
     }
 }
 
+.results-empty {
+    margin: 32px 12px;
+    padding: 20px;
+    border-radius: 10px;
+    background: var(--rockpool-w2);
+    color: var(--rockpool-grey);
+    font-size: 15px;
+    line-height: 1.4;
+    text-align: center;
+}
+
 .attendees {
     padding-top: 12px;
     padding-bottom: 16px;
