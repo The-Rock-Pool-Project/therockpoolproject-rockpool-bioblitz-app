@@ -18,26 +18,26 @@
     </ion-note>
     <ion-list lines="full">
       <ion-item>
-        <ion-label position="stacked">First name</ion-label>
-        <ion-input formControlName="firstName" autocomplete="given-name" maxlength="50"></ion-input>
+        <ion-label position="stacked">First name <span class="required-mark" aria-hidden="true">*</span></ion-label>
+        <ion-input formControlName="firstName" autocomplete="given-name" maxlength="50" required></ion-input>
       </ion-item>
       <p class="field-error" *ngIf="fieldInvalid('firstName')">First name is required.</p>
 
       <ion-item>
-        <ion-label position="stacked">Last name</ion-label>
-        <ion-input formControlName="lastName" autocomplete="family-name" maxlength="50"></ion-input>
+        <ion-label position="stacked">Last name <span class="required-mark" aria-hidden="true">*</span></ion-label>
+        <ion-input formControlName="lastName" autocomplete="family-name" maxlength="50" required></ion-input>
       </ion-item>
       <p class="field-error" *ngIf="fieldInvalid('lastName')">Last name is required.</p>
 
       <ion-item>
-        <ion-label position="stacked">Postcode</ion-label>
-        <ion-input formControlName="postcode" autocomplete="postal-code" placeholder="e.g. EX1 1AA"></ion-input>
+        <ion-label position="stacked">Postcode <span class="required-mark" aria-hidden="true">*</span></ion-label>
+        <ion-input formControlName="postcode" autocomplete="postal-code" placeholder="e.g. EX1 1AA" required></ion-input>
       </ion-item>
       <p class="field-error" *ngIf="fieldInvalid('postcode')">Enter a valid UK postcode.</p>
 
       <ion-item>
-        <ion-label position="stacked">Home hub</ion-label>
-        <ion-select formControlName="hub" interface="action-sheet" [disabled]="loadingHubs || hubs.length === 0">
+        <ion-label position="stacked">Home hub <span class="required-mark" aria-hidden="true">*</span></ion-label>
+        <ion-select formControlName="hub" interface="action-sheet" [disabled]="loadingHubs || hubs.length === 0" required>
           <ion-select-option *ngFor="let h of hubs" [value]="h.id">{{ h.name }}</ion-select-option>
         </ion-select>
       </ion-item>
@@ -46,10 +46,11 @@
       <p class="field-error" *ngIf="hubsError">Failed to load hubs: {{ hubsError }}</p>
 
       <ion-item lines="none">
-        <ion-checkbox slot="start" formControlName="tncsAccepted"></ion-checkbox>
+        <ion-checkbox slot="start" formControlName="tncsAccepted" required></ion-checkbox>
         <ion-label class="ion-text-wrap">
           I agree to The Rock Pool Project's
-          <a href="https://www.therockpoolproject.co.uk/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.
+          <a href="https://www.therockpoolproject.co.uk/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>
+          <span class="required-mark" aria-hidden="true">*</span>.
         </ion-label>
       </ion-item>
     </ion-list>

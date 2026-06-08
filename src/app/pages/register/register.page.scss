@@ -2,6 +2,12 @@
   --form-error: var(--ion-color-danger, #eb445a);
 }
 
+.required-mark {
+  color: var(--form-error);
+  margin-left: 2px;
+  font-weight: 700;
+}
+
 .field-error {
   margin: 0.2rem 0 0.6rem 1rem;
   font-size: 0.85rem;
