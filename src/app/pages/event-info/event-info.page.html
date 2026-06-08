@@ -90,7 +90,7 @@
       Go to iNaturalist Project
     </ion-button>
 
-    <div class="event-description" *ngIf="event?.description" [innerHTML]="event?.description"></div>
+    <div class="event-description" *ngIf="event?.description" [innerHTML]="event?.description | linkify"></div>
 
     <ng-container *ngIf="event?.meetingPoint || event?.bring || event?.contact">
       <h3 class="subheading">Event details</h3>

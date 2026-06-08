@@ -16,6 +16,12 @@
 
 .event-description {
     margin: 0 0 20px;
+    // iNat returns the project description as plain text with `\n\n`
+    // separating paragraphs. `pre-wrap` preserves those line breaks visually
+    // without needing to munge the content. Any HTML iNat does emit (rare
+    // — admins occasionally paste rich markup) still renders through the
+    // `[innerHTML]` binding on the template.
+    white-space: pre-wrap;
 }
 
 .rolling-loader {

@@ -8,6 +8,7 @@ import { EventInfoPageRoutingModule } from './event-info-routing.module';
 
 import { EventInfoPage } from './event-info.page';
 import { TeamModalPageModule } from '../team-modal/team-modal.module';
+import { LinkifyPipeModule } from '../../pipes/linkify.module';
 
 @NgModule({
   imports: [
@@ -15,7 +16,8 @@ import { TeamModalPageModule } from '../team-modal/team-modal.module';
     FormsModule,
     IonicModule,
     EventInfoPageRoutingModule,
-    TeamModalPageModule
+    TeamModalPageModule,
+    LinkifyPipeModule
   ],
   declarations: [EventInfoPage]
 })
