@@ -1,5 +1,9 @@
 <ion-header>
-  <div class="header header--black round-box">
+  <div
+    class="header header--black round-box"
+    [class.has-image]="event?.headerImageUrl || event?.iconUrl"
+    [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
+  >
     <ion-grid>
       <ion-row>
         <ion-col>

@@ -2,23 +2,87 @@
     line-height: 1.4em;
 }
 
-.stats {
+:host ::ng-deep .header.has-image {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: var(--event-bg-image);
+        background-size: cover;
+        background-position: center;
+        filter: grayscale(100%) brightness(0.45);
+        z-index: -1;
+    }
+}
+
+// Stat bubbles — three circles laid out below the event header in a slight
+// arc, with overlapping margins and per-bubble translateY so the cluster
+// feels organic rather than evenly spaced. Sizes intentionally vary; colours
+// pulled from the Rockpool brand palette (orange / ocean / deep).
+.stat-bubbles {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
+    align-items: center;
+    padding: 24px 0 8px;
+    margin: 0 16px;
+}
+
+.stat-bubble {
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    margin-top: 8px;
+    flex-shrink: 0;
+    font-family: var(--rockpool-heading);
 
-    > div {
-        flex: 1;
+    .value {
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1;
     }
 
-    h2 {
-        margin: 0;
-        font-size: 24px;
+    .label {
+        font-size: 12px;
+        margin-top: 4px;
+        opacity: 0.95;
     }
 
-    span {
-        font-size: 13px;
+    &--teams {
+        width: 108px;
+        height: 108px;
+        background: rgba(247, 152, 36, 0.9);
+        color: var(--ion-color-dark);
+        transform: translateY(14px);
+        margin-right: -16px;
+        z-index: 2;
+    }
+
+    &--members {
+        width: 138px;
+        height: 138px;
+        background: rgba(0, 166, 251, 0.9);
+        color: var(--ion-color-light);
+        transform: translateY(-10px);
+        z-index: 1;
+
+        .value { font-size: 34px; }
+    }
+
+    &--participants {
+        width: 96px;
+        height: 96px;
+        background: rgba(77, 86, 245, 0.9);
+        color: var(--ion-color-light);
+        transform: translateY(22px);
+        margin-left: -14px;
+        z-index: 2;
+
+        .value { font-size: 24px; }
     }
 }
 

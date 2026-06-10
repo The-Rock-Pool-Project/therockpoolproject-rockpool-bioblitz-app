@@ -1,7 +1,11 @@
 
 <ion-content>
   <ion-header>
-    <div class="header header--black round-box">
+    <div
+      class="header header--black round-box"
+      [class.has-image]="event?.headerImageUrl || event?.iconUrl"
+      [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
+    >
       <ion-grid>
         <ion-row>
           <ion-col>
@@ -20,30 +24,27 @@
         </ion-row>
         <ion-row>
           <ion-col>
-            <div class="stats">
-              <div>
-                <h2>{{ teamStats.length }}</h2>
-                <span>Teams</span>
-              </div>
-              <div>
-                <h2>{{ memberCount }}</h2>
-                <span>Members</span>
-              </div>
-              <div>
-                <h2>{{ additionalParticipants }}</h2>
-                <span>Additional Participants</span>
-              </div>
-            </div>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col>
             <p>Only points from the records verified by the iNaturalist community will count towards the final result.</p>
           </ion-col>
         </ion-row>
       </ion-grid>
     </div>
   </ion-header>
+
+  <div class="stat-bubbles" aria-label="Event stats">
+    <div class="stat-bubble stat-bubble--teams">
+      <span class="value">{{ teamStats.length }}</span>
+      <span class="label">Teams</span>
+    </div>
+    <div class="stat-bubble stat-bubble--members">
+      <span class="value">{{ memberCount }}</span>
+      <span class="label">Members</span>
+    </div>
+    <div class="stat-bubble stat-bubble--participants">
+      <span class="value">{{ additionalParticipants }}</span>
+      <span class="label">Additional</span>
+    </div>
+  </div>
   <div>
     <ion-segment [(ngModel)]="activeTab" (ionChange)="onTabChange()" mode="md">
       <ion-segment-button value="teams">Teams</ion-segment-button>

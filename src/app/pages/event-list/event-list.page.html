@@ -1,5 +1,9 @@
-<ion-header>
-  <div class="header header--blue ion-text-center round-box">
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="doRefresh($event)">
+    <ion-refresher-content pulling-text="Pull to refresh" refreshing-text="Refreshing…"></ion-refresher-content>
+  </ion-refresher>
+
+  <div class="header header--blue ion-text-center round-box scroll-header">
     <ion-grid>
       <ion-row>
         <ion-toolbar>
@@ -56,12 +60,6 @@
       mode="md"
     ></ion-searchbar>
   </div>
-</ion-header>
-
-<ion-content>
-  <ion-refresher slot="fixed" (ionRefresh)="doRefresh($event)">
-    <ion-refresher-content pulling-text="Pull to refresh" refreshing-text="Refreshing…"></ion-refresher-content>
-  </ion-refresher>
 
   <div *ngIf="loadingEvents" class="loading-container">
     <ion-spinner name="crescent" color="primary" style="display:block;margin:16px auto"></ion-spinner>
