@@ -21,7 +21,6 @@ import {
 
 // Constants
 const EVENT_DURATION_MS = 90 * 60 * 1000;
-const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
 const INAT_PAGE_SIZE = 200;
 const MAX_BATCH_SIZE = 500;
 const UMBRELLA_PROJECT_ID = 220230;
@@ -30,8 +29,22 @@ const UMBRELLA_PROJECT_ID = 220230;
 const INAT_API = process.env.INAT_API_BASE || "https://api.inaturalist.org/v1";
 
 // Adaptive-polling intervals.
-/** Idle (not-currently-live) events are synced at most this often. */
+/** Pre-event (not-yet-started) events are synced at most this often. */
 const IDLE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+/**
+ * Post-event events are synced at most this often. Community-taxon drift on
+ * iNat mostly settles within a few hours of an event ending, so a 1-hour
+ * cadence is plenty — and avoids the ~345k Firestore reads per dead event
+ * that the previous 5-minute cadence + 10-minute full reconcile produced
+ * over the old 4-day grace window.
+ */
+const POST_EVENT_POLL_INTERVAL_MS = 60 * 60 * 1000;
+/**
+ * Stop syncing an event this long after its end time. Final community-ID
+ * drift settles well inside 24 hours; anything later is rare enough that we
+ * accept the staleness in exchange for the cost saving.
+ */
+const POST_EVENT_GRACE_MS = 24 * 60 * 60 * 1000;
 /** A full reconciliation re-fetch runs at least this often per event. */
 const FULL_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -330,9 +343,12 @@ async function fetchRecentEvents(): Promise<SyncEvent[]> {
   const rules = umbrella?.project_observation_rules ?? [];
 
   const now = new Date();
-  // Base the window on midnight today so events are picked up consistently
-  // regardless of the exact minute the schedule fires.
-  const fourDaysAgo = new Date(new Date().setHours(0, 0, 0, 0) - FOUR_DAYS_MS);
+  // Drop events whose end is more than POST_EVENT_GRACE_MS ago. Anything
+  // older has had its final community-ID drift absorbed and shouldn't
+  // continue burning sync cycles. (Previous behaviour was a 4-day window
+  // inherited from the legacy Webflow event-discovery filter — see the
+  // docs/usage/usage-viz.html report.)
+  const graceCutoff = new Date(now.getTime() - POST_EVENT_GRACE_MS);
 
   const events: SyncEvent[] = [];
   for (const rule of rules) {
@@ -345,7 +361,7 @@ async function fetchRecentEvents(): Promise<SyncEvent[]> {
     // weeks ago but whose d2 is still in the future — those need to keep
     // syncing while observations are being added.
     const end = endsAt ? new Date(endsAt) : new Date(start.getTime() + EVENT_DURATION_MS);
-    if (end < fourDaysAgo || start > now) continue;
+    if (end < graceCutoff || start > now) continue;
     events.push({
       slug: rule.project.slug,
       inatProjectId: String(rule.project.id),
@@ -1028,8 +1044,14 @@ export const syncObservations = onSchedule(
         const end = endTimeOf(event).getTime();
         if (start <= now && now <= end) {
           active.push({ event, state });
-        } else if (state.lastSyncAt === null || now - state.lastSyncAt >= IDLE_POLL_INTERVAL_MS) {
-          idleDue.push({ event, state });
+        } else {
+          // Pre-event events get the short idle interval so they pick up
+          // promptly when the start moment arrives; post-event events use
+          // the long interval since iNat community-ID drift is slow.
+          const interval = now > end ? POST_EVENT_POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS;
+          if (state.lastSyncAt === null || now - state.lastSyncAt >= interval) {
+            idleDue.push({ event, state });
+          }
         }
       }
 
