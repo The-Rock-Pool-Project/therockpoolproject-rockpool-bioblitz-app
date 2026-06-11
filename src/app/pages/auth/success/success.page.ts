@@ -37,7 +37,7 @@ export class SuccessPage implements OnInit {
       const token = await this.inatAuthService.getAuthToken(this.code);
       this.userService.setAuthToken(token);
       const data = await this.inatAuthService.getiNatDetails(token);
-      const fbToken = await this.authService.getFirebaseToken(data.login);
+      const fbToken = await this.authService.getFirebaseToken(token);
       await this.authService.signInWithCustomToken(fbToken);
       const apiToken = await this.inatAuthService.getAPIToken(token);
       const userId = this.authService.getCurrentUserUid();

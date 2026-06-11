@@ -36,7 +36,7 @@ export class MockAuthService {
     return of({ uid: MOCK_USER_UID, email: 'rockpooler@example.com' });
   }
 
-  public async getFirebaseToken(_uid: string): Promise<string> {
+  public async getFirebaseToken(_inatAccessToken: string): Promise<string> {
     return 'mock-custom-token';
   }
 

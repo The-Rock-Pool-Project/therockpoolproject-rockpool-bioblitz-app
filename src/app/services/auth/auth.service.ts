@@ -64,11 +64,11 @@ export class AuthService {
         return this.authState$;
     }
 
-  public async getFirebaseToken(uid: string) {
+  public async getFirebaseToken(inatAccessToken: string) {
     const createToken = httpsCallable(this.functions, 'createCustomToken');
     const tokenResp = await createToken({
-      uid: uid
-    })
+      inatAccessToken,
+    });
     return tokenResp.data as string;
   }
 
