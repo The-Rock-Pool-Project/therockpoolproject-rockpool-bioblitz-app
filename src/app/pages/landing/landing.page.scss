@@ -11,6 +11,25 @@
     }
 }
 
+.funders-label {
+    margin: 24px 0 12px;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--rockpool-grey);
+}
+
+.funders {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    display: block;
+    &::part(image) {
+        width: 100%;
+        height: auto;
+    }
+}
+
 ion-footer {
     padding-left: 20px;
     padding-right: 20px;
