@@ -32,4 +32,8 @@ export class MockInatAuthService {
   public requestAccess(): void {
     this.router.navigate(['/event-list']);
   }
+
+  public consumeOAuthState(): string | null {
+    return 'mock-state';
+  }
 }

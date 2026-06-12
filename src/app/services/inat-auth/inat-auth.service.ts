@@ -63,9 +63,36 @@ export class InatAuthService {
   }
 
   public requestAccess() {
+    const state = this.createOAuthState();
+    sessionStorage.setItem(InatAuthService.OAUTH_STATE_KEY, state);
+
     const url = environment.inat.auth_url + '/oauth/authorize?client_id='
-      + environment.inat.app_id + '&redirect_uri=' + environment.inat.redirect_uri
-      + '&response_type=code';
+      + encodeURIComponent(environment.inat.app_id)
+      + '&redirect_uri=' + encodeURIComponent(environment.inat.redirect_uri)
+      + '&response_type=code'
+      + '&state=' + encodeURIComponent(state);
     window.location.href = url;
+  }
+
+  /**
+   * Read-and-clear the OAuth state nonce we stored before redirecting to
+   * iNaturalist. Returns null if no nonce was set (e.g. the callback URL was
+   * visited directly without going through `requestAccess`). The success page
+   * compares this to the `state` query parameter on the OAuth callback to
+   * defeat CSRF / code-injection attacks where a hostile actor crafts a
+   * callback URL bearing their own iNat OAuth code.
+   */
+  public consumeOAuthState(): string | null {
+    const state = sessionStorage.getItem(InatAuthService.OAUTH_STATE_KEY);
+    sessionStorage.removeItem(InatAuthService.OAUTH_STATE_KEY);
+    return state;
+  }
+
+  private static readonly OAUTH_STATE_KEY = 'inat_oauth_state';
+
+  private createOAuthState(): string {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   }
 }

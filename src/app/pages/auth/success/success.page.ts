@@ -19,12 +19,16 @@ export class SuccessPage implements OnInit {
 
 
   private code: string = '';
+  private returnedState: string = '';
   public hasError: boolean = false;
 
-  constructor() { 
+  constructor() {
     const params = this.activatedRoute.snapshot.queryParams;
     if (params && params['code']) {
       this.code = params['code'];
+    }
+    if (params && params['state']) {
+      this.returnedState = params['state'];
     }
   }
 
@@ -34,6 +38,14 @@ export class SuccessPage implements OnInit {
 
   public async fetchToken() {
     try {
+      // OAuth CSRF defence: the `state` value we set before redirecting must
+      // round-trip back unchanged. A missing or mismatched state means the
+      // callback URL was crafted by a third party (or this tab never started
+      // the OAuth flow) — refuse to exchange the code in either case.
+      const expectedState = this.inatAuthService.consumeOAuthState();
+      if (!expectedState || expectedState !== this.returnedState) {
+        throw new Error('OAuth state mismatch');
+      }
       const token = await this.inatAuthService.getAuthToken(this.code);
       this.userService.setAuthToken(token);
       const data = await this.inatAuthService.getiNatDetails(token);
