@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Auth } from '@angular/fire/auth';
 import { Firestore, Timestamp, addDoc, arrayUnion, collection, doc, getDoc, setDoc, updateDoc } from '@angular/fire/firestore';
+import * as Sentry from '@sentry/angular';
 import {  UserConnections, UserData, UserKeys } from 'src/app/models/user';
 import { AuthService } from '../auth/auth.service';
 
@@ -22,11 +23,25 @@ export class UserService {
 
   constructor() {
     this.authService.loggedIn.subscribe((status) => {
-      if (status) {
-        this._userId = this.authService.getCurrentUserUid();
-        this.getDetails(this._userId);
-      }
-    })
+      if (!status) return;
+      this._userId = this.authService.getCurrentUserUid();
+      if (!this._userId) return;
+      // Fire-and-forget the cache warm. Swallow rejections so a
+      // transient permission-denied (token mid-refresh, deleted account,
+      // etc.) doesn't bubble out as an unhandled rejection and trip the
+      // global Sentry error handler. We still emit a Sentry breadcrumb
+      // so the diagnostic signal is preserved on any captured event.
+      this.getDetails(this._userId).catch((err) => {
+        const code = (err as { code?: string })?.code ?? 'unknown';
+        Sentry.addBreadcrumb({
+          category: 'user-service',
+          message: 'background getDetails failed',
+          level: 'warning',
+          data: { uid: this._userId, code },
+        });
+        console.warn('[UserService] background getDetails failed', err);
+      });
+    });
   }
 
   public setAuthToken(token: string) {

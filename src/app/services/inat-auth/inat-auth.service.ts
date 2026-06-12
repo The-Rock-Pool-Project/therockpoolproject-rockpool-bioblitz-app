@@ -64,7 +64,15 @@ export class InatAuthService {
 
   public requestAccess() {
     const state = this.createOAuthState();
-    sessionStorage.setItem(InatAuthService.OAUTH_STATE_KEY, state);
+    // localStorage (not sessionStorage) so the nonce survives the Android
+    // Chrome Custom Tabs handoff: clicking the iNat URL from a PWA-installed
+    // tab opens iNat in a separate Custom Tab; iNat then redirects the
+    // callback into a fresh tab associated with our PWA. sessionStorage is
+    // partitioned per tab so the nonce written here would be invisible
+    // in the callback's tab. localStorage is shared across same-origin
+    // tabs/windows. `consumeOAuthState` still read-and-deletes so the
+    // nonce remains single-use.
+    localStorage.setItem(InatAuthService.OAUTH_STATE_KEY, state);
 
     const url = environment.inat.auth_url + '/oauth/authorize?client_id='
       + encodeURIComponent(environment.inat.app_id)
@@ -83,8 +91,8 @@ export class InatAuthService {
    * callback URL bearing their own iNat OAuth code.
    */
   public consumeOAuthState(): string | null {
-    const state = sessionStorage.getItem(InatAuthService.OAUTH_STATE_KEY);
-    sessionStorage.removeItem(InatAuthService.OAUTH_STATE_KEY);
+    const state = localStorage.getItem(InatAuthService.OAUTH_STATE_KEY);
+    localStorage.removeItem(InatAuthService.OAUTH_STATE_KEY);
     return state;
   }
 
