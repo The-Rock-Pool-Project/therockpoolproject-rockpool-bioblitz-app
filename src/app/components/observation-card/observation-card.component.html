@@ -1,11 +1,17 @@
 <ion-item class="observation" [class.verify]="verify" [detail]="verify ? false : true" [href]="'https://www.inaturalist.org/observations/' + observation?.id" target="_blank">
-<ion-img src="{{observation?.imageUrl}}" slot="start"></ion-img>
-  <div>
-    <h3>{{observation?.name}}</h3>
-    <p class="observation__latin" *ngIf="!isGuide">Status: <strong>{{ observation?.actualScore ? 'Verified' : 'Unverified' }}</strong></p>
-    <p class="observation__user" *ngIf="!isGuide">
-      Observed by: {{ observation?.userId }}
-    </p>
+  <ion-img class="observation__thumb" src="{{observation?.imageUrl}}" slot="start"></ion-img>
+  <div class="observation__body">
+    <h3 class="observation__name">{{observation?.name}}</h3>
+    <p
+      class="observation__latin"
+      *ngIf="observation?.scientificName && observation?.scientificName !== observation?.name"
+    >{{ observation?.scientificName }}</p>
+    <div class="observation__meta" *ngIf="!isGuide">
+      <span class="observation__chip" [class.is-verified]="observation?.actualScore" [class.is-unverified]="!observation?.actualScore">
+        {{ observation?.actualScore ? 'Verified' : 'Unverified' }}
+      </span>
+      <span class="observation__by" *ngIf="observation?.userId">by {{ observation?.userId }}</span>
+    </div>
   </div>
   <app-points-circle
     *ngIf="observation && !verify"
