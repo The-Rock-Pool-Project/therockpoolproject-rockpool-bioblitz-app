@@ -2,6 +2,19 @@
   --form-error: var(--ion-color-danger, #eb445a);
 }
 
+.logo {
+  width: 70px;
+  margin: 0 auto 14px;
+  display: block;
+}
+
+.header p {
+  margin: 0 0 12px;
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
 .required-mark {
   color: var(--form-error);
   margin-left: 2px;
