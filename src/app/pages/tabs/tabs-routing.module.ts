@@ -3,13 +3,16 @@ import { Routes, RouterModule } from '@angular/router';
 
 import { TabsPage } from './tabs.page';
 import { AuthGuard, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
-import { teamGuard } from 'src/app/guards/team-guard.guard';
 import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
 
 const isFake = environment.isFake;
-const tabGuards = isFake ? [] : [AuthGuard, teamGuard];
+// Per-event team gating was lifted in May 2026 (commit f8671cc removed it
+// from /observations; the residual `teamGuard` short-circuited to true on
+// every other tab anyway). Tabs only need an auth check now — anyone
+// signed in can browse past events they didn't join.
+const tabGuards = isFake ? [] : [AuthGuard];
 const tabData = isFake ? {} : { authGuardPipe: redirectToLogin };
 
 const routes: Routes = [
