@@ -14,9 +14,19 @@
   }
 }
 
-.inat-button {
-  min-height: 48px;
-  margin: 12px 0 16px;
+.inat-instructions {
+  margin: 14px 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--rockpool-w2);
+  border-left: 3px solid var(--ion-color-primary);
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--ion-color-dark);
+  }
 }
 
 .obs-filters {
