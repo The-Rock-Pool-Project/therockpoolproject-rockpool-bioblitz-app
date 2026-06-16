@@ -147,12 +147,32 @@ export class EventInfoPage implements OnInit, OnDestroy {
     return format(eventStart, 'HH:mm, do MMMM yyyy');
   }
 
-  /** The live game window, e.g. "10:00 – 12:00, 30th April 2026". */
-  formatGameTime(): string {
+  /** Game start as a wall-clock time only — no date / year. e.g. "10:00". */
+  formatGameStart(): string {
+    const start = this.eventService.startTime;
+    if (!start) return '';
+    return format(start, 'HH:mm');
+  }
+
+  /**
+   * Game duration as a short human-readable span ("90 mins", "1 hr 30 mins").
+   * Derived from the difference between game start and end so we never
+   * surface the explicit end time on the UI (per client request).
+   */
+  formatGameDuration(): string {
     const start = this.eventService.startTime;
     const end = this.eventService.endTime;
     if (!start || !end) return '';
-    return `${format(start, 'HH:mm')} – ${format(end, 'HH:mm')}, ${format(start, 'do MMMM yyyy')}`;
+    const totalMinutes = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
+    if (totalMinutes < 60) {
+      return `${totalMinutes} mins`;
+    }
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (minutes === 0) {
+      return `${hours} ${hours === 1 ? 'hr' : 'hrs'}`;
+    }
+    return `${hours} ${hours === 1 ? 'hr' : 'hrs'} ${minutes} mins`;
   }
 
   /** Updates the live countdown shown below the welcome. */

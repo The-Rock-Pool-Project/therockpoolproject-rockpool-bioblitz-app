@@ -17,11 +17,11 @@
           <ion-item lines="none" detail="true" (click)="openLink('https://www.inaturalist.org/people/' + user?.inat_user_id)">
             <p>iNat Profile</p>
           </ion-item>
-          <ion-item lines="none" detail="true">
-            <p>Data and privacy</p>
-          </ion-item>
           <ion-item lines="none" detail="true" (click)="openLink('https://www.therockpoolproject.co.uk/contact-us')">
             <p>Help and contact</p>
+          </ion-item>
+          <ion-item lines="none" detail="true" [routerLink]="['/policies']">
+            <p>Policy Docs</p>
           </ion-item>
         </ion-list>
         <div class="ion-padding">

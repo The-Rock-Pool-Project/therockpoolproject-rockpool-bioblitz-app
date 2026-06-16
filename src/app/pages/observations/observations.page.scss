@@ -14,12 +14,80 @@
   }
 }
 
+// Stat bubbles — three circles laid out below the event header in a slight
+// arc, with overlapping margins and per-bubble translateY so the cluster
+// feels organic rather than evenly spaced. Sizes intentionally vary; colours
+// pulled from the Rockpool brand palette (orange / ocean / deep). Mirrors
+// the same component on the Results page so the two screens read as a set.
+.stat-bubbles {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 0 8px;
+  margin: 0 16px;
+}
+
+.stat-bubble {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex-shrink: 0;
+  font-family: var(--rockpool-heading);
+
+  .value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .label {
+    font-size: 12px;
+    margin-top: 4px;
+    opacity: 0.95;
+  }
+
+  &--species {
+    width: 108px;
+    height: 108px;
+    background: rgba(247, 152, 36, 0.9);
+    color: var(--ion-color-dark);
+    transform: translateY(14px);
+    margin-right: -16px;
+    z-index: 2;
+  }
+
+  &--potential {
+    width: 138px;
+    height: 138px;
+    background: rgba(0, 166, 251, 0.9);
+    color: var(--ion-color-light);
+    transform: translateY(-10px);
+    z-index: 1;
+
+    .value { font-size: 34px; }
+  }
+
+  &--verified {
+    width: 96px;
+    height: 96px;
+    background: rgba(77, 86, 245, 0.9);
+    color: var(--ion-color-light);
+    transform: translateY(22px);
+    margin-left: -14px;
+    z-index: 2;
+
+    .value { font-size: 24px; }
+  }
+}
+
 .inat-instructions {
   margin: 14px 0 18px;
   padding: 12px 14px;
   border-radius: 10px;
   background: var(--rockpool-w2);
-  border-left: 3px solid var(--ion-color-primary);
 
   p {
     margin: 0;

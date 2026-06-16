@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { EventService } from 'src/app/services/event/event.service';
 import { TeamService } from 'src/app/services/team/team.service';
+import { StatsService } from 'src/app/services/stats/stats.service';
 import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
 import { Subscription } from 'rxjs';
@@ -23,6 +24,7 @@ interface ObservationGroup {
 export class ObservationsPage implements OnInit, OnDestroy {
   private eventService = inject(EventService);
   private teamService = inject(TeamService);
+  private statsService = inject(StatsService);
   private route = inject(ActivatedRoute);
   private inatDataService = inject(InatDataService);
 
@@ -39,9 +41,15 @@ export class ObservationsPage implements OnInit, OnDestroy {
   // Teams for the "Filter by team" dropdown options.
   teams: any[] = [];
 
+  // Header stats — distinct species count + summed team scores.
+  speciesCount = 0;
+  potentialScore = 0;
+  verifiedScore = 0;
+
   private rawObservations: any[] = [];
   private teamNames = new Map<string, string>();
   private obsSub?: Subscription;
+  private statsSub?: Subscription;
 
   async ngOnInit() {
     const slug = this.route.snapshot.paramMap.get('event');
@@ -51,8 +59,13 @@ export class ObservationsPage implements OnInit, OnDestroy {
     if (!this.event?.slug) return;
 
     const teams = await this.teamService.getTeams(this.event.slug);
-    this.teams = teams;
-    for (const t of teams) {
+    // Sort alphabetically by team name (case-insensitive) so the filter
+    // dropdown is predictable. Use a locale-aware comparator so accented
+    // characters sort sensibly.
+    this.teams = [...teams].sort((a, b) =>
+      (a?.teamName ?? '').localeCompare(b?.teamName ?? '', undefined, { sensitivity: 'base' }),
+    );
+    for (const t of this.teams) {
       this.teamNames.set(t.code, t.teamName);
     }
 
@@ -60,12 +73,35 @@ export class ObservationsPage implements OnInit, OnDestroy {
       .getFirebaseObservationsByEvent(this.event.slug)
       .subscribe((obs) => {
         this.rawObservations = obs ?? [];
+        this.recomputeSpeciesCount();
         this.rebuild();
+      });
+
+    // Sum potential + verified across teams — same source as the Results
+    // page leaderboard, so the bubble values match what the league table
+    // shows. teamStats are written by the sync function's
+    // `recalculateStatsForEvent`.
+    this.statsSub = this.statsService
+      .getTeamStats(this.event.slug)
+      .subscribe((stats) => {
+        this.potentialScore = stats.reduce((sum, s) => sum + (s.potentialScore || 0), 0);
+        this.verifiedScore = stats.reduce((sum, s) => sum + (s.actualScore || 0), 0);
       });
   }
 
   ngOnDestroy(): void {
     this.obsSub?.unsubscribe();
+    this.statsSub?.unsubscribe();
+  }
+
+  /** Distinct taxa across the loaded observations. */
+  private recomputeSpeciesCount(): void {
+    const set = new Set<number>();
+    for (const o of this.rawObservations) {
+      const tid = Number(o?.taxonId);
+      if (Number.isFinite(tid) && tid > 0) set.add(tid);
+    }
+    this.speciesCount = set.size;
   }
 
   /** Re-applies the current sort + grouping when a filter control changes. */

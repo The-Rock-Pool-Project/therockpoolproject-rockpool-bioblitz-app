@@ -664,7 +664,11 @@ async function processEventObservations(
       communityTaxonRank,
       name: obs.taxon?.preferred_common_name ?? obs.taxon?.name ?? "unknown",
       scientificName: obs.taxon?.name ?? null,
-      imageUrl: obs.photos[0]?.url.replace("square", "medium") ?? null,
+      // iNat returns photo URLs with the "square" thumbnail variant by
+      // default (~75x75). That's exactly what we want on the obs cards —
+      // the card thumbnail is 84px square with object-fit: cover. Keeping
+      // the square keeps Firestore + image transfer payloads small.
+      imageUrl: obs.photos[0]?.url ?? null,
       taxonImg: photo,
       score,
       actualScore,
@@ -693,7 +697,8 @@ async function processEventObservations(
         (existingData.communityTaxonId ?? null) !== communityTaxonId ||
         (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry ||
         (existingData.communityTaxonRank ?? null) !== communityTaxonRank ||
-        (existingData.userName ?? null) !== userName;
+        (existingData.userName ?? null) !== userName ||
+        existingData.imageUrl !== updates.imageUrl;
 
       if (hasChanged) {
         batch.update(ref, updates);

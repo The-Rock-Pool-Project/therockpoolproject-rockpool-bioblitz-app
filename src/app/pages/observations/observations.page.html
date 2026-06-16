@@ -24,6 +24,21 @@
 </ion-header>
 
 <ion-content>
+  <div class="stat-bubbles" aria-label="Event totals">
+    <div class="stat-bubble stat-bubble--species">
+      <span class="value">{{ speciesCount }}</span>
+      <span class="label">Species</span>
+    </div>
+    <div class="stat-bubble stat-bubble--potential">
+      <span class="value">{{ potentialScore }}</span>
+      <span class="label">Potential</span>
+    </div>
+    <div class="stat-bubble stat-bubble--verified">
+      <span class="value">{{ verifiedScore }}</span>
+      <span class="label">Verified</span>
+    </div>
+  </div>
+
   <div class="ion-padding-start ion-padding-end">
     <div class="inat-instructions">
       <p>To record observations, open the <strong>iNaturalist app</strong> on your phone and add them to this event's project. Your records will appear here once iNaturalist has them.</p>

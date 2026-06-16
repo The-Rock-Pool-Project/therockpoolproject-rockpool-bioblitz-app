@@ -1,0 +1,36 @@
+<ion-content [fullscreen]="true">
+  <ion-header class="header--full header--cyan" [translucent]="true">
+    <ion-toolbar color="secondary">
+      <ion-buttons slot="start">
+        <ion-back-button color="light" text="" icon="arrow-back" defaultHref="/profile"></ion-back-button>
+      </ion-buttons>
+    </ion-toolbar>
+    <div class="header__title">
+      <h2>Policy Docs</h2>
+    </div>
+  </ion-header>
+
+  <ion-grid>
+    <ion-row>
+      <ion-col>
+        <p class="policies-intro">
+          The Rock Pool Project policies that apply to all participants and
+          volunteers. Tap any document to open it in your browser.
+        </p>
+
+        <ion-list>
+          <ion-item *ngFor="let doc of docs" lines="full" detail="true" button (click)="openDoc(doc)">
+            <ion-icon name="document-text-outline" slot="start" color="primary"></ion-icon>
+            <ion-label>{{ doc.name }}</ion-label>
+          </ion-item>
+        </ion-list>
+
+        <div class="ion-padding">
+          <ion-button color="primary" shape="round" expand="block" fill="outline" (click)="openDoc({name: 'All policies', url: folderUrl})">
+            View all policies
+          </ion-button>
+        </div>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

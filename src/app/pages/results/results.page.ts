@@ -125,7 +125,20 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.attendeesError = null;
     try {
       const result = await this.eventService.getEventAttendees(this.event.slug);
-      this.attendees = result.attendees;
+      // Group attendees by team alphabetically, then by display name within
+      // each team. Teamless attendees ("No team" / null teamName) go to the
+      // bottom so the named teams read cleanly at the top.
+      const nameCompare = (a: string, b: string) =>
+        a.localeCompare(b, undefined, { sensitivity: 'base' });
+      this.attendees = [...result.attendees].sort((a, b) => {
+        const aTeam = a.teamName ?? '';
+        const bTeam = b.teamName ?? '';
+        if (!aTeam && bTeam) return 1;
+        if (aTeam && !bTeam) return -1;
+        const byTeam = nameCompare(aTeam, bTeam);
+        if (byTeam !== 0) return byTeam;
+        return nameCompare(a.displayName ?? '', b.displayName ?? '');
+      });
       this.attendeesSummary = result.summary;
       this.attendeesLoaded = true;
     } catch (err) {

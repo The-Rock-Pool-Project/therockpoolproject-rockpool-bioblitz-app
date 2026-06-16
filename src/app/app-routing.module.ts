@@ -61,6 +61,11 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/profile/profile.module').then( m => m.ProfilePageModule)
   },
   {
+    path: 'policies',
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
+    loadChildren: () => import('./pages/policies/policies.module').then( m => m.PoliciesPageModule)
+  },
+  {
     path: 'discovery-flow',
     loadChildren: () => import('./pages/discovery-flow/discovery-flow.module').then( m => m.DiscoveryFlowPageModule)
   },

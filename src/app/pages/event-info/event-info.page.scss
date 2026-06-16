@@ -90,6 +90,26 @@
         color: #2f3b54;
     }
 
+    .team-members {
+        margin: 0 0 14px;
+
+        &__heading {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--rockpool-grey);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin: 0 0 6px;
+        }
+
+        &__list {
+            margin: 0;
+            padding-left: 18px;
+            color: var(--ion-color-dark);
+            line-height: 1.5;
+        }
+    }
+
     .status-cta {
         font-weight: 700;
         color: var(--ion-color-dark);

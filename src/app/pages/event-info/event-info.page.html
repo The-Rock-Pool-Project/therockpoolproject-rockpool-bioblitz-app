@@ -61,9 +61,16 @@
       <div class="status-chips">
         <span class="chip chip--team">You're in Team {{ team.teamName }} | Code: {{ team.code }}</span>
       </div>
+      <div class="team-members" *ngIf="team.members?.length">
+        <p class="team-members__heading">Team members</p>
+        <ul class="team-members__list">
+          <li *ngFor="let m of team.members">{{ m }}</li>
+        </ul>
+      </div>
       <p class="status-cta">Now go to your iNaturalist app to record your observations!</p>
       <p class="status-line"><strong>Event Start:</strong> {{ formatEventStart() }}</p>
-      <p class="status-line"><strong>Game Time:</strong> {{ formatGameTime() }}</p>
+      <p class="status-line"><strong>Game Start:</strong> {{ formatGameStart() }}</p>
+      <p class="status-line"><strong>Game Duration:</strong> {{ formatGameDuration() }}</p>
       <p class="status-line"><strong>Location:</strong> {{ event?.location || 'No specific recording location' }}</p>
       <ion-button
         *ngIf="canLeaveTeam"
