@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { first, lastValueFrom, Observable, tap } from 'rxjs';
+import * as Sentry from '@sentry/angular';
 import { AuthResponse } from 'src/app/models/auth';
 import { INatUser, RP_TIMEZONE, UserKeys } from 'src/app/models/user';
 import { environment } from 'src/environments/environment';
@@ -74,12 +75,35 @@ export class InatAuthService {
     // nonce remains single-use.
     localStorage.setItem(InatAuthService.OAUTH_STATE_KEY, state);
 
+    // Read it back synchronously to sanity-check the write committed. If
+    // the browser silently dropped the write (e.g. quota / private mode),
+    // the breadcrumb tells us so on the next captured Sentry event.
+    const readBack = localStorage.getItem(InatAuthService.OAUTH_STATE_KEY);
+    Sentry.addBreadcrumb({
+      category: 'oauth',
+      message: 'requestAccess writing state',
+      level: 'info',
+      data: {
+        stateLen: state.length,
+        readBackMatches: readBack === state,
+        localStorageKeys: this.safeLocalStorageLength(),
+      },
+    });
+
     const url = environment.inat.auth_url + '/oauth/authorize?client_id='
       + encodeURIComponent(environment.inat.app_id)
       + '&redirect_uri=' + encodeURIComponent(environment.inat.redirect_uri)
       + '&response_type=code'
       + '&state=' + encodeURIComponent(state);
     window.location.href = url;
+  }
+
+  private safeLocalStorageLength(): number {
+    try {
+      return localStorage.length;
+    } catch {
+      return -1;
+    }
   }
 
   /**

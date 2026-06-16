@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import * as Sentry from '@sentry/angular';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { InatAuthService } from 'src/app/services/inat-auth/inat-auth.service';
 import { UserService } from 'src/app/services/user/user.service';
@@ -44,19 +45,43 @@ export class SuccessPage implements OnInit {
       // the callback URL was crafted by a third party (or this tab never
       // started the OAuth flow) — refuse to exchange the code in that case.
       const expectedState = this.inatAuthService.consumeOAuthState();
+      const restartFlag = localStorage.getItem(SuccessPage.RESTART_FLAG_KEY);
 
-      // Self-heal: when state is missing in BOTH the URL and localStorage,
-      // an unusual edge case lost the nonce. Silently restart through
-      // requestAccess() — same effect as the user tapping Try again, no
-      // error shown. Belt-and-braces: only restart once per stuck state so
-      // we can't loop indefinitely if something keeps clobbering storage.
-      if (!this.returnedState && !expectedState) {
-        const alreadyRestarted = localStorage.getItem(SuccessPage.RESTART_FLAG_KEY);
-        if (alreadyRestarted) {
+      Sentry.addBreadcrumb({
+        category: 'oauth',
+        message: 'fetchToken entry',
+        level: 'info',
+        data: {
+          returnedStateLen: this.returnedState.length,
+          expectedStatePresent: !!expectedState,
+          restartFlagSet: !!restartFlag,
+        },
+      });
+
+      // Self-heal: whenever localStorage has forgotten the nonce, restart
+      // the flow rather than showing the user an error. CSRF protection is
+      // preserved by the strict mismatch check below — if localStorage DOES
+      // hold a value, it must equal the URL value. When localStorage is
+      // empty there's nothing to mismatch against; an attacker crafting a
+      // callback URL would only succeed in starting a real OAuth flow as
+      // the victim, not in exchanging anyone else's code. Loop guard caps
+      // self-heal at one restart per stuck state.
+      if (!expectedState) {
+        if (restartFlag) {
           localStorage.removeItem(SuccessPage.RESTART_FLAG_KEY);
+          Sentry.addBreadcrumb({
+            category: 'oauth',
+            message: 'fetchToken — restart flag still set, surfacing error',
+            level: 'warning',
+          });
           throw new Error('OAuth state missing after self-heal restart');
         }
         localStorage.setItem(SuccessPage.RESTART_FLAG_KEY, '1');
+        Sentry.addBreadcrumb({
+          category: 'oauth',
+          message: 'fetchToken — state missing, silent restart',
+          level: 'info',
+        });
         this.inatAuthService.requestAccess();
         return;
       }
@@ -64,7 +89,12 @@ export class SuccessPage implements OnInit {
       // legitimate sign-ins can self-heal again if they ever need to.
       localStorage.removeItem(SuccessPage.RESTART_FLAG_KEY);
 
-      if (!expectedState || expectedState !== this.returnedState) {
+      if (expectedState !== this.returnedState) {
+        Sentry.addBreadcrumb({
+          category: 'oauth',
+          message: 'fetchToken — strict state mismatch',
+          level: 'error',
+        });
         throw new Error('OAuth state mismatch');
       }
       const token = await this.inatAuthService.getAuthToken(this.code);
