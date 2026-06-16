@@ -568,7 +568,7 @@ async function processEventObservations(
   db: FirebaseFirestore.Firestore,
   event: SyncEvent,
   iNatObservations: Observation[],
-  opts: { fullSync: boolean; deletedIds: string[] }
+  opts: { fullSync: boolean; deletedIds: string[]; allowTeamless?: boolean }
 ): Promise<void> {
   const slug = event.slug;
   const eventTeams = await getEventTeamsWithMembers(db, slug);
@@ -615,8 +615,14 @@ async function processEventObservations(
     const userId = obs.user?.login ?? "unknown";
     const team: Team | undefined = eventTeams.find((team) => team.members.indexOf(userId) > -1);
 
-    // Check if user exists in our event user reference
-    if (!team) {
+    // For live + recently-ended events the team membership IS the gate —
+    // we only want obs by users actively playing on our platform. For the
+    // historical-backfill bucket (past events, never synced), there are
+    // no teams in our DB for events nobody joined in-app, so we accept
+    // teamless obs so users can browse the iNat data. `teamId` becomes
+    // null in that case; the scoring engine handles teamless obs (no
+    // per-team aggregation; per-user + per-taxon still work).
+    if (!team && !opts.allowTeamless) {
       console.log(`[syncObservations] Skipping obs ${id} — user ${userId} does not exist in event`);
       continue;
     }
@@ -659,7 +665,7 @@ async function processEventObservations(
       actualScore,
       timestamp: obs.created_at,
       updatedAt: obs.updated_at, // Store the iNat updated timestamp
-      teamId: team.teamId,
+      teamId: team ? team.teamId : null,
     };
 
     if (!updates.name || updates.name === "unknown") {
@@ -1011,12 +1017,18 @@ async function loadSyncState(
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
  * @param {SyncEvent} event - The event to synchronize
  * @param {SyncState} state - The persisted cursor / timing state
+ * @param {object} [opts] - Optional per-call flags
+ * @param {boolean} [opts.allowTeamless] - When true, obs by iNat users with
+ *   no team in this event are still written (with `teamId: null`). Used by
+ *   the historical-backfill scheduler bucket so past events users want to
+ *   browse populate even if no app users joined them.
  * @return {Promise<{observationsFetched: number, deletedCount: number}>} Per-event sync metrics
  */
 async function syncSingleEvent(
   db: FirebaseFirestore.Firestore,
   event: SyncEvent,
-  state: SyncState
+  state: SyncState,
+  opts: { allowTeamless?: boolean } = {}
 ): Promise<{ observationsFetched: number; deletedCount: number }> {
   const slug = event.slug;
   const projectId = event.inatProjectId;
@@ -1040,7 +1052,7 @@ async function syncSingleEvent(
     const full = await fetchPages(projectId, startTime, endTime, 0);
     observations = full.observations;
     deletedIds = full.deletedIds;
-    await processEventObservations(db, event, observations, { fullSync: true, deletedIds });
+    await processEventObservations(db, event, observations, { fullSync: true, deletedIds, allowTeamless: opts.allowTeamless });
   } else {
     console.log(`[syncObservations] Incremental sync for event ${slug} from id ${state.lastInatObservationId}`);
     const updatedSince = state.lastSyncAt ? new Date(state.lastSyncAt).toISOString() : undefined;
@@ -1056,7 +1068,7 @@ async function syncSingleEvent(
     for (const obs of modified.observations) byId.set(obs.id, obs);
     observations = [...byId.values()];
     deletedIds = [...new Set([...fresh.deletedIds, ...modified.deletedIds])];
-    await processEventObservations(db, event, observations, { fullSync: false, deletedIds });
+    await processEventObservations(db, event, observations, { fullSync: false, deletedIds, allowTeamless: opts.allowTeamless });
   }
 
   await recalculateStatsForEvent(db, slug);
@@ -1155,9 +1167,17 @@ export const syncObservations = onSchedule(
       let observationsFetched = 0;
       let deletedCount = 0;
 
-      // Sync every event that is due.
-      for (const { event, state } of [...active, ...idleDue, ...backfillsThisTick]) {
+      // Sync every event that is due. Historical backfill events run with
+      // allowTeamless: true so iNat data from users who never joined the
+      // event in our app is still written — the goal of backfill is to
+      // populate browsable past-event observations.
+      for (const { event, state } of [...active, ...idleDue]) {
         const result = await syncSingleEvent(db, event, state);
+        observationsFetched += result.observationsFetched;
+        deletedCount += result.deletedCount;
+      }
+      for (const { event, state } of backfillsThisTick) {
+        const result = await syncSingleEvent(db, event, state, { allowTeamless: true });
         observationsFetched += result.observationsFetched;
         deletedCount += result.deletedCount;
       }
