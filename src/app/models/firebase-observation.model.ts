@@ -1,6 +1,13 @@
 export interface FirebaseObservation {
   id: number;
   userId?: string;
+  /**
+   * iNat `user.name` — the user's real-name display field, distinct from
+   * their `login` (which we store in `userId`). Optional because many iNat
+   * users never fill it in. UI consumers should prefer this when set and
+   * fall back to `userId`.
+   */
+  userName?: string | null;
   name: string;
   scientificName: string;
   imageUrl: string | null;

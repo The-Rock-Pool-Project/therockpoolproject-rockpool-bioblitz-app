@@ -10,7 +10,7 @@
       <span class="observation__chip" [class.is-verified]="observation?.actualScore" [class.is-unverified]="!observation?.actualScore">
         {{ observation?.actualScore ? 'Verified' : 'Unverified' }}
       </span>
-      <span class="observation__by" *ngIf="observation?.userId">by {{ observation?.userId }}</span>
+      <span class="observation__by" *ngIf="observation?.userId">by {{ observation?.userName || observation?.userId }}</span>
     </div>
   </div>
   <app-points-circle

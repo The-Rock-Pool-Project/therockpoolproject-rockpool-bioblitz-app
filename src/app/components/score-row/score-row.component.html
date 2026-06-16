@@ -1,5 +1,5 @@
 <div class="scoreitem" [class.potential]="withPotential" [class.current-user]="isCurrentUser">
-  <div class="scoreitem__name">{{ stat.userId }}</div>
+  <div class="scoreitem__name">{{ stat.userName || stat.userId }}</div>
 
   <div class="scoreitem__rank">{{ index }}<span class="joint" *ngIf="joint"> (joint)</span></div>
 

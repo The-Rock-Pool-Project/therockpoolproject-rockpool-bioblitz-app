@@ -613,6 +613,11 @@ async function processEventObservations(
   for (const obs of iNatObservations) {
     const id = String(obs.id);
     const userId = obs.user?.login ?? "unknown";
+    // iNat users can set a real-name `name` separately from their `login`.
+    // Many don't — we fall back to the login on display, but persist the
+    // name when present so the league table + observation cards can show
+    // it instead of the obscure handle.
+    const userName: string | null = typeof obs.user?.name === "string" && obs.user.name.length > 0 ? obs.user.name : null;
     const team: Team | undefined = eventTeams.find((team) => team.members.indexOf(userId) > -1);
 
     // For live + recently-ended events the team membership IS the gate —
@@ -651,6 +656,7 @@ async function processEventObservations(
     const updates = {
       eventId: slug,
       userId,
+      userName,
       taxonId,
       taxonAncestry,
       taxonRank,
@@ -687,7 +693,8 @@ async function processEventObservations(
         (existingData.taxonRank ?? null) !== taxonRank ||
         (existingData.communityTaxonId ?? null) !== communityTaxonId ||
         (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry ||
-        (existingData.communityTaxonRank ?? null) !== communityTaxonRank;
+        (existingData.communityTaxonRank ?? null) !== communityTaxonRank ||
+        (existingData.userName ?? null) !== userName;
 
       if (hasChanged) {
         batch.update(ref, updates);
@@ -771,13 +778,13 @@ async function recalculateStatsForEvent(
   // engine's `total`/`verified` branches; observationCount stays as the raw
   // count of obs the user/team recorded (engine output also exposes a
   // post-prune kept count, but the UI assumes raw count today).
-  const userAgg: Record<string, { observationCount: number; potentialScore: number; actualScore: number }> = {};
+  const userAgg: Record<string, { observationCount: number; potentialScore: number; actualScore: number; userName: string | null }> = {};
   const teamAgg: Record<string, { observationCount: number; potentialScore: number; actualScore: number }> = {};
   const creatureAgg: Record<number, { commonName: string; latinName: string; imageUrl: string | null; count: number; score: number }> = {};
 
   // Initialize all users and teams with zero stats
   allUserIds.forEach((userId) => {
-    userAgg[userId] = { observationCount: 0, potentialScore: 0, actualScore: 0 };
+    userAgg[userId] = { observationCount: 0, potentialScore: 0, actualScore: 0, userName: null };
   });
 
   allTeamIds.forEach((teamId) => {
@@ -808,8 +815,14 @@ async function recalculateStatsForEvent(
     const obs = doc.data();
     const teamKey = normaliseTeamId(obs.teamId);
 
-    userAgg[obs.userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
+    userAgg[obs.userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0, userName: null };
     userAgg[obs.userId].observationCount++;
+    // First non-empty userName wins. iNat users can change their display
+    // name; we don't try to resolve a "canonical" one — any obs that
+    // carries a name is good enough for the leaderboard row.
+    if (!userAgg[obs.userId].userName && typeof obs.userName === "string" && obs.userName.length > 0) {
+      userAgg[obs.userId].userName = obs.userName;
+    }
 
     if (teamKey) {
       teamAgg[teamKey] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
@@ -847,7 +860,7 @@ async function recalculateStatsForEvent(
   // potentialScore; `verified` populates actualScore.
   const scoringResult = scoreObservations(rawObservations, DATASET);
   for (const [userId, breakdown] of scoringResult.perUser) {
-    userAgg[userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0 };
+    userAgg[userId] ??= { observationCount: 0, potentialScore: 0, actualScore: 0, userName: null };
     userAgg[userId].potentialScore = breakdown.total;
     userAgg[userId].actualScore = breakdown.verified;
   }
@@ -888,10 +901,12 @@ async function recalculateStatsForEvent(
       });
       opCount++;
     } else {
+      const existing = userStatsQuery.docs[0].data();
       const hasChanged =
-      userStatsQuery.docs[0].data().potentialScore != stats.potentialScore ||
-      userStatsQuery.docs[0].data().actualScore != stats.actualScore ||
-      userStatsQuery.docs[0].data().observationCount != stats.observationCount;
+      existing.potentialScore != stats.potentialScore ||
+      existing.actualScore != stats.actualScore ||
+      existing.observationCount != stats.observationCount ||
+      (existing.userName ?? null) !== stats.userName;
       if (hasChanged) {
         batch.update(userStatsQuery.docs[0].ref, {
           ...stats,

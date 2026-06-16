@@ -190,7 +190,13 @@ export class EventInfoPage implements OnInit, OnDestroy {
       const token = this.userService.userData?.auth_token;
       if (!token) return;
       const inatUser = await this.inatAuthService.getiNatDetails(token);
-      this.username = inatUser?.login;
+      // Prefer the real name the user set on iNat (`name` field); fall back
+      // to their `login` handle when they haven't filled it in. Matches the
+      // same convention used on observation cards + leaderboard rows.
+      const realName = typeof inatUser?.['name'] === 'string' && (inatUser['name'] as string).length > 0
+        ? (inatUser['name'] as string)
+        : null;
+      this.username = realName ?? inatUser?.login;
       this.profilePic = inatUser?.['medium_user_icon_url'] ?? inatUser?.['user_icon_url'];
     } catch (err) {
       console.error('Could not load iNaturalist profile', err);
