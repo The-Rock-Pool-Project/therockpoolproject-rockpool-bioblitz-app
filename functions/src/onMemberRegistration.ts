@@ -2,8 +2,8 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 import {
-  MEMBERS_GROUP_ID,
   assignToGroup,
+  loadMailerliteConfig,
   mailerliteApiKey,
   upsertSubscriber,
 } from "./services/mailerlite";
@@ -66,6 +66,16 @@ export const onMemberRegistration = onDocumentCreated(
 
     try {
       const db = admin.firestore();
+      const cfg = await loadMailerliteConfig(db);
+      const membersGroupId = cfg.membersGroupId;
+      if (!membersGroupId) {
+        logger.warn(
+          `config/mailerlite.membersGroupId is not set; skipping group assign for member ${snap.id}`,
+        );
+        // Still upsert the subscriber so their details land in MailerLite —
+        // just can't fire the welcome automation without a group id.
+      }
+
       const homeHub = hub ? await resolveHubName(db, hub) : "";
 
       const fields: Record<string, string> = {
@@ -79,7 +89,9 @@ export const onMemberRegistration = onDocumentCreated(
         return;
       }
 
-      const assigned = await assignToGroup(subscriber.id, MEMBERS_GROUP_ID);
+      if (!membersGroupId) return;
+
+      const assigned = await assignToGroup(subscriber.id, membersGroupId);
       if (!assigned) {
         logger.error(`MailerLite group assign failed for member ${snap.id} (${email})`);
         return;

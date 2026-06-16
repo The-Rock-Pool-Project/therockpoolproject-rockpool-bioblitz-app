@@ -172,10 +172,13 @@ export class EventService {
     const fn = httpsCallable(this.functions, 'onEventJoin');
     await fn({
       eventSlug: event.slug,
+      eventInatProjectId: event.inatProjectId ?? '',
       eventName: event.title,
-      eventDate: this.formatEventDate(event.startsAt),
       eventLocation: event.location ?? '',
+      eventStart: this.formatEventDate(event.startsAt),
+      eventFinish: event.endsAt ? this.formatEventDate(event.endsAt) : '',
       eventDescription: event.description ?? '',
+      eventHub: event.hub ?? '',
     });
   }
 

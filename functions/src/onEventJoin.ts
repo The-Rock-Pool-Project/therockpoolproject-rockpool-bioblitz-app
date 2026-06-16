@@ -4,6 +4,7 @@ import * as logger from "firebase-functions/logger";
 import {
   assignToGroup,
   findSubscriber,
+  loadMailerliteConfig,
   mailerliteApiKey,
   sleep,
   unassignFromGroup,
@@ -15,10 +16,13 @@ const POST_UNASSIGN_DELAY_MS = 1000;
 
 interface JoinPayload {
   eventSlug?: string;
+  eventInatProjectId?: string;
   eventName?: string;
-  eventDate?: string;
   eventLocation?: string;
+  eventStart?: string;
+  eventFinish?: string;
   eventDescription?: string;
+  eventHub?: string;
 }
 
 const EMPTY_DESCRIPTION_FALLBACK = "For more information contact the hub admin";
@@ -28,10 +32,6 @@ interface MemberDoc {
   hub?: string;
   firstName?: string;
   lastName?: string;
-}
-
-interface MailerLiteConfig {
-  joinGroupIds?: string[];
 }
 
 interface HubDoc {
@@ -117,9 +117,12 @@ export const onEventJoin = onCall(
     const uid = request.auth.uid;
     const payload = (request.data ?? {}) as JoinPayload;
     const eventSlug = payload.eventSlug ?? "";
+    const eventInatProjectId = payload.eventInatProjectId ?? "";
     const eventName = payload.eventName ?? "";
-    const eventDate = payload.eventDate ?? "";
     const eventLocation = payload.eventLocation ?? "";
+    const eventStart = payload.eventStart ?? "";
+    const eventFinish = payload.eventFinish ?? "";
+    const eventHub = payload.eventHub ?? "";
     const eventDescription = payload.eventDescription && payload.eventDescription.trim().length > 0 ?
       payload.eventDescription :
       EMPTY_DESCRIPTION_FALLBACK;
@@ -133,34 +136,52 @@ export const onEventJoin = onCall(
         return { ok: true };
       }
       const member = memberSnap.data() as MemberDoc;
-      const { email, hub, firstName, lastName } = member;
+      const { email, firstName, lastName } = member;
       if (!email) {
         logger.warn(`onEventJoin: member ${uid} missing email; skipping`);
         return { ok: true };
       }
 
-      const cfgSnap = await db.collection("config").doc("mailerlite").get();
-      const cfg = (cfgSnap.data() as MailerLiteConfig | undefined) ?? {};
-      const groupIds = cfg.joinGroupIds ?? [];
-      if (groupIds.length < MIN_ROTATION_SIZE) {
-        logger.warn(
-          `onEventJoin: config/mailerlite.joinGroupIds has ${groupIds.length} entries; need at least ${MIN_ROTATION_SIZE}. Skipping.`,
-        );
-        return { ok: true };
+      const cfg = await loadMailerliteConfig(db);
+      const isNational = eventName.toLowerCase().includes("national");
+
+      // Build the PDF-aligned subscriber field set. hub_* only populated
+      // when the event has a hub linkage in [rockpool] meta.
+      const fields: Record<string, string> = {
+        event_id: eventInatProjectId,
+        event_name: eventName,
+        event_location: eventLocation,
+        event_start: eventStart,
+        event_finish: eventFinish,
+        event_description: eventDescription,
+        event_slug: eventSlug,
+      };
+      if (eventHub) {
+        Object.assign(fields, await hubFields(db, eventHub));
       }
 
-      const index = await nextJoinRotationIndex(db, groupIds.length);
-      const groupId = groupIds[index];
-
-      const fields: Record<string, string> = {
-        event_name: eventName,
-        event_date: eventDate,
-        event_location: eventLocation,
-        event_slug: eventSlug,
-        event_description: eventDescription,
-      };
-      if (hub) {
-        Object.assign(fields, await hubFields(db, hub));
+      // Choose the confirmation group. National BioBlitz events use a
+      // single dedicated group (no rotation); everything else cycles
+      // across the 5-lane rotation to bypass MailerLite's 24h automation
+      // cooldown when several events run on the same day.
+      let groupId: string | undefined;
+      let rotationLabel = "national";
+      if (isNational) {
+        groupId = cfg.nationalGroupId;
+        if (!groupId) {
+          logger.warn("onEventJoin: National event but nationalGroupId not configured; skipping group assignment");
+        }
+      } else {
+        const groupIds = cfg.joinGroupIds ?? [];
+        if (groupIds.length < MIN_ROTATION_SIZE) {
+          logger.warn(
+            `onEventJoin: config/mailerlite.joinGroupIds has ${groupIds.length} entries; need at least ${MIN_ROTATION_SIZE}. Skipping.`,
+          );
+          return { ok: true };
+        }
+        const index = await nextJoinRotationIndex(db, groupIds.length);
+        groupId = groupIds[index];
+        rotationLabel = `lane-${index}`;
       }
 
       let subscriber = await findSubscriber(email);
@@ -176,6 +197,12 @@ export const onEventJoin = onCall(
         if (refreshed) subscriber = { id: refreshed.id, fields };
       }
 
+      if (!groupId) {
+        // Missing config — subscriber fields are still updated above so the
+        // data lands in MailerLite even if no automation fires.
+        return { ok: true };
+      }
+
       await unassignFromGroup(subscriber.id, groupId);
       await sleep(POST_UNASSIGN_DELAY_MS);
       const assigned = await assignToGroup(subscriber.id, groupId);
@@ -187,7 +214,7 @@ export const onEventJoin = onCall(
       }
 
       logger.info(
-        `Synced event join for ${uid} to MailerLite (subscriber ${subscriber.id}, hub ${hub ?? "n/a"}, group ${groupId}, index ${index}, event ${eventSlug})`,
+        `Synced event join for ${uid} to MailerLite (subscriber ${subscriber.id}, hub ${eventHub || "n/a"}, group ${groupId}, ${rotationLabel}, event ${eventSlug})`,
       );
       return { ok: true };
     } catch (err) {

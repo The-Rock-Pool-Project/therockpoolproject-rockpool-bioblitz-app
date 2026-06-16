@@ -42,6 +42,15 @@ export interface AppEvent {
   contact?: string;
   /** What participants should bring. */
   bring?: string;
+  /**
+   * Hub doc id from the `hubs/` Firestore collection. When set, the
+   * join-confirmation Cloud Function reads that hub doc to populate
+   * MailerLite `hub_name`, `hub_url`, `hub_email` merge fields so the
+   * confirmation email renders hub-specific copy. Admins set this via
+   * `hub: cornwall` in the `[rockpool]` block of the iNat project
+   * description.
+   */
+  hub?: string;
   /** Reserved for future test-event filtering; always false from iNat today. */
   isTest?: boolean;
   /** All children of the BioBlitz Battle umbrella are bioblitzes by definition. */

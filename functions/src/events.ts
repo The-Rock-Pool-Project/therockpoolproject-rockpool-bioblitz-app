@@ -24,6 +24,10 @@ interface AppEvent {
   meetingPoint?: string;
   contact?: string;
   bring?: string;
+  // Hub doc id from the `hubs/` collection. Set by admins via `hub: cornwall`
+  // inside the [rockpool] meta block. Consumed by onEventJoin to populate
+  // MailerLite hub_* merge fields.
+  hub?: string;
   isTest?: boolean;
   isBioblitz: boolean;
 }
@@ -126,6 +130,12 @@ interface EventMeta {
   contact?: string;
   bring?: string;
   location?: string;
+  // `hub` is the id of a doc in the `hubs/` Firestore collection. When set,
+  // the join-confirmation Cloud Function populates MailerLite `hub_name`,
+  // `hub_url`, `hub_email` from that doc so confirmation emails render the
+  // hub-specific copy. Omit for events that aren't tied to a single hub —
+  // the standard 5-lane confirmation still fires, just with blank hub_*.
+  hub?: string;
 }
 
 const ROCKPOOL_BLOCK = /\[rockpool\]([\s\S]*?)\[\/rockpool\]/i;
@@ -186,6 +196,7 @@ function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescrip
     case "contact": meta.contact = value; break;
     case "bring": meta.bring = value; break;
     case "location": meta.location = value; break;
+    case "hub": meta.hub = value; break;
     default: break; // unknown key — ignored, forward-compatible
     }
   }
@@ -224,6 +235,7 @@ function toAppEvent(p: INatChildProject, placeNames: Map<number, string>): AppEv
     meetingPoint: meta.meetingPoint,
     contact: meta.contact,
     bring: meta.bring,
+    hub: meta.hub,
     isTest: false,
     isBioblitz: true,
   };

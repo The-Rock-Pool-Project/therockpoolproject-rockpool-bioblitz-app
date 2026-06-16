@@ -10,12 +10,47 @@ const ML_BASE_URL = "https://connect.mailerlite.com/api";
  */
 export const mailerliteApiKey = defineSecret("MAILERLITE_API_KEY");
 
-export const MEMBERS_GROUP_ID = "186891471893300520";
-export const LEGACY_FOLLOWUP_GROUP_ID = "176396691452200328";
-
 export interface MailerLiteSubscriber {
   id: string;
   fields: Record<string, string>;
+}
+
+/**
+ * Shape of `config/mailerlite` Firestore doc. All group IDs are env-specific
+ * (test account on staging, client account on prod) so they live in
+ * Firestore rather than code. Loaded once per function invocation via
+ * `loadMailerliteConfig`. Missing optional fields are tolerated by callers
+ * (warn-and-skip pattern) so a partial config doesn't crash the function.
+ */
+export interface MailerLiteConfig {
+  membersGroupId?: string;
+  nationalGroupId?: string;
+  joinGroupIds?: string[];
+  followUpGroupIds?: string[];
+}
+
+/**
+ * Load the `config/mailerlite` Firestore doc. Returns an empty object if
+ * the doc is missing — callers are expected to warn-and-skip rather than
+ * throw, preserving the fire-and-forget contract of MailerLite handlers.
+ *
+ * @param {FirebaseFirestore.Firestore} db - Firestore instance.
+ * @return {Promise<MailerLiteConfig>} Parsed config (may be empty).
+ */
+export async function loadMailerliteConfig(
+  db: FirebaseFirestore.Firestore,
+): Promise<MailerLiteConfig> {
+  try {
+    const snap = await db.collection("config").doc("mailerlite").get();
+    if (!snap.exists) {
+      logger.warn("config/mailerlite doc missing");
+      return {};
+    }
+    return (snap.data() as MailerLiteConfig | undefined) ?? {};
+  } catch (err) {
+    logger.error("Failed to load config/mailerlite", err);
+    return {};
+  }
 }
 
 /**
