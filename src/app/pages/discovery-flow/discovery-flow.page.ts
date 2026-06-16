@@ -53,9 +53,17 @@ export class DiscoveryFlowPage {
 
   categories = [...CATEGORIES, { name: 'Other', taxonIds: [], img: 'taxonomy-other.svg' }];
 
-  /** Rarity points for a candidate taxon — used by the template. */
-  protected pointsForTaxon(taxonId: number | null | undefined): number {
-    return this.rarityDataset.pointsForTaxon(taxonId ?? null);
+  /**
+   * Rarity points for a candidate taxon — used by the template. Pulls rank
+   * and ancestry off the live iNat taxon so subspecies/variety/complex hits
+   * pick up the parent's points instead of the 200 fallback.
+   */
+  protected pointsForTaxon(taxon: { id?: number; rank?: string; ancestry?: string } | null | undefined): number {
+    return this.rarityDataset.pointsForTaxon(
+      taxon?.id ?? null,
+      taxon?.rank ?? null,
+      taxon?.ancestry ?? null,
+    );
   }
 
   visionError: string | null = null;

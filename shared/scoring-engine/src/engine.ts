@@ -94,41 +94,95 @@ function effectiveAncestry(obs: RawObservation, branch: ScoreBranch): string {
 }
 
 /**
- * Decide how many points an observation contributes, mirroring the R reference
- * verbatim. Quoting `app.R:453-459`:
+ * iNat taxon ranks for which the client wants a single-level walk up the
+ * ancestry chain when the leaf taxon isn't in the rarity dataset. These are
+ * the ranks where the dataset is typically authored at the parent species
+ * level — subspecies / variety / complex records are too fine to score in
+ * their own right, so we credit the parent's points instead.
  *
- *     if (!is.na(community_taxon_id))  Score2.1 <- rarity_scores2.1$Score100[match(community_taxon_id, ...)]
- *     else                              Score2.1 <- rarity_scores2.1$Score100[match(taxon_id, ...)]
- *     if (no match)                     Score2.1 <- 200
+ * Per the client (BH, June 2026):
+ *
+ *     If taxon_id is not in the rarity score table:
+ *       - If taxon_rank is subspecies, variety, or complex:
+ *           take the final taxon ID from taxon_ancestry
+ *           look up that taxon ID in the rarity score table
+ *           if found, use its score
+ *           if not found, assign 200
+ *       - For all other missing taxa: assign 200
+ *
+ * Match is case-insensitive but iNat always lowercases these in practice.
+ */
+const FINE_RANKS_FOR_PARENT_WALK = new Set<string>([
+  'subspecies',
+  'variety',
+  'complex',
+]);
+
+/**
+ * Return the immediate parent taxon ID from an iNat ancestry string. iNat's
+ * `taxon.ancestry` is root → immediate parent (the taxon itself NOT included),
+ * so the immediate parent is the last `/`-segment. Returns `null` for empty,
+ * malformed, or single-segment ancestries.
+ */
+function immediateParentId(ancestry: string | null | undefined): TaxonId | null {
+  if (!ancestry) return null;
+  const parts = ancestry.split('/');
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const n = Number(parts[i]);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+/**
+ * Decide how many points an observation contributes. Implements the R
+ * reference (`app.R:453-459`) — community taxon wins over author taxon —
+ * with the rank-aware single-level walk added in June 2026.
  *
  * Order of preference:
- *   1. `communityTaxonId` if set AND present in the dataset → community-taxon points.
- *   2. `taxonId` if present in the dataset → author-taxon points.
- *   3. Fallback (default 200) — flags an unknown taxon for review.
+ *   1. `communityTaxonId` hits the dataset → community-taxon points.
+ *   2. `communityTaxonId` set but missed AND its rank ∈ {subspecies, variety,
+ *      complex} → take the last id in `communityTaxonAncestry`; if THAT hits
+ *      the dataset, use its points.
+ *   3. `taxonId` hits the dataset → author-taxon points.
+ *   4. `taxonId` missed AND `taxonRank` ∈ fine-ranks → walk to the last id in
+ *      `taxonAncestry`; if hit, use those points.
+ *   5. Otherwise → `fallbackUnknown` (200).
  *
  * The `source` field on the returned record tells callers which branch fired,
- * which the demo UI surfaces as a "(community)" / "(fallback)" tag.
+ * which the demo UI surfaces as a "(community)" / "(parent)" / "(fallback)"
+ * tag.
  */
 function assignPoints(
   obs: RawObservation,
   dataset: ScoringDataset
 ): { points: number; source: ScoreSource } {
-  // NOTE: this community-taxon override applies to BOTH provisional and
-  // verified branches, taken from app.R:453-459. The 5 May 2026 scoring-review
-  // meeting transcript focused on the leaf-prune algorithm and didn't restate
-  // this points rule. If the client later clarifies that provisional should
-  // use the author's taxon_id for points (community taxon used only for
-  // verified-branch points), this function will need to become branch-aware:
-  // accept the current ScoreBranch, return author points on 'total' and
-  // community points (with author/fallback chain) on 'verified'. Today's
-  // shape — passing only the obs — assumes both branches share the same
-  // points rule. Flag this if/when the client confirms the intended split.
+  // Community taxon — try direct hit, then parent walk for fine-rank taxa.
   if (obs.communityTaxonId != null) {
-    const p = dataset.lookup.get(obs.communityTaxonId);
-    if (p != null) return { points: p, source: 'communityTaxon' };
+    const direct = dataset.lookup.get(obs.communityTaxonId);
+    if (direct != null) return { points: direct, source: 'communityTaxon' };
+
+    if (obs.communityTaxonRank && FINE_RANKS_FOR_PARENT_WALK.has(obs.communityTaxonRank.toLowerCase())) {
+      const parentId = immediateParentId(obs.communityTaxonAncestry);
+      if (parentId != null) {
+        const parentPoints = dataset.lookup.get(parentId);
+        if (parentPoints != null) return { points: parentPoints, source: 'communityTaxonParent' };
+      }
+    }
   }
-  const p = dataset.lookup.get(obs.taxonId);
-  if (p != null) return { points: p, source: 'taxon' };
+
+  // Author taxon — same pattern.
+  const direct = dataset.lookup.get(obs.taxonId);
+  if (direct != null) return { points: direct, source: 'taxon' };
+
+  if (obs.taxonRank && FINE_RANKS_FOR_PARENT_WALK.has(obs.taxonRank.toLowerCase())) {
+    const parentId = immediateParentId(obs.taxonAncestry);
+    if (parentId != null) {
+      const parentPoints = dataset.lookup.get(parentId);
+      if (parentPoints != null) return { points: parentPoints, source: 'taxonParent' };
+    }
+  }
+
   return { points: dataset.fallbackUnknown, source: 'fallback' };
 }
 

@@ -75,14 +75,42 @@ export class RarityDatasetService {
    * `functions/src/syncObservations.ts` so the per-observation client display
    * matches the league-table aggregation.
    *
+   * Resolution order, matching the scoring engine's `assignPoints`:
+   *   1. Direct dataset hit on `taxonId`.
+   *   2. If `rank` ∈ {subspecies, variety, complex} → walk to the last id in
+   *      `ancestry` and try that. (One level only — matches the client
+   *      clarification, June 2026.)
+   *   3. `fallbackUnknown` (200).
+   *
    * Returns `0` if the dataset hasn't finished loading yet — callers should
    * trigger `load()` at bootstrap (done in `AppComponent`) so cards render
-   * with real values. Returns `fallbackUnknown` (200) for taxa outside the
-   * dataset.
+   * with real values.
    */
-  pointsForTaxon(taxonId: number | null | undefined): number {
+  pointsForTaxon(
+    taxonId: number | null | undefined,
+    rank?: string | null,
+    ancestry?: string | null,
+  ): number {
     const ds = this.cached;
     if (!ds || taxonId == null) return 0;
-    return ds.lookup.get(taxonId) ?? ds.fallbackUnknown;
+    const direct = ds.lookup.get(taxonId);
+    if (direct != null) return direct;
+    if (rank && RarityDatasetService.FINE_RANKS.has(rank.toLowerCase()) && ancestry) {
+      const parts = ancestry.split('/');
+      for (let i = parts.length - 1; i >= 0; i -= 1) {
+        const n = Number(parts[i]);
+        if (!Number.isFinite(n)) continue;
+        const parent = ds.lookup.get(n);
+        if (parent != null) return parent;
+        break;
+      }
+    }
+    return ds.fallbackUnknown;
   }
+
+  private static readonly FINE_RANKS = new Set<string>([
+    'subspecies',
+    'variety',
+    'complex',
+  ]);
 }

@@ -136,7 +136,7 @@
       {{ observation.quality_grade === 'research' ? 'Verified' : 'Unverified' }}
     </strong>
     </p>
-    <p>Potential points: <strong>{{ pointsForTaxon(observation.taxon.id) }}</strong></p>
+    <p>Potential points: <strong>{{ pointsForTaxon(observation.taxon) }}</strong></p>
     <p *ngIf="speciesStatus">Species Status: <strong>{{ speciesStatus }}</strong></p>
     <ion-button
       *ngIf="observation?.uri"

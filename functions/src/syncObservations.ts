@@ -47,6 +47,14 @@ const POST_EVENT_POLL_INTERVAL_MS = 60 * 60 * 1000;
 const POST_EVENT_GRACE_MS = 24 * 60 * 60 * 1000;
 /** A full reconciliation re-fetch runs at least this often per event. */
 const FULL_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
+/**
+ * Cap on never-synced past events backfilled per scheduler tick. Protects
+ * iNat from a surge when the umbrella suddenly contains many old projects
+ * that have no observations in Firestore yet (e.g. first deploy after this
+ * fix lands). Backfilled events become dormant after one full reconcile, so
+ * the queue drains over a handful of ticks.
+ */
+const MAX_HISTORICAL_BACKFILLS_PER_TICK = 5;
 
 type Team = { teamId: string; members: string[]};
 
@@ -77,16 +85,49 @@ const ANCESTRY_BY_TAXON: Map<number, string> = (() => {
 })();
 
 /**
- * Resolve the rarity-points value for a single taxon ID. Mirrors the
- * dataset's `lookup` map with the documented `fallbackUnknown` (200) when
- * the taxon isn't present.
+ * Ranks that get the single-level parent-walk fallback when the leaf taxon
+ * isn't in the dataset (June 2026 client clarification — keeps the per-obs
+ * display points consistent with the engine's `assignPoints`).
+ */
+const FINE_RANKS_FOR_PARENT_WALK = new Set<string>([
+  "subspecies",
+  "variety",
+  "complex",
+]);
+
+/**
+ * Resolve the rarity-points value for the per-observation display column.
+ * Implements the same chain the scoring engine uses:
+ *
+ *   1. Direct dataset hit on `taxonId`.
+ *   2. If rank is subspecies/variety/complex, walk to the last id in
+ *      `ancestry` and try that.
+ *   3. Fallback (200).
  *
  * @param {number | null | undefined} taxonId iNat taxon ID
+ * @param {string | undefined} rank lowercase iNat rank, e.g. "species"
+ * @param {string | null | undefined} ancestry slash-separated ancestry chain
  * @return {number} points in the 1-100 range, or `fallbackUnknown` (200)
  */
-function pointsForTaxon(taxonId: number | null | undefined): number {
+function pointsForTaxon(
+  taxonId: number | null | undefined,
+  rank?: string,
+  ancestry?: string | null,
+): number {
   if (taxonId == null) return DATASET.fallbackUnknown;
-  return DATASET.lookup.get(taxonId) ?? DATASET.fallbackUnknown;
+  const direct = DATASET.lookup.get(taxonId);
+  if (direct != null) return direct;
+  if (rank && FINE_RANKS_FOR_PARENT_WALK.has(rank.toLowerCase()) && ancestry) {
+    const parts = ancestry.split("/");
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const n = Number(parts[i]);
+      if (!Number.isFinite(n)) continue;
+      const parent = DATASET.lookup.get(n);
+      if (parent != null) return parent;
+      break;
+    }
+  }
+  return DATASET.fallbackUnknown;
 }
 
 /** Firestore collection caching community-taxon ancestry strings fetched
@@ -96,21 +137,33 @@ const TAXON_ANCESTRY_COLLECTION = "taxonAncestry";
 const INAT_TAXA_BATCH_SIZE = 30;
 
 interface INatTaxonAncestryResponse {
-  results?: Array<{ id: number; ancestor_ids?: number[]; ancestry?: string }>;
+  results?: Array<{ id: number; ancestor_ids?: number[]; ancestry?: string; rank?: string }>;
 }
 
 /**
- * Fetch community-taxon ancestry strings from iNat in batches. Used as the
+ * Per-taxon facts the sync pipeline needs alongside the ancestry chain.
+ * `rank` powers the new subspecies/variety/complex parent-walk fallback in
+ * the scoring engine (June 2026 client clarification). Both fields are
+ * optional so callers degrade gracefully for entries cached before this
+ * change was rolled out.
+ */
+interface TaxonFacts {
+  ancestry: string;
+  rank?: string;
+}
+
+/**
+ * Fetch community-taxon ancestry + rank from iNat in batches. Used as the
  * last-resort source when a community_taxon_id isn't in either the bundled
  * rarity dataset or the persisted Firestore cache. Each chunk is at most
  * INAT_TAXA_BATCH_SIZE ids. Failures are logged but never thrown — unresolved
  * taxa simply don't appear in the returned map.
  *
  * @param {number[]} ids unique iNat taxon ids to resolve
- * @return {Promise<Map<number, string>>} ancestry-by-id, slash-separated
+ * @return {Promise<Map<number, TaxonFacts>>} facts-by-id (ancestry + rank)
  */
-async function fetchTaxonAncestriesFromINat(ids: number[]): Promise<Map<number, string>> {
-  const out = new Map<number, string>();
+async function fetchTaxonAncestriesFromINat(ids: number[]): Promise<Map<number, TaxonFacts>> {
+  const out = new Map<number, TaxonFacts>();
   if (ids.length === 0) return out;
   for (let i = 0; i < ids.length; i += INAT_TAXA_BATCH_SIZE) {
     const chunk = ids.slice(i, i + INAT_TAXA_BATCH_SIZE);
@@ -127,11 +180,15 @@ async function fetchTaxonAncestriesFromINat(ids: number[]): Promise<Map<number, 
         // iNat returns either `ancestor_ids: number[]` (most useful) or, in
         // some endpoint variants, a slash-joined `ancestry: string`. Prefer
         // the array form; fall back to the string.
+        let ancestry = "";
         if (Array.isArray(t.ancestor_ids) && t.ancestor_ids.length > 0) {
-          out.set(t.id, t.ancestor_ids.join("/"));
+          ancestry = t.ancestor_ids.join("/");
         } else if (typeof t.ancestry === "string" && t.ancestry.length > 0) {
-          out.set(t.id, t.ancestry);
+          ancestry = t.ancestry;
         }
+        if (ancestry.length === 0) continue;
+        const rank = typeof t.rank === "string" && t.rank.length > 0 ? t.rank : undefined;
+        out.set(t.id, { ancestry, rank });
       }
     } catch (err) {
       logger.warn(`[syncObservations] fetchTaxonAncestriesFromINat error for chunk starting ${chunk[0]}`, err);
@@ -160,44 +217,53 @@ async function fetchTaxonAncestriesFromINat(ids: number[]): Promise<Map<number, 
 async function resolveCommunityAncestries(
   db: FirebaseFirestore.Firestore,
   ids: number[],
-): Promise<Map<number, string>> {
-  const resolved = new Map<number, string>();
+): Promise<Map<number, TaxonFacts>> {
+  const resolved = new Map<number, TaxonFacts>();
   if (ids.length === 0) return resolved;
 
-  // Tier 1 — bundled dataset.
+  // Tier 1 — bundled dataset. The dataset doesn't carry rank, but if a
+  // taxon is in the dataset the scoring engine takes the direct hit and
+  // never reaches the parent-walk branch — so rank is irrelevant here.
   const stillMissing: number[] = [];
   for (const id of ids) {
     const fromDataset = ANCESTRY_BY_TAXON.get(id);
     if (fromDataset) {
-      resolved.set(id, fromDataset);
+      resolved.set(id, { ancestry: fromDataset });
     } else {
       stillMissing.push(id);
     }
   }
   if (stillMissing.length === 0) return resolved;
 
-  // Tier 2 — Firestore cache.
+  // Tier 2 — Firestore cache. Docs written before the rank rollout may
+  // lack `rank` — that's fine; the engine falls back to the 200 fallback
+  // for fine-rank taxa with unknown rank, same as today's behaviour.
   const refs = stillMissing.map((id) => db.collection(TAXON_ANCESTRY_COLLECTION).doc(String(id)));
   const snaps = await db.getAll(...refs);
   const uncached: number[] = [];
   snaps.forEach((snap, idx) => {
     const id = stillMissing[idx];
-    const v = snap.exists ? (snap.data()?.ancestry as string | undefined) : undefined;
-    if (typeof v === "string" && v.length > 0) {
-      resolved.set(id, v);
+    const data = snap.exists ? snap.data() : undefined;
+    const ancestry = typeof data?.ancestry === "string" ? data.ancestry : undefined;
+    if (ancestry && ancestry.length > 0) {
+      const rank = typeof data?.rank === "string" && data.rank.length > 0 ? (data.rank as string) : undefined;
+      resolved.set(id, { ancestry, rank });
     } else {
       uncached.push(id);
     }
   });
   if (uncached.length === 0) return resolved;
 
-  // Tier 3 — live iNat fetch + cache write-through.
+  // Tier 3 — live iNat fetch + cache write-through. Persist rank alongside
+  // ancestry so future ticks can short-circuit on the cache.
   const live = await fetchTaxonAncestriesFromINat(uncached);
   if (live.size > 0) {
     const batch = db.batch();
-    for (const [id, ancestry] of live) {
-      resolved.set(id, ancestry);
-      batch.set(db.collection(TAXON_ANCESTRY_COLLECTION).doc(String(id)), { ancestry });
+    for (const [id, facts] of live) {
+      resolved.set(id, facts);
+      const payload: Record<string, string> = { ancestry: facts.ancestry };
+      if (facts.rank) payload.rank = facts.rank;
+      batch.set(db.collection(TAXON_ANCESTRY_COLLECTION).doc(String(id)), payload);
     }
     try {
       await batch.commit();
@@ -342,26 +408,17 @@ async function fetchRecentEvents(): Promise<SyncEvent[]> {
   const umbrella = payload.results?.[0];
   const rules = umbrella?.project_observation_rules ?? [];
 
-  const now = new Date();
-  // Drop events whose end is more than POST_EVENT_GRACE_MS ago. Anything
-  // older has had its final community-ID drift absorbed and shouldn't
-  // continue burning sync cycles. (Previous behaviour was a 4-day window
-  // inherited from the legacy Webflow event-discovery filter — see the
-  // docs/usage/usage-viz.html report.)
-  const graceCutoff = new Date(now.getTime() - POST_EVENT_GRACE_MS);
-
   const events: SyncEvent[] = [];
   for (const rule of rules) {
     if (rule.operator !== "in_project?" || !rule.project) continue;
     const { startsAt, endsAt } = deriveDates(rule.project.rule_preferences);
     if (!startsAt) continue;
-    const start = new Date(startsAt);
-    // Sync any event that is currently live or ended within the recent window.
-    // Filtering on start alone misses long-running test events whose d1 is
-    // weeks ago but whose d2 is still in the future — those need to keep
-    // syncing while observations are being added.
-    const end = endsAt ? new Date(endsAt) : new Date(start.getTime() + EVENT_DURATION_MS);
-    if (end < graceCutoff || start > now) continue;
+    // Return EVERY sub-project in the umbrella regardless of age. The
+    // scheduler decides what to do with each event based on its
+    // `eventSyncState`: live events sync every tick, recently-ended events
+    // poll hourly, fully-synced past events are dormant (skipped), and past
+    // events that have never been synced get a one-shot historical
+    // backfill so users browsing past events see observations + results.
     events.push({
       slug: rule.project.slug,
       inatProjectId: String(rule.project.id),
@@ -566,29 +623,34 @@ async function processEventObservations(
 
     const existing = existingObsMap.get(id);
     const taxonId = obs.taxon?.id ?? null;
+    const taxonAncestry = obs.taxon?.ancestry ?? "";
+    const taxonRank = typeof obs.taxon?.rank === "string" && obs.taxon.rank.length > 0 ? obs.taxon.rank : null;
     // Per-obs `score` is informational only — the league table aggregation
     // re-scores everything via the engine in `recalculateStatsForEvent`. We
-    // still surface the per-taxon points (1-100, with the dataset fallback
-    // of 200 for taxa outside `rarity_scores.json`) so observation cards
-    // can show a sensible value without re-loading the dataset client-side.
-    const score = pointsForTaxon(taxonId);
+    // still surface the per-taxon points (1-100, with the rank-aware
+    // parent-walk fallback for subspecies/variety/complex and the 200
+    // fallback otherwise) so observation cards can show a sensible value
+    // without re-loading the dataset client-side.
+    const score = pointsForTaxon(taxonId, taxonRank ?? undefined, taxonAncestry);
     const actualScore: number | null = obs.quality_grade === "research" ? score : null;
     const photo = obs.taxon && obs.taxon.default_photo && obs.taxon.default_photo.license_code ? obs.taxon.default_photo.medium_url : null;
     const communityTaxonId: number | null =
       typeof (obs as { community_taxon_id?: number }).community_taxon_id === "number" ?
         (obs as { community_taxon_id?: number }).community_taxon_id ?? null :
         null;
-    const communityTaxonAncestry: string | null = communityTaxonId != null ?
-      (communityAncestry.get(communityTaxonId) ?? null) :
-      null;
+    const communityFacts = communityTaxonId != null ? communityAncestry.get(communityTaxonId) : undefined;
+    const communityTaxonAncestry: string | null = communityFacts?.ancestry ?? null;
+    const communityTaxonRank: string | null = communityFacts?.rank ?? null;
 
     const updates = {
       eventId: slug,
       userId,
       taxonId,
-      taxonAncestry: obs.taxon?.ancestry ?? "",
+      taxonAncestry,
+      taxonRank,
       communityTaxonId,
       communityTaxonAncestry,
+      communityTaxonRank,
       name: obs.taxon?.preferred_common_name ?? obs.taxon?.name ?? "unknown",
       scientificName: obs.taxon?.name ?? null,
       imageUrl: obs.photos[0]?.url.replace("square", "medium") ?? null,
@@ -616,8 +678,10 @@ async function processEventObservations(
         existingData.score !== score ||
         existingData.actualScore !== actualScore ||
         existingData.taxonAncestry !== updates.taxonAncestry ||
+        (existingData.taxonRank ?? null) !== taxonRank ||
         (existingData.communityTaxonId ?? null) !== communityTaxonId ||
-        (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry;
+        (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry ||
+        (existingData.communityTaxonRank ?? null) !== communityTaxonRank;
 
       if (hasChanged) {
         batch.update(ref, updates);
@@ -764,8 +828,10 @@ async function recalculateStatsForEvent(
       teamId: teamKey,
       taxonId: taxonId,
       taxonAncestry: typeof obs.taxonAncestry === "string" ? obs.taxonAncestry : "",
+      taxonRank: typeof obs.taxonRank === "string" && obs.taxonRank.length > 0 ? obs.taxonRank : undefined,
       communityTaxonId: typeof obs.communityTaxonId === "number" ? obs.communityTaxonId : null,
       communityTaxonAncestry: typeof obs.communityTaxonAncestry === "string" ? obs.communityTaxonAncestry : null,
+      communityTaxonRank: typeof obs.communityTaxonRank === "string" && obs.communityTaxonRank.length > 0 ? obs.communityTaxonRank : undefined,
       observedAt: typeof obs.timestamp === "string" ? obs.timestamp : new Date(0).toISOString(),
     });
   }
@@ -1037,25 +1103,49 @@ export const syncObservations = onSchedule(
 
       const active: { event: SyncEvent; state: SyncState }[] = [];
       const idleDue: { event: SyncEvent; state: SyncState }[] = [];
+      const historicalBackfill: { event: SyncEvent; state: SyncState }[] = [];
+      const graceCutoff = now - POST_EVENT_GRACE_MS;
 
       for (const event of events) {
         const state = await loadSyncState(db, event.slug);
         const start = new Date(event.startsAt).getTime();
         const end = endTimeOf(event).getTime();
+
         if (start <= now && now <= end) {
           active.push({ event, state });
-        } else {
-          // Pre-event events get the short idle interval so they pick up
-          // promptly when the start moment arrives; post-event events use
-          // the long interval since iNat community-ID drift is slow.
-          const interval = now > end ? POST_EVENT_POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS;
-          if (state.lastSyncAt === null || now - state.lastSyncAt >= interval) {
+          continue;
+        }
+
+        if (end < now) {
+          // Past event. Three sub-buckets:
+          //   1. Dormant — outside grace AND fully synced before → skip.
+          //   2. Historical backfill — outside grace AND never fully synced
+          //      → one-shot full reconcile so users can browse it.
+          //   3. Recently ended — inside grace → hourly poll for late
+          //      community-ID drift.
+          if (end < graceCutoff) {
+            if (state.lastFullSyncAt !== null) continue;
+            historicalBackfill.push({ event, state });
+            continue;
+          }
+          if (state.lastSyncAt === null || now - state.lastSyncAt >= POST_EVENT_POLL_INTERVAL_MS) {
             idleDue.push({ event, state });
           }
+          continue;
+        }
+
+        // Pre-event (start > now). Short idle interval so we pick up
+        // promptly when the start moment arrives.
+        if (state.lastSyncAt === null || now - state.lastSyncAt >= IDLE_POLL_INTERVAL_MS) {
+          idleDue.push({ event, state });
         }
       }
 
-      if (active.length === 0 && idleDue.length === 0) {
+      // Cap historical backfills per tick — drains the queue over a few
+      // ticks if the umbrella has many never-synced past events.
+      const backfillsThisTick = historicalBackfill.slice(0, MAX_HISTORICAL_BACKFILLS_PER_TICK);
+
+      if (active.length === 0 && idleDue.length === 0 && backfillsThisTick.length === 0) {
         logger.info("[syncObservations] no active events", {
           duration_ms: Date.now() - startedAt,
         });
@@ -1066,7 +1156,7 @@ export const syncObservations = onSchedule(
       let deletedCount = 0;
 
       // Sync every event that is due.
-      for (const { event, state } of [...active, ...idleDue]) {
+      for (const { event, state } of [...active, ...idleDue, ...backfillsThisTick]) {
         const result = await syncSingleEvent(db, event, state);
         observationsFetched += result.observationsFetched;
         deletedCount += result.deletedCount;
@@ -1076,6 +1166,8 @@ export const syncObservations = onSchedule(
       logger.info("[syncObservations] run complete", {
         activeEvents: active.length,
         idleEvents: idleDue.length,
+        historicalBackfills: backfillsThisTick.length,
+        historicalBackfillBacklog: historicalBackfill.length - backfillsThisTick.length,
         requestCount: metrics.requestCount,
         remainingBudget: metrics.minRemainingBudget,
         pageCount: metrics.pageCount,

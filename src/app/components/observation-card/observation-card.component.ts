@@ -28,10 +28,19 @@ export class ObservationCardComponent {
   }
 
   /**
-   * Rarity points for this observation's taxon on the 1-100 scale, matching
-   * the cloud-function aggregation in `syncObservations`.
+   * Rarity points for this observation's taxon. Prefer the persisted
+   * `observation.score` (the value sync wrote, computed with the rank-aware
+   * parent walk for subspecies/variety/complex) so the card always matches
+   * the league-table number. Fall back to a live lookup only when the
+   * persisted value is missing (legacy obs docs).
    */
   get score(): number {
-    return this.rarityDataset.pointsForTaxon(this.observation?.taxonId ?? null);
+    const persisted = this.observation?.score;
+    if (typeof persisted === 'number' && persisted > 0) return persisted;
+    return this.rarityDataset.pointsForTaxon(
+      this.observation?.taxonId ?? null,
+      this.observation?.taxonRank ?? null,
+      this.observation?.taxonAncestry ?? null,
+    );
   }
 }

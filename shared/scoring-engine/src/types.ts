@@ -60,6 +60,13 @@ export interface RawObservation {
    */
   taxonAncestry: string;
   /**
+   * iNat taxon rank for `taxonId`. Lowercase, e.g. `"species"`, `"subspecies"`,
+   * `"variety"`, `"complex"`. Optional for backwards compatibility; when
+   * omitted the parent-walk fallback for fine-rank taxa cannot fire and the
+   * engine falls back to `fallbackUnknown` for misses.
+   */
+  taxonRank?: string;
+  /**
    * Community-taxon ID — iNat's consensus identification. Null when fewer
    * than 2/3 of community identifiers agree (i.e. no consensus).
    */
@@ -71,6 +78,12 @@ export interface RawObservation {
    * (tagged `no-community-taxon`).
    */
   communityTaxonAncestry: string | null;
+  /**
+   * iNat taxon rank for `communityTaxonId`. Same semantics as `taxonRank`.
+   * Resolved alongside community ancestry from the iNat `/v1/taxa/{ids}`
+   * batch endpoint and cached in `taxonAncestry/{id}` Firestore docs.
+   */
+  communityTaxonRank?: string;
   /** ISO 8601 timestamp. Used as the stable-sort key during dedup. */
   observedAt: string;
 }
@@ -95,9 +108,24 @@ export type PruneReason =
 export type ScoreSource =
   /** Author's `taxon_id` looked up in the dataset. */
   | 'taxon'
-  /** `community_taxon_id` looked up in the dataset (overrides author). */
+  /**
+   * `community_taxon_id` looked up in the dataset (overrides author).
+   * Wins over `taxon` whenever both would resolve.
+   */
   | 'communityTaxon'
-  /** Neither ID was in the dataset — `fallbackUnknown` was applied. */
+  /**
+   * Community taxon was a subspecies / variety / complex not in the dataset;
+   * the immediate parent (last id in `communityTaxonAncestry`) hit the
+   * dataset and supplied the points.
+   */
+  | 'communityTaxonParent'
+  /**
+   * Author taxon was a subspecies / variety / complex not in the dataset;
+   * the immediate parent (last id in `taxonAncestry`) hit the dataset and
+   * supplied the points.
+   */
+  | 'taxonParent'
+  /** Neither id (nor parent for fine-rank taxa) was in the dataset — `fallbackUnknown` was applied. */
   | 'fallback';
 
 /**

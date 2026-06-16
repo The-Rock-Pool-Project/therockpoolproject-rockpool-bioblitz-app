@@ -94,7 +94,11 @@ export class InatDataService {
     return results.map((obs: Observation) => {
       const taxon = obs.taxon || {};
       const imageUrl = obs.photos[0]?.url;
-      const points = this.rarityDataset.pointsForTaxon(taxon.id ?? null);
+      const points = this.rarityDataset.pointsForTaxon(
+        taxon.id ?? null,
+        taxon.rank ?? null,
+        taxon.ancestry ?? null,
+      );
 
       return {
         id: obs.id,
@@ -311,12 +315,18 @@ export class InatDataService {
   ) {
     const observationRef = doc(this.firestore, `observations/${observation.id}`);
 
-    const score = this.rarityDataset.pointsForTaxon(observation.taxon.id ?? null);
+    const score = this.rarityDataset.pointsForTaxon(
+      observation.taxon.id ?? null,
+      observation.taxon.rank ?? null,
+      observation.taxon.ancestry ?? null,
+    );
 
     const data: FirebaseObservation = {
       id: observation.id,
       userId,
       taxonId: observation.taxon.id,
+      taxonRank: observation.taxon.rank ?? null,
+      taxonAncestry: observation.taxon.ancestry ?? null,
       scientificName: observation.taxon.name,
       name: observation.taxon.preferred_common_name,
       score,

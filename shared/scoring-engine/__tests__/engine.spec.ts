@@ -231,3 +231,122 @@ describe('scoreObservations — algorithm edge cases', () => {
     assert.equal(result.datasetVersion, 'test-v1');
   });
 });
+
+// June 2026 client clarification: when a leaf taxon misses the dataset and
+// its rank is subspecies / variety / complex, walk one level up the ancestry
+// chain. Other missing-taxon ranks (species, etc.) still get the 200
+// fallback unchanged.
+describe('scoreObservations — rank-aware parent walk for missing taxa', () => {
+  const dataset = makeDataset();
+  // Synthetic subspecies whose immediate parent IS Shore crab (15 pts).
+  const subspeciesTaxonId = 1011;
+  const subspeciesAncestry = `${ANC.shoreCrab}/${TID.shoreCrab}`;
+
+  it('Subspecies not in dataset → parent IS in dataset → parent\'s points (source=taxonParent)', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        taxonAncestry: subspeciesAncestry,
+        taxonRank: 'subspecies',
+      }),
+    ];
+    const result = scoreObservations(observations, dataset);
+    const u = result.perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept[0].source, 'taxonParent');
+    assert.equal(u.kept[0].points, PTS[TID.shoreCrab]);
+  });
+
+  it('Variety not in dataset → parent IS in dataset → parent\'s points', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        taxonAncestry: subspeciesAncestry,
+        taxonRank: 'variety',
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept[0].source, 'taxonParent');
+  });
+
+  it('Complex not in dataset → parent IS in dataset → parent\'s points', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        taxonAncestry: subspeciesAncestry,
+        taxonRank: 'complex',
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept[0].source, 'taxonParent');
+  });
+
+  it('Subspecies whose parent ALSO misses dataset → 200 fallback (only one level walked)', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        // Parent 9999 not in dataset.
+        taxonAncestry: '1/10/9999',
+        taxonRank: 'subspecies',
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+  });
+
+  it('Species (NOT fine-rank) missing from dataset → 200 fallback, no walk', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        taxonAncestry: subspeciesAncestry,
+        taxonRank: 'species',
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+  });
+
+  it('Missing rank field → no walk → 200 (backwards compat: legacy obs docs)', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        taxonId: subspeciesTaxonId,
+        taxonAncestry: subspeciesAncestry,
+        // taxonRank intentionally absent
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+  });
+
+  it('Community taxon: subspecies not in dataset → community-parent points (source=communityTaxonParent)', () => {
+    const observations: RawObservation[] = [
+      obs({
+        id: 'o1',
+        // Author taxon happens to hit dataset directly; community is a finer
+        // subspecies that doesn't — community-parent should win because
+        // community takes precedence.
+        taxonId: TID.crab,
+        taxonAncestry: ANC.crab,
+        communityTaxonId: subspeciesTaxonId,
+        communityTaxonAncestry: subspeciesAncestry,
+        communityTaxonRank: 'subspecies',
+      }),
+    ];
+    const u = scoreObservations(observations, dataset).perUser.get('userA')!;
+    assert.equal(u.total, PTS[TID.shoreCrab]);
+    assert.equal(u.kept[0].source, 'communityTaxonParent');
+    assert.equal(u.verified, PTS[TID.shoreCrab]);
+    assert.equal(u.keptVerified[0].source, 'communityTaxonParent');
+  });
+});
