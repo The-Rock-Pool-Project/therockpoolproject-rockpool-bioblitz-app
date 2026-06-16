@@ -33,18 +33,17 @@ const INAT_API = process.env.INAT_API_BASE || "https://api.inaturalist.org/v1";
 const IDLE_POLL_INTERVAL_MS = 5 * 60 * 1000;
 /**
  * Post-event events are synced at most this often. Community-taxon drift on
- * iNat mostly settles within a few hours of an event ending, so a 1-hour
- * cadence is plenty — and avoids the ~345k Firestore reads per dead event
- * that the previous 5-minute cadence + 10-minute full reconcile produced
- * over the old 4-day grace window.
+ * iNat continues for several days after a bioblitz as IDs are added by
+ * other users; client wants visible league-table movement during that
+ * window, so we poll every 15 minutes (June 2026 client call).
  */
-const POST_EVENT_POLL_INTERVAL_MS = 60 * 60 * 1000;
+const POST_EVENT_POLL_INTERVAL_MS = 15 * 60 * 1000;
 /**
- * Stop syncing an event this long after its end time. Final community-ID
- * drift settles well inside 24 hours; anything later is rare enough that we
- * accept the staleness in exchange for the cost saving.
+ * Stop syncing an event this long after its end time. Per the client
+ * (June 2026), 5 days captures the bulk of post-event community-ID drift;
+ * anything later we accept as stale in exchange for the cost saving.
  */
-const POST_EVENT_GRACE_MS = 24 * 60 * 60 * 1000;
+const POST_EVENT_GRACE_MS = 5 * 24 * 60 * 60 * 1000;
 /** A full reconciliation re-fetch runs at least this often per event. */
 const FULL_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
 /**
