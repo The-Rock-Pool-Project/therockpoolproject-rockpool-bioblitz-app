@@ -12,7 +12,8 @@ import {
   where,
   getDocs,
   addDoc,
-  arrayRemove, deleteField, deleteDoc
+  arrayRemove, deleteField, deleteDoc,
+  runTransaction
 } from '@angular/fire/firestore';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { Team } from 'src/app/models/team';
@@ -187,6 +188,42 @@ export class TeamService {
     } catch (err) {
       // Non-fatal: stats doc may not exist or may be owned by sync function.
       console.warn('[removeUserFromTeam] userStats delete failed', { uid, eventId, err });
+    }
+
+    // Reverse what `EventService.addToEvent` wrote on the event doc — email
+    // from `members`, inat id from `inatIds`, and the `participants[uid]`
+    // map entry. firestore.rules:163-187 already permit this exact shape
+    // (the `removedExactly` branch + `participantsUnchangedOrOwn`). Source
+    // email/inatId from userData/{uid} so the rule's `userDataDoc()` check
+    // sees identical values. Best-effort: failure here doesn't unwind the
+    // team/user cleanup above.
+    try {
+      const userDataSnap = await getDoc(doc(this.firestore, `userData/${uid}`));
+      const email = userDataSnap.exists() ? (userDataSnap.data() as any).email : undefined;
+      const inatId = userDataSnap.exists() ? (userDataSnap.data() as any).inat_user_id : undefined;
+      const eventRef = doc(this.firestore, `events/${eventId}`);
+      await runTransaction(this.firestore, async (tx) => {
+        const snap = await tx.get(eventRef);
+        if (!snap.exists()) return;
+        const data: any = snap.data();
+        // Firestore Update's value type accepts FieldValue sentinels
+        // (arrayRemove / deleteField). `any` here avoids the TS2345 we'd
+        // otherwise hit on tx.update's narrow generic.
+        const updates: Record<string, any> = {};
+        if (typeof email === 'string' && Array.isArray(data.members) && data.members.includes(email)) {
+          updates['members'] = arrayRemove(email);
+        }
+        if (typeof inatId === 'number' && Array.isArray(data.inatIds) && data.inatIds.includes(inatId)) {
+          updates['inatIds'] = arrayRemove(inatId);
+        }
+        if (data.participants && Object.prototype.hasOwnProperty.call(data.participants, uid)) {
+          updates[`participants.${uid}`] = deleteField();
+        }
+        if (Object.keys(updates).length === 0) return;
+        tx.update(eventRef, updates);
+      });
+    } catch (err) {
+      console.warn('[removeUserFromTeam] events/{slug} cleanup failed', { uid, eventId, err });
     }
 
     this.teamSub?.unsubscribe();
