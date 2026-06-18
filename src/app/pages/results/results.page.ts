@@ -21,6 +21,17 @@ type Ranked<T> = T & { rank: number; joint: boolean };
 export class ResultsPage implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private eventService = inject(EventService);
+
+  /**
+   * Whether the event ended before now. Drives the empty-state copy on the
+   * Teams / Bioblitzers leaderboards — historic events that ran on the
+   * previous Rock Pool Project app never had their team data imported, so
+   * the "scores will appear soon" copy is misleading for them.
+   */
+  get isHistoric(): boolean {
+    const end = this.eventService.endTime;
+    return !!end && end.getTime() < Date.now();
+  }
   private teamService = inject(TeamService);
   private statsService = inject(StatsService);
   private authService = inject(AuthService);

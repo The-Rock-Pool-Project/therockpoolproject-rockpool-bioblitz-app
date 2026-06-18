@@ -1,4 +1,8 @@
 
+:host ::ng-deep .scroll-header {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
 .header-row {
   font-weight: bold;
   text-align: center;

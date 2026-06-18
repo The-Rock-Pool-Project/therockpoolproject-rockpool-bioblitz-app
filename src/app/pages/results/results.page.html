@@ -1,34 +1,32 @@
 
-<ion-content>
-  <ion-header>
-    <div
-      class="header header--black round-box"
-      [class.has-image]="event?.headerImageUrl || event?.iconUrl"
-      [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
-    >
-      <ion-grid>
-        <ion-row>
-          <ion-col>
-            <ion-toolbar>
-              <ion-buttons slot="start">
-                <ion-back-button [defaultHref]="'/event/' + event?.slug + '/event-info'" color="light" text="" icon="arrow-back"></ion-back-button>
-              </ion-buttons>
-            </ion-toolbar>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col>
-            <h2>{{ event?.title }}</h2>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col>
-            <p>Only points from the records verified by the iNaturalist community will count towards the final result.</p>
-          </ion-col>
-        </ion-row>
-      </ion-grid>
-    </div>
-  </ion-header>
+<ion-content [fullscreen]="true">
+  <div
+    class="header header--black round-box scroll-header"
+    [class.has-image]="event?.headerImageUrl || event?.iconUrl"
+    [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
+  >
+    <ion-grid>
+      <ion-row>
+        <ion-col>
+          <ion-toolbar>
+            <ion-buttons slot="start">
+              <ion-back-button [defaultHref]="'/event/' + event?.slug + '/event-info'" color="light" text="" icon="arrow-back"></ion-back-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <h2>{{ event?.title }}</h2>
+        </ion-col>
+      </ion-row>
+      <ion-row>
+        <ion-col>
+          <p>Only points from the records verified by the iNaturalist community will count towards the final result.</p>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
 
   <div class="stat-bubbles" aria-label="Event stats">
     <div class="stat-bubble stat-bubble--teams">
@@ -69,8 +67,11 @@
           </ion-col>
         </ion-row>
       </ion-grid>
-      <p class="results-empty" *ngIf="teamStats.length === 0">
+      <p class="results-empty" *ngIf="teamStats.length === 0 && !isHistoric">
         Team scores will be shown here soon as species are recorded during the BioBlitz.
+      </p>
+      <p class="results-empty" *ngIf="teamStats.length === 0 && isHistoric">
+        This event ran on a previous version of the Rock Pool Project app, so team data isn't available here. We may migrate team scores over in the future.
       </p>
       </div>
     </ng-container>
@@ -94,8 +95,11 @@
           </ion-row>
 
         </ion-grid>
-        <p class="results-empty" *ngIf="userStats.length === 0">
+        <p class="results-empty" *ngIf="userStats.length === 0 && !isHistoric">
           Team scores will be shown here soon as species are recorded during the BioBlitz.
+        </p>
+        <p class="results-empty" *ngIf="userStats.length === 0 && isHistoric">
+          This event ran on a previous version of the Rock Pool Project app, so team data isn't available here. We may migrate team scores over in the future.
         </p>
         </div>
       </ng-container>

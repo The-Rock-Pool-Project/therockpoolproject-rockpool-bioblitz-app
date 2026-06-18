@@ -1,6 +1,6 @@
-<ion-header>
+<ion-content [fullscreen]="true">
   <div
-    class="header header--black round-box"
+    class="header header--black round-box scroll-header"
     [class.has-image]="event?.headerImageUrl || event?.iconUrl"
     [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
   >
@@ -21,9 +21,6 @@
       </ion-row>
     </ion-grid>
   </div>
-</ion-header>
-
-<ion-content>
   <div class="stat-bubbles" aria-label="Event totals">
     <div class="stat-bubble stat-bubble--species">
       <span class="value">{{ speciesCount }}</span>

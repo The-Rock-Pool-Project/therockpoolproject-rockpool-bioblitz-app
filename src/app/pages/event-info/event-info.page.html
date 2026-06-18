@@ -1,6 +1,6 @@
-<ion-header>
+<ion-content [fullscreen]="true">
   <div
-    class="header header--black round-box"
+    class="header header--black round-box scroll-header"
     [class.has-image]="event?.headerImageUrl || event?.iconUrl"
     [style.--event-bg-image]="(event?.headerImageUrl || event?.iconUrl) ? 'url(' + (event?.headerImageUrl || event?.iconUrl) + ')' : null"
   >
@@ -26,9 +26,8 @@
       </ion-row>
     </ion-grid>
   </div>
-</ion-header>
 
-<ion-content class="ion-padding-start ion-padding-end ion-padding-bottom">
+  <div class="event-info-body ion-padding-start ion-padding-end ion-padding-bottom">
 
   <ng-container *ngIf="isJoiningGame; else normalContent">
     <div class="rolling-loader ion-text-center ion-margin-top">
@@ -64,7 +63,7 @@
       <div class="team-members" *ngIf="team.members?.length">
         <p class="team-members__heading">Team members</p>
         <ul class="team-members__list">
-          <li *ngFor="let m of team.members">{{ m }}</li>
+          <li *ngFor="let m of team.members">{{ memberDisplayName(m) }}</li>
         </ul>
       </div>
       <p class="status-cta">Now go to your iNaturalist app to record your observations!</p>
@@ -132,4 +131,5 @@
       Join a team
     </ion-button>
   </ng-template>
+  </div>
 </ion-content>

@@ -1,3 +1,7 @@
+:host ::ng-deep .scroll-header {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
 .team-box {
   background: var(--rockpool-w2);
   padding: 2rem;

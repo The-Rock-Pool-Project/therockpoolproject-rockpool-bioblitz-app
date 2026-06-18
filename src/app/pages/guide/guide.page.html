@@ -1,14 +1,13 @@
-<ion-header class="header--full header--cyan">
-  <ion-toolbar color="secondary"></ion-toolbar>
-  <div class="header__title">
-    <h2>What you might see</h2>
-    <ion-button fill="clear" color="light" (click)="openFilter()">
-      <ion-icon name="funnel-outline"></ion-icon>
-    </ion-button>
+<ion-content class="ion-padding-start ion-padding-end" [fullscreen]="true">
+  <div class="header--full header--cyan scroll-header">
+    <ion-toolbar color="secondary"></ion-toolbar>
+    <div class="header__title">
+      <h2>What you might see</h2>
+      <ion-button fill="clear" color="light" (click)="openFilter()">
+        <ion-icon name="funnel-outline"></ion-icon>
+      </ion-button>
+    </div>
   </div>
-</ion-header>
-
-<ion-content class="ion-padding-start ion-padding-end">
   <app-score-head [isGuide]="true"></app-score-head>
   <ion-spinner *ngIf="isLoading" name="crescent" color="primary"></ion-spinner>
   <app-creature-card

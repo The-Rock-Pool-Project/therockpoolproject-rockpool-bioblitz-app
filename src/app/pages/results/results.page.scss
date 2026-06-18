@@ -2,6 +2,10 @@
     line-height: 1.4em;
 }
 
+:host ::ng-deep .scroll-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
 :host ::ng-deep .header.has-image {
     position: relative;
     isolation: isolate;

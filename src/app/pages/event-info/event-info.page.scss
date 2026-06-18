@@ -1,3 +1,10 @@
+// Header now lives inside ion-content so it scrolls with the rest of the
+// page. Pad the top by the iOS safe-area inset so the toolbar sits clear
+// of the status bar / notch; falls back to 0 elsewhere.
+:host ::ng-deep .scroll-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
 :host ::ng-deep .header.has-image {
     position: relative;
     isolation: isolate;

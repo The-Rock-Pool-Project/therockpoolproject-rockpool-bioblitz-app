@@ -41,6 +41,10 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public hasResults = false;
   public hasTeam = false;
   public team?: Team;
+  // Display names for team members, keyed by iNat login. Populated from the
+  // server-side `getEventAttendees` callable so we can show real first +
+  // last names instead of iNat handles. Misses fall back to the login.
+  public teamMemberNames = new Map<string, string>();
   public canLeaveTeam = false;
   public canJoin: boolean = true;
   public isJoiningGame = false;
@@ -114,6 +118,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
             return this.statsService.getStatsForUserIds(team.members, this.event.slug);
           }
           this.canLeaveTeam = false;
+          this.teamMemberNames = new Map();
           return EMPTY;
         }),
         takeUntil(this.destroy$)
@@ -124,6 +129,17 @@ export class EventInfoPage implements OnInit, OnDestroy {
         // stats as zero (e.g. just-joined team before userStats listener has
         // emitted) so the button shows immediately.
         this.canLeaveTeam = (myStats?.observationCount ?? 0) === 0;
+
+        // Map iNat login → iNat display name (the `user.name` field from
+        // the iNat profile, captured at sync time). Skip empties so the
+        // template's fallback to the login fires for users who haven't
+        // recorded yet (no userName populated) or who never set a name on
+        // iNat at all.
+        const names = new Map<string, string>();
+        for (const s of stats) {
+          if (s.userId && s.userName) names.set(s.userId, s.userName);
+        }
+        this.teamMemberNames = names;
       });
   }
 
@@ -202,6 +218,11 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   /** Fetches the participant's iNaturalist profile for the welcome message. */
+  /** Public helper used by the template to resolve a member's display name. */
+  public memberDisplayName(login: string): string {
+    return this.teamMemberNames.get(login) ?? login;
+  }
+
   private async loadProfile(uid: string): Promise<void> {
     try {
       if (!this.userService.userData) {
