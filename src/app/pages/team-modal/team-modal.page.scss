@@ -1,5 +1,31 @@
 @use "../../../theme/mixins.scss";
 
+.registered-callout {
+  background: var(--rockpool-w2);
+  border-radius: 12px;
+  padding: 18px 18px 14px;
+  margin-bottom: 8px;
+  font-family: var(--rockpool-body);
+
+  h3 {
+    margin: 0 0 8px;
+    font-family: var(--rockpool-heading);
+    font-size: 20px;
+    color: var(--ion-color-dark);
+  }
+
+  p {
+    margin: 0 0 10px;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--ion-color-dark);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
 .selection-box {
   display: flex;
   flex-direction: column;

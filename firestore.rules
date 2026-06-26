@@ -18,15 +18,27 @@ service cloud.firestore {
       return request.resource.data[field] == resource.data[field];
     }
 
+    // `unchanged` for fields that may be absent on either side. Server-managed
+    // fields written by Cloud Functions (Admin SDK) don't exist until the
+    // function runs, so we can't index `data[field]` unconditionally.
+    function unchangedOpt(field) {
+      return request.resource.data.get(field, null) == resource.data.get(field, null);
+    }
+
+    // True iff newList == oldList + [element]. Uses set-style ops to avoid
+    // CEL slice indexing on empty lists, which has tripped rule eval at
+    // `newList[0:0]` even though the slice is logically empty.
     function appendedExactly(oldList, newList, element) {
       return newList.size() == oldList.size() + 1
-        && newList[0:oldList.size()] == oldList
-        && newList[oldList.size()] == element;
+        && newList.hasAll(oldList)
+        && (element in newList)
+        && !(element in oldList);
     }
 
     function removedExactly(oldList, newList, element) {
       return newList.size() == oldList.size() - 1
         && oldList.hasAll(newList)
+        && (element in oldList)
         && !(element in newList);
     }
 
@@ -170,7 +182,9 @@ service cloud.firestore {
         && createParticipantsOk(request.auth.uid);
       allow update: if isAuthed()
         && unchanged('date')
-        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds', 'participants'])
+        && request.resource.data.keys().hasOnly(['date', 'members', 'inatIds', 'participants', 'followUpEmailSent', 'followUpAutomationIndex'])
+        && unchangedOpt('followUpEmailSent')
+        && unchangedOpt('followUpAutomationIndex')
         && participantsUnchangedOrOwn(request.auth.uid)
         && (
           (

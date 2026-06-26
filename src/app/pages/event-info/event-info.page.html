@@ -56,6 +56,18 @@
       </div>
     </div>
 
+    <ion-button
+      [disabled]="isJoiningGame"
+      color="tertiary"
+      shape="round"
+      expand="block"
+      class="join-game-btn"
+      (click)="promptChildrenCount()"
+      *ngIf="(isMember | async) === false && canJoin"
+    >
+      Join the game
+    </ion-button>
+
     <div class="status-block" *ngIf="team">
       <div class="status-chips">
         <span class="chip chip--team">You're in Team {{ team.teamName }} | Code: {{ team.code }}</span>
@@ -109,17 +121,6 @@
         <strong>Contact:</strong> {{ event?.contact }}
       </p>
     </ng-container>
-
-    <ion-button
-      [disabled]="isJoiningGame"
-      color="tertiary"
-      shape="round"
-      expand="block"
-      (click)="promptChildrenCount()"
-      *ngIf="(isMember | async) === false && canJoin"
-    >
-      Join the game
-    </ion-button>
 
     <ion-button
       color="secondary"
