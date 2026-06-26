@@ -179,6 +179,7 @@ export class EventService {
       eventFinish: event.endsAt ? this.formatEventDate(event.endsAt) : '',
       eventDescription: event.description ?? '',
       eventHub: event.hub ?? '',
+      eventPlaceId: event.placeId,
     });
   }
 

@@ -23,6 +23,10 @@ interface JoinPayload {
   eventFinish?: string;
   eventDescription?: string;
   eventHub?: string;
+  // iNat place id for the project. Used to resolve a hub via
+  // `hubs/{id}.inatPlaceId` when there is no explicit `eventHub` override.
+  // No match → pilot/testing event route (per the Shiny-app logic).
+  eventPlaceId?: number;
 }
 
 const EMPTY_DESCRIPTION_FALLBACK = "For more information contact the hub admin";
@@ -62,6 +66,31 @@ async function nextJoinRotationIndex(
     tx.set(ref, { index: next }, { merge: true });
     return ((next % size) + size) % size;
   });
+}
+
+/**
+ * Find the hub doc id whose `inatPlaceId` matches the supplied iNat place id.
+ * Mirrors the Shiny app's hub-lookup table. Returns undefined when no hub
+ * matches, which is the pilot/testing event signal.
+ *
+ * @param {FirebaseFirestore.Firestore} db - Firestore instance.
+ * @param {number} placeId - iNat project place id.
+ * @return {Promise<string | undefined>} Matching hub doc id, if any.
+ */
+async function findHubByPlaceId(
+  db: FirebaseFirestore.Firestore,
+  placeId: number,
+): Promise<string | undefined> {
+  try {
+    const snap = await db.collection("hubs")
+      .where("inatPlaceId", "==", placeId)
+      .limit(1)
+      .get();
+    return snap.empty ? undefined : snap.docs[0].id;
+  } catch (err) {
+    logger.warn(`findHubByPlaceId(${placeId}) failed`, err);
+    return undefined;
+  }
 }
 
 /**
@@ -122,7 +151,7 @@ export const onEventJoin = onCall(
     const eventLocation = payload.eventLocation ?? "";
     const eventStart = payload.eventStart ?? "";
     const eventFinish = payload.eventFinish ?? "";
-    const eventHub = payload.eventHub ?? "";
+    const eventPlaceId = typeof payload.eventPlaceId === "number" ? payload.eventPlaceId : undefined;
     const eventDescription = payload.eventDescription && payload.eventDescription.trim().length > 0 ?
       payload.eventDescription :
       EMPTY_DESCRIPTION_FALLBACK;
@@ -145,8 +174,20 @@ export const onEventJoin = onCall(
       const cfg = await loadMailerliteConfig(db);
       const isNational = eventName.toLowerCase().includes("national");
 
+      // Resolve the effective hub id. Admin override wins (set via
+      // `hub: cornwall` in the iNat project's [rockpool] meta block). Fall
+      // back to a place-id lookup against hubs/{id}.inatPlaceId, mirroring
+      // the Shiny app's reference list. Undefined → pilot/testing route.
+      let resolvedHub = payload.eventHub ?? "";
+      if (!resolvedHub && !isNational && typeof eventPlaceId === "number") {
+        resolvedHub = await findHubByPlaceId(db, eventPlaceId) ?? "";
+      }
+
       // Build the PDF-aligned subscriber field set. hub_* only populated
-      // when the event has a hub linkage in [rockpool] meta.
+      // when the event resolves to a known hub; for pilot events (and
+      // National, where the email template ignores hub fields) we
+      // explicitly blank them so stale values from prior sign-ups don't
+      // leak through the merge tags in the confirmation email.
       const fields: Record<string, string> = {
         event_id: eventInatProjectId,
         event_name: eventName,
@@ -156,22 +197,29 @@ export const onEventJoin = onCall(
         event_description: eventDescription,
         event_slug: eventSlug,
       };
-      if (eventHub) {
-        Object.assign(fields, await hubFields(db, eventHub));
+      if (resolvedHub) {
+        Object.assign(fields, await hubFields(db, resolvedHub));
+      } else {
+        fields.hub_name = "";
+        fields.hub_url = "";
+        fields.hub_email = "";
       }
 
-      // Choose the confirmation group. National BioBlitz events use a
-      // single dedicated group (no rotation); everything else cycles
-      // across the 5-lane rotation to bypass MailerLite's 24h automation
-      // cooldown when several events run on the same day.
+      // Choose the confirmation group.
+      //   National (title contains "national") → nationalGroupId
+      //   Resolved hub                          → 5-lane rotation
+      //   Neither                               → pilotGroupId
+      // The 5-lane rotation exists to bypass MailerLite's 24h automation
+      // cooldown when one user signs up to several events the same day.
       let groupId: string | undefined;
-      let rotationLabel = "national";
+      let rotationLabel: string;
       if (isNational) {
         groupId = cfg.nationalGroupId;
+        rotationLabel = "national";
         if (!groupId) {
           logger.warn("onEventJoin: National event but nationalGroupId not configured; skipping group assignment");
         }
-      } else {
+      } else if (resolvedHub) {
         const groupIds = cfg.joinGroupIds ?? [];
         if (groupIds.length < MIN_ROTATION_SIZE) {
           logger.warn(
@@ -182,6 +230,12 @@ export const onEventJoin = onCall(
         const index = await nextJoinRotationIndex(db, groupIds.length);
         groupId = groupIds[index];
         rotationLabel = `lane-${index}`;
+      } else {
+        groupId = cfg.pilotGroupId;
+        rotationLabel = "pilot";
+        if (!groupId) {
+          logger.warn("onEventJoin: pilot event but pilotGroupId not configured; skipping group assignment");
+        }
       }
 
       let subscriber = await findSubscriber(email);
@@ -214,7 +268,7 @@ export const onEventJoin = onCall(
       }
 
       logger.info(
-        `Synced event join for ${uid} to MailerLite (subscriber ${subscriber.id}, hub ${eventHub || "n/a"}, group ${groupId}, ${rotationLabel}, event ${eventSlug})`,
+        `Synced event join for ${uid} to MailerLite (subscriber ${subscriber.id}, hub ${resolvedHub || "n/a"}, group ${groupId}, ${rotationLabel}, event ${eventSlug})`,
       );
       return { ok: true };
     } catch (err) {

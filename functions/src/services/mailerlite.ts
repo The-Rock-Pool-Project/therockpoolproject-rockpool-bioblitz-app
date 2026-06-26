@@ -25,6 +25,7 @@ export interface MailerLiteSubscriber {
 export interface MailerLiteConfig {
   membersGroupId?: string;
   nationalGroupId?: string;
+  pilotGroupId?: string;
   joinGroupIds?: string[];
   followUpGroupIds?: string[];
 }

@@ -51,6 +51,13 @@ export interface AppEvent {
    * description.
    */
   hub?: string;
+  /**
+   * iNat place id for the project. Surfaced from the iNat payload by
+   * `toAppEvent` in functions/src/events.ts and forwarded to `onEventJoin`
+   * so the function can resolve a hub from `hubs/{id}.inatPlaceId`. No
+   * match → pilot/testing event routing (mirrors the Shiny app's logic).
+   */
+  placeId?: number;
   /** Reserved for future test-event filtering; always false from iNat today. */
   isTest?: boolean;
   /** All children of the BioBlitz Battle umbrella are bioblitzes by definition. */

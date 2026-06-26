@@ -72,6 +72,24 @@
     }
 }
 
+.registered-block {
+    background: var(--rockpool-w4);
+    padding: 20px;
+    margin: 0 0 20px;
+    border-radius: 10px;
+
+    &__heading {
+        font-weight: 600;
+        margin: 0 0 8px;
+    }
+
+    p {
+        margin: 0 0 8px;
+
+        &:last-child { margin-bottom: 0; }
+    }
+}
+
 .status-block {
     background: var(--rockpool-w4);
     padding: 20px;

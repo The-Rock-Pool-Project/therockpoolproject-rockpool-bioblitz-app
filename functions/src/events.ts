@@ -28,6 +28,10 @@ interface AppEvent {
   // inside the [rockpool] meta block. Consumed by onEventJoin to populate
   // MailerLite hub_* merge fields.
   hub?: string;
+  // iNat place id, copied straight from the iNat project. Surfaced to the
+  // client so onEventJoin can resolve a hub by matching place id (falls back
+  // to pilot routing when there is no match).
+  placeId?: number;
   isTest?: boolean;
   isBioblitz: boolean;
 }
@@ -236,6 +240,7 @@ function toAppEvent(p: INatChildProject, placeNames: Map<number, string>): AppEv
     contact: meta.contact,
     bring: meta.bring,
     hub: meta.hub,
+    placeId: p.place_id,
     isTest: false,
     isBioblitz: true,
   };
