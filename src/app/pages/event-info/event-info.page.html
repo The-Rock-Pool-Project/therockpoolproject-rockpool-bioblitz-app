@@ -122,15 +122,22 @@
       </p>
     </ng-container>
 
-    <ion-button
-      color="secondary"
-      shape="round"
-      expand="block"
-      (click)="navigateToTeam()"
-      *ngIf="(isMember | async) && !hasTeam && canJoin"
-    >
-      Join a team
-    </ion-button>
+    <ng-container *ngIf="(isMember | async) && !hasTeam && canJoin">
+      <div class="registered-block">
+        <p class="registered-block__heading">You're registered! 🎉</p>
+        <p>You're all set for this event.</p>
+        <p>Before taking part, you can either create a team or join an existing one. You can sort this out now or when you arrive at the event.</p>
+      </div>
+
+      <ion-button
+        color="secondary"
+        shape="round"
+        expand="block"
+        (click)="navigateToTeam()"
+      >
+        Join a team
+      </ion-button>
+    </ng-container>
   </ng-template>
   </div>
 </ion-content>
