@@ -23,7 +23,18 @@ export class UserService {
 
   constructor() {
     this.authService.loggedIn.subscribe((status) => {
-      if (!status) return;
+      if (!status) {
+        // Multi-account switch bug: without clearing, the next signed-in
+        // user reads the previous user's cached data (email / inat id /
+        // tokens) until the async getDetails below resolves. Downstream
+        // writes then carry the wrong inat_user_id and trip Firestore
+        // rule checks such as `inatUsers[0] == userDataDoc().inat_user_id`
+        // during team create.
+        this._userData = null;
+        this._userId = '';
+        this.userKeys = { authToken: '', apiToken: '' };
+        return;
+      }
       this._userId = this.authService.getCurrentUserUid();
       if (!this._userId) return;
       // Fire-and-forget the cache warm. Swallow rejections so a

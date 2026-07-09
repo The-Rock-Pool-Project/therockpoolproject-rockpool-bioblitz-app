@@ -163,9 +163,16 @@ export class EventService {
 
     if (alreadyMember) return;
 
-    this.fireJoinConfirmation(event).catch((err) =>
-      console.warn('Join confirmation email failed', err)
-    );
+    // Only fire the "welcome to the event" MailerLite automation if the live
+    // event hasn't finished yet. Team joins are allowed through the whole
+    // verification window (see event-info.page.ts canJoin), but a
+    // confirmation email delivered days after the event ran reads as noise.
+    const eventEnd = this.endTime;
+    if (!eventEnd || new Date() <= eventEnd) {
+      this.fireJoinConfirmation(event).catch((err) =>
+        console.warn('Join confirmation email failed', err)
+      );
+    }
   }
 
   private async fireJoinConfirmation(event: AppEvent) {

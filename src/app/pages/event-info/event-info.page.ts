@@ -86,14 +86,24 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     const endTime = this.eventService.endTime;
     const startTime = this.eventService.startTime;
+    const obsEndTime = this.eventService.obsEndTime;
     this.start = startTime;
     this.updateTimer();
 
     if (startTime && endTime) {
       this.hasResults = startTime < now;
-      // canJoin requires the event to still be within its window AND have a
-      // real iNat project ID (defensive — iNat-sourced events always do).
-      this.canJoin = now <= endTime && !!this.event?.inatProjectId;
+      // Join stays open through whichever window is later: the live/iNat-d2
+      // end (endTime) or the admin-declared review window (obsEndTime =
+      // verifyEndsAt, else startTime + 4 days midnight fallback). The
+      // earlier `obsEndTime ?? endTime` collapsed to obsEndTime whenever
+      // it existed, so an event whose owner extended iNat's d2 (endTime
+      // future) could still be gated by a past start+4d fallback — hiding
+      // the join button while the timer was still counting down.
+      const joinCutoff = new Date(Math.max(
+        endTime.getTime(),
+        obsEndTime?.getTime() ?? 0,
+      ));
+      this.canJoin = now <= joinCutoff && !!this.event?.inatProjectId;
       this.endTimeCheckSub = interval(1000).subscribe(() => {
         const current = new Date();
         if (!this.hasResults && current > startTime) {
@@ -300,7 +310,12 @@ export class EventInfoPage implements OnInit, OnDestroy {
       const uid = this.authService.getCurrentUserUid();
       if (!uid) throw new Error('You must be logged in to join a game.');
 
-      if (!this.userService.userData) {
+      // Refetch when cache is empty OR when the cached uid doesn't match
+      // the current auth uid (multi-account switch). Reading the stale
+      // userData feeds the previous user's email / inat_user_id into
+      // addToEvent, which then trips the Firestore rule
+      // `appendedExactly(..., userDataDoc().email)` and denies the write.
+      if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
       }
 

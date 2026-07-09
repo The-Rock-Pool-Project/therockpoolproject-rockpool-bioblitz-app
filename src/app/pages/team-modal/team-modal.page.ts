@@ -88,6 +88,15 @@ export class TeamModalPage {
         return;
       }
 
+      // Belt-and-braces against a stale UserService cache after an
+      // account switch: if the cached uid doesn't match the current auth
+      // uid, refetch before reading inat_user_id. Otherwise team creation
+      // writes the previous user's inat id and the Firestore rule
+      // `inatUsers[0] == userDataDoc().inat_user_id` denies the create.
+      if (!this.userService.userData || this.userService.userId !== uid) {
+        await this.userService.getDetails(uid);
+      }
+
       if (!this.userService.userData?.inat_user_id) {
         await this.showError('iNat user not found. Please sign in again and retry.');
         return;
@@ -136,6 +145,11 @@ export class TeamModalPage {
         await this.showError('That join code cannot be found for this event. Please try again.');
         this.step = 3;
         return;
+      }
+
+      // Same account-switch guard as createTeam — see the comment there.
+      if (!this.userService.userData || this.userService.userId !== uid) {
+        await this.userService.getDetails(uid);
       }
 
       if (!this.userService.userData?.inat_user_id) {

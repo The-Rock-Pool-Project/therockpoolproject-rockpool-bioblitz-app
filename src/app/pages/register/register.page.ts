@@ -112,8 +112,10 @@ export class RegisterPage implements OnInit {
       const uid = this.authService.getCurrentUserUid();
       if (!uid) throw new Error('You must be signed in to register.');
 
-      // userData was populated by the OAuth success page; ensure it's loaded.
-      if (!this.userService.userData) {
+      // userData was populated by the OAuth success page; ensure it's loaded
+      // AND matches the current auth uid. A stale cache from a previous
+      // account would otherwise be written into the members doc.
+      if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
       }
       const userData = this.userService.userData;
