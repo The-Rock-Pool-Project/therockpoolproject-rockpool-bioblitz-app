@@ -1,0 +1,528 @@
+Story 6.1 — Social sharing: share a record with a branded image
+
+Source: Feature cost estimate "Social Sharing", 19-costing-social-sharing.html
+(RockPoolPack-01-04-2026), 17h / £1,615. Client has since confirmed leaderboard
+sharing is NOT required — record sharing only.
+Feature: Social Sharing
+Tier: Should
+Estimate: 19h — the costed 17h (6h share integration, 8h branded image, 3h
+test/revisions/handover) plus 2h for shareImageProxy, confirmed 2026-08-05.
+The original 17h was explicitly indicative and assumed iNat photos could be
+drawn on a canvas directly. Measurement showed ~15% cannot (see CORS below),
+and the client has confirmed every shared image must carry its photo. The 2h
+is additive rather than taken out of the 3h testing line: this feature has two
+device-dependent surfaces — the share sheet and canvas export — and eating the
+test budget to pay for the proxy is exactly where it would go wrong.
+Depends on: None
+Blocks: None
+
+User story
+As a participant, I want to share a record I have made — the species, its photo
+and its score — straight from the app to my social apps, so that I can show off
+a good find without leaving the app or building the post myself.
+
+As The Rock Pool Project, I want every share to carry our branding, the event
+name and a campaign hashtag, so that participants' own networks become reach for
+the project at no media cost.
+
+Description
+Add a share action to an observation. Tapping it generates a branded square
+image for that record on the device, then hands image + text + link to the
+operating system share sheet (Web Share API level 2) so the participant picks
+the destination app.
+
+Leaderboard / league-table sharing is explicitly out of scope (client decision).
+Nothing is added to the results page.
+
+Technical notes:
+
+    Entry point
+        A share button on the observation card
+        (src/app/components/observation-card/observation-card.component.*).
+        Rendered only when `isGuide` is false and `verify` is false, so it never
+        appears in the guide or the verification queues. The card body is
+        currently a whole-item link to iNaturalist — the share control must
+        stopPropagation so tapping share does not also open iNat.
+        Consumers affected: observations.page.html only (taxon.page.html and
+        teams.page.html pass verify=true; template.page.html is a scratch page).
+
+    Whose records can be shared
+        CONFIRMED 2026-08-05: own records only. The share control appears only
+        on records the signed-in user recorded.
+
+        Rationale — the observation photo belongs to the recorder, and their
+        iNat photo licence is not checked anywhere in the sync pipeline
+        (functions/src/syncObservations.ts:671 stores `obs.photos[0].url`
+        unconditionally; the licence check at :646 applies only to `taxonImg`).
+        Sharing another participant's photo to Instagram is a licensing and
+        consent question, not a technical one.
+
+        Keep it behind a config flag `sharing.ownRecordsOnly` in
+        src/environments/*.ts, default true, rather than hard-coding the
+        restriction — the client has framed this as "at the moment", so the
+        decision should be reversible without re-architecting. Widening it
+        later is then a flag flip plus the licence gate described under
+        Decisions.
+
+        The image always carries an attribution line regardless.
+
+    Resolving "own" — this needs a small piece of plumbing, because the two
+    sides do not currently share an identifier:
+        `FirebaseObservation.userId` is the iNat *login* string
+        (syncObservations.ts:614 — `obs.user?.login`).
+        The app's stored `UserData` (src/app/models/user.ts) holds
+        `inat_user_id`, a number, and no login at all.
+    So there is nothing to compare today. The login is reachable via
+    `InatAuthService.getiNatDetails(token)` → `INatUser.login`, but that is a
+    network call to inaturalist.org/users/edit.json and must not be made per
+    card while rendering a list.
+
+    Resolve it once and cache:
+      - Write `login` onto the UserData doc at authentication time, alongside
+        the existing `inat_user_id`. Add `login?: string` to the UserData
+        interface.
+      - For existing user docs that predate this, fall back to a single
+        `getiNatDetails` call on first need, then persist it — so the backfill
+        happens naturally as users sign in, with no migration script.
+      - Expose it as a synchronous getter on UserService so the card can decide
+        visibility without awaiting anything.
+    Until the login resolves, render no share control rather than a flickering
+    one that appears a moment later.
+
+    A note on robustness: iNat logins are user-changeable, so a login-string
+    match can go stale between syncs. It self-heals, because syncObservations
+    rewrites `userId` from the live payload on each run. The fully robust
+    alternative is to store `obs.user.id` (numeric, immutable) on each
+    observation during sync and match on that, but it needs a sync change plus
+    a backfill of existing observation docs. Login matching is adequate for
+    gating a share button; escalate to the numeric id only if it proves flaky
+    in testing.
+
+    ShareService (new: src/app/services/share/share.service.ts)
+        canShare(): feature-detects `navigator.share` and
+        `navigator.canShare({ files: [...] })`.
+        shareObservation(obs, event): builds the image, assembles the payload,
+        calls navigator.share.
+        Three-tier degradation, decided at call time:
+          1. Files supported (iOS Safari 15+, Android Chrome) — share
+             { files: [png], text, url }.
+          2. navigator.share present but files rejected — share { text, url }
+             only, and toast "Image saved to your device" after triggering a
+             download of the PNG.
+          3. No navigator.share (most desktop browsers) — download the PNG and
+             copy text+url to the clipboard, with a toast saying so.
+        AbortError from navigator.share (user dismissed the sheet) is swallowed
+        silently — it is not an error state.
+
+    Branded image generation (new: src/app/services/share/share-image.ts)
+        Client-side `<canvas>` at 1080×1080, exported via `canvas.toBlob` as
+        PNG, wrapped in a File named `rockpool-<taxonId>.png`. Square works in
+        the feed on every platform and is acceptable in Stories; a second 9:16
+        variant is out of scope.
+        Layout, top to bottom:
+          - The observation photo, cover-fitted, filling the upper ~70%.
+          - A gradient scrim so text stays legible over any photo.
+          - Common name (observation.name) large; scientific name
+            (observation.scientificName) below in italic, suppressed when equal
+            to the common name — same rule the card already uses.
+          - Score badge showing the same number the card shows: persisted
+            `observation.score` when > 0, else the RarityDatasetService lookup.
+            Reuse the getter logic from ObservationCardComponent rather than
+            re-deriving it, so the image can never disagree with the card.
+          - Footer strip: Rock Pool logo (src/assets/logo-white.svg), event
+            title, and both hashtags on one line — event tag then
+            #TheRockPoolProject. Two tags plus a long event title is the
+            tightest part of the layout; if it does not fit at 1080 wide, drop
+            the event title from the footer before dropping either tag, since
+            the title already appears in the share text.
+          - Attribution line, small: "Recorded by <userName || userId> ·
+            iNaturalist". Where the share-time fetch has run, prefer the
+            photo's `attribution` field, which iNat returns pre-formatted —
+            e.g. "(c) Stefan, some rights reserved (CC BY-NC), uploaded by
+            Stefan". Using iNat's own string keeps the credit correct for
+            every licence without us reimplementing licence naming.
+        Fonts: Chivo is loaded from Google Fonts in src/theme/variables.scss.
+        Canvas text does not wait for webfonts — `await document.fonts.ready`
+        (and an explicit `document.fonts.load` for each weight used) before the
+        first fillText, or the render silently falls back to a system font.
+        Colours from the existing theme tokens (--ion-color-dark #191d2d,
+        --ion-color-tertiary #f79824, --rockpool-* set).
+
+    Photo resolution — `imageUrl` in Firestore is the iNat *square* variant
+    (75px); see the comment at syncObservations.ts:667. Upscaled to 1080 it is
+    unusable.
+
+    Note on re-fetching from iNat at share time: it does not yield a larger
+    URL. The v1 observations endpoint returns `photos[].url` as the square
+    variant, and InatPhoto (src/app/models/inat.ts:31-37) carries only
+    url / square_url / medium_url — there is no large_url. Sizes come from
+    path substitution whichever route is taken, because that substitution IS
+    the iNat convention.
+
+    So: rewrite the filename segment `square.` → `large.` first (iNat serves
+    square/small/medium/large/original from the same path). No network round
+    trip, works from cache when offline.
+
+    A share-time fetch is still worth having as the next rung, because of what
+    it returns beyond the URL: the photo's `license_code`, the photo's current
+    state (it may have been replaced or deleted since the last sync), and the
+    full `photos[]` array rather than `photos[0]` alone. Use the existing
+    `InatDataService.getObservation(id)` (inat-data.service.ts:221) — it is
+    already wrapped in withInatRetry, so 429/5xx backoff is handled. Sharing is
+    a rare, user-initiated action, so this sits nowhere near iNat's 60/min
+    guidance.
+
+    Fallback chain, in order:
+      1. imageUrl with `square.` → `large.` substitution, routed through the
+         proxy when the host is static.inaturalist.org (see CORS below).
+      2. On load failure, getObservation(id) → take photos[0].url, apply the
+         same substitution and the same proxy rule, retry.
+      3. taxonImg (already a medium_url, and already licence-checked at
+         syncObservations.ts:646).
+      4. A branded photo-less layout — a genuine error path only, not the
+         routine outcome for any class of record.
+    The image must always be produced; a missing photo degrades the design, it
+    does not fail the share.
+
+    Re-fetching does NOT solve the CORS problem below — canvas tainting is a
+    property of the photo host's response headers, not of how the URL was
+    obtained. The proxy is what solves it.
+
+    CORS — measured against the live iNat hosts on 2026-08-05, so this is a
+    known quantity rather than an open risk. Drawing a remote image on a canvas
+    taints it unless the host sends Access-Control-Allow-Origin, and `toBlob`
+    on a tainted canvas throws SecurityError. iNat splits photos across two
+    hosts, and they behave differently:
+
+      inaturalist-open-data.s3.amazonaws.com — returns
+      `Access-Control-Allow-Origin: *` on square, large and original. Loads
+      cleanly with `img.crossOrigin = 'anonymous'`; canvas stays untainted.
+      Holds every openly-licensed photo (cc-by-nc etc.).
+
+      static.inaturalist.org — returns NO Access-Control-Allow-Origin header at
+      all, on any variant (verified across three separate photos). Canvas will
+      taint and the export will throw. Holds the all-rights-reserved photos,
+      i.e. those with `license_code: null`.
+
+    Sampled over 200 recent observations, the split was 268 photos on the
+    open-data host to 46 on static — so roughly 15% of records land on the
+    host that blocks canvas export. That 15% is not an edge case that can be
+    ignored, and it is NOT avoided by the ownRecordsOnly default: a participant
+    whose iNat account defaults to all-rights-reserved hits it on their own
+    records, which is the primary use case.
+
+    CONFIRMED 2026-08-05: build the proxy. The client's requirement is that
+    every shared image has the same impact, and that means every one of them
+    carries the photo. A photo-less card for one participant in seven is not
+    acceptable as a permanent state.
+
+    shareImageProxy — new file functions/src/shareImageProxy.ts, exported from
+    index.ts. Fetches the photo server-side and re-serves the bytes with
+    permissive CORS, so the canvas stays clean.
+
+      Shape: `onRequest`, region "europe-west2". This deviates from the house
+      pattern — every existing function is `onCall` — because the browser loads
+      it via `<img src>`, not through the Firebase SDK. Node 20 is already the
+      functions runtime, so global `fetch` is available and the function needs
+      no new dependencies.
+
+      Security — a naive `?url=` proxy is an open proxy and an SSRF vector:
+      anyone could point it at arbitrary hosts, including cloud metadata
+      endpoints, on the project's billing. Required controls:
+        - Hostname allow-list of exactly static.inaturalist.org and
+          inaturalist-open-data.s3.amazonaws.com. Parse with `new URL()` and
+          compare `hostname` exactly — no substring or regex matching, which
+          `evil.com/static.inaturalist.org` would defeat.
+        - GET only; reject everything else.
+        - Reject responses whose content-type is not an image.
+        - Cap response size; refuse anything implausible for a photo.
+      This hardening, not the fetching, is the bulk of the review effort.
+
+      Caching — respond with a long `Cache-Control: public, max-age=31536000,
+      immutable`. Photo URLs are content-addressed by photo id, so they never
+      change meaning. Route it through a Hosting rewrite (`/share-photo/**` →
+      the function) so repeat shares of the same photo are served by the CDN
+      rather than re-invoking. Gotcha: Firebase Hosting rewrites match in
+      order, and firebase.json currently ends with a catch-all `**` →
+      /index.html, so the new rule must be inserted BEFORE it or it will never
+      match. Confirm current Firebase support for Hosting rewrites to v2
+      functions in europe-west2 before relying on the rewrite; the function
+      works via its own URL regardless, only the CDN caching depends on it.
+
+      Cost — one invocation plus ~1MB egress per shared static-host photo, and
+      only for that ~15%. Negligible at this app's volume, and the CDN cache
+      removes repeats.
+
+    Client side: in share-image.ts, route the URL through the proxy when its
+    hostname is static.inaturalist.org, and load it directly otherwise, so
+    open-data photos never pay the extra hop. Decide by hostname, not by
+    trial-and-error — a tainted canvas only reveals itself at toBlob, after the
+    whole render has been done and thrown away.
+
+    The photo-less layout stays in the code as the last-resort fallback (see
+    the chain above) — it is now an error path, not a routine outcome for a
+    whole class of records.
+
+    URL variant substitution — replace only the basename of the final path
+    segment, preserving the extension: photo URLs use both `.jpg` and `.jpeg`
+    in the wild (both seen in the sampling above), so a naive `square.jpg` →
+    `large.jpg` string replace silently misses the `.jpeg` set.
+
+    Size — `large` is the right variant: ~1024px on the long edge (760KB-1MB
+    observed) against `original` at 2.7-3.5MB. The photo occupies the upper
+    ~70% of a 1080 canvas, about 756px tall, so `large` needs no upscaling.
+    Do not use `original`; it triples mobile data for no visible gain.
+
+    Share text and link
+        Text: "<common name> — <score> points at <event title>! <tags>"
+        Link: the app's event observations URL for that event, i.e.
+        `<origin>/observations/<event.slug>`, plus `?utm_source=share`.
+
+    Hashtags — every share carries two, event tag first, project tag second:
+
+        #ChangingTidesBioblitzFalmouth #TheRockPoolProject
+
+    The event tag is derived per event (client decision, 2026-08-05); the
+    project tag #TheRockPoolProject is constant and always present (client
+    decision, 2026-08-05), so shares stay aggregatable across every event even
+    as event tags change.
+
+    Project tag: `sharing.projectHashtag` in src/environments/*.ts, value
+    "TheRockPoolProject". In config rather than hard-coded so it can be changed
+    without hunting through the image renderer and the share text builder,
+    which both consume it.
+
+    De-duplication: if the derived event tag equals the project tag
+    case-insensitively — an event literally titled "The Rock Pool Project"
+    would produce exactly that — emit the project tag once only. Two identical
+    tags in one post reads as a bug.
+
+    Event tag — derived from the event name, with a per-event override. Two
+    layers:
+
+      1. Override. Add a `hashtag` key to the existing `[rockpool]` block
+         parser — one extra `case "hashtag": meta.hashtag = value; break;` in
+         parseEventMeta (functions/src/events.ts:183, already merged and live).
+         An organiser writing `hashtag: BigRockPoolChallenge` in the iNat
+         project description gets exactly that tag, no redeploy. This is what
+         makes "maybe change later" cheap — the client changes it themselves,
+         per event, in a field they already edit.
+      2. Derivation, used whenever no override is set.
+
+    Derive in `toAppEvent` (functions/src/events.ts:218) and store the result
+    on AppEvent as a new optional `hashtag` field, so it is computed once
+    server-side and every client just renders a string — same pattern as the
+    other [rockpool] fields. Add `hashtag?: string` to both AppEvent
+    (src/app/models/event-domain.ts) and the matching type in events.ts.
+
+    Derivation rules, applied to `title`:
+      - Strip a leading organisation prefix — /^the rock pool project\s*[-–—:]\s*/i.
+        Real titles are prefixed with it and it is pure boilerplate; without
+        this step "The Rock Pool Project - Changing Tides Bioblitz - Falmouth"
+        yields a 47-character tag.
+      - Split on whitespace and separators, drop anything non-alphanumeric
+        (the "!" in "The Big Rock Pool Challenge!" must not survive).
+      - Capitalise the first letter of each word, but leave words that already
+        contain internal capitals untouched — "BioBlitz" must not be flattened
+        to "Bioblitz".
+      - Join with no spaces, prefix "#".
+      - If the result exceeds 30 characters, truncate at a word boundary
+        rather than mid-word.
+      - If nothing usable remains, emit the project tag alone.
+
+    Worked against the live umbrella's real children:
+      "The Big Rock Pool Challenge!"                              → #TheBigRockPoolChallenge
+      "The Rock Pool Project - Changing Tides Bioblitz - Falmouth" → #ChangingTidesBioblitzFalmouth
+      "CBF - Night Rock Pool BioBlitz Battle"                      → #CBFNightRockPoolBioBlitzBattle
+
+    Link preview card (Open Graph)
+
+    Separate from the branded share image, and easy to confuse with it. Two
+    different things travel by two different routes:
+      - The branded PNG is a real image file attached to the post via the share
+        sheet. That is the mobile path and the main event.
+      - The link preview is what the *link itself* looks like when a platform
+        unfurls it — the thumbnail-plus-title card Facebook, LinkedIn, WhatsApp,
+        Slack and iMessage build by fetching the page and reading its
+        `<meta property="og:*">` tags. This is what a desktop paste-in sees, and
+        what anyone forwarding the link on sees.
+
+    src/index.html has no og:* tags at all today, so every shared link previews
+    as a bare URL with no thumbnail. Add static og:title, og:description,
+    og:image, og:url and twitter:card. The og:image URL must be absolute — a
+    relative path will not resolve for the platform's crawler.
+
+    "Generic" because it is the same image on every link. Per-record preview
+    cards would mean serving different og:image tags per observation, but the
+    app is an SPA behind a catch-all rewrite (firebase.json) that returns the
+    same index.html for every route — so there is nothing to vary. Doing it
+    properly needs a prerender function keyed on the observation, which is out
+    of scope. On mobile the branded PNG travels with the post anyway, so the
+    static card only affects link-only shares.
+
+    CONFIRMED 2026-08-05: generate the card from the share-card design rather
+    than commissioning a separate asset. Nothing existing fits — icon-512.png
+    is a square app icon and funders.png is a funders strip.
+
+    Produce it by running the share-card renderer at 1200x630 with the photo
+    layer omitted: brand background, logo-white.svg, a short strapline and
+    #TheRockPoolProject. Reusing the renderer means the link preview and the
+    shared images stay visually consistent by construction — if the share card
+    is restyled, the same code restyles this.
+
+    Render it ONCE and commit the output as src/assets/og-card.png. Do not
+    generate it at build time: it changes only when branding changes, and
+    adding a native canvas dependency to the build for a single static file is
+    not worth it. Note in the file header comment how to regenerate it, so a
+    future branding change does not leave an orphaned asset nobody knows how to
+    reproduce.
+
+    Constraints:
+      - 1200x630 is the Open Graph standard; keep the file comfortably under
+        1MB so slower crawlers do not time out.
+      - `og:image` must be an ABSOLUTE URL — a relative path will not resolve
+        for a platform's crawler. index.html is shared across all three build
+        configurations, so hard-code the production origin
+        (https://bioblitz.therockpoolproject.co.uk/assets/og-card.png). A
+        staging link previewing with the production card is harmless; the image
+        is identical either way.
+      - Tags to add: og:title, og:description, og:image, og:url, og:type and
+        twitter:card="summary_large_image" (without the twitter tag the card
+        renders as a small thumbnail rather than a full-width image).
+
+    Platform behaviour to expect (matches the note in the costing): the share
+    sheet reaches most apps directly; Facebook and LinkedIn accept the link and
+    image through their share dialogs; Instagram does not accept a web post to
+    the main feed, so Instagram sharing goes via the share sheet to Stories or
+    the Instagram app. No per-platform SDK is integrated.
+
+Acceptance criteria
+
+    Given a signed-in participant viewing the observations list for an event,
+    when they view a record they recorded, then a share control is visible on
+    that record's card.
+    Given `sharing.ownRecordsOnly` is true, when the participant views a record
+    recorded by someone else, then no share control is shown on it.
+    Given a signed-in user whose stored profile predates the `login` field,
+    when they open the observations list, then their login is resolved once,
+    persisted, and their own records become shareable — with no share control
+    shown on anyone else's records in the meantime.
+    Given the login has not yet resolved, when the list renders, then no share
+    control is shown on any record, rather than appearing a moment later.
+    Given the participant taps share on their record, when the device supports
+    file sharing, then the OS share sheet opens carrying a 1080×1080 PNG, the
+    share text and the event link.
+    Given the generated image, when inspected, then it shows the observation
+    photo, the common name, the scientific name (unless identical to the common
+    name), the score, the event title, the Rock Pool logo, the campaign hashtag
+    and the recorder attribution.
+    Given the score shown on the card, when the image is generated, then the
+    number on the image is identical to the number on the card.
+    Given an event with no `hashtag` in its [rockpool] block, when the event
+    loads, then a hashtag is derived from the event title with the organisation
+    prefix stripped, punctuation removed, existing internal capitals preserved,
+    and a length of 30 characters or fewer.
+    Given an organiser sets `hashtag: SomeTag` in the iNat project description,
+    when getEvents next runs, then shares for that event use #SomeTag and the
+    derivation is not applied.
+    Given any record is shared, when the share text and the branded image are
+    produced, then both carry the event tag followed by #TheRockPoolProject,
+    and the two are consistent with each other.
+    Given an event whose derived or overridden tag is #TheRockPoolProject,
+    when a record is shared, then the tag appears once, not twice.
+    Given an event title from which no usable tag can be derived, when a record
+    is shared, then #TheRockPoolProject is emitted alone.
+    Given the stored square photo URL, when the image is generated, then the
+    photo is drawn from the `large` variant, not upscaled from the 75px square.
+    Given a photo URL ending `.jpeg` rather than `.jpg`, when the large variant
+    is derived, then the extension is preserved and the image loads.
+    Given a record whose photo is hosted on static.inaturalist.org, when the
+    image is generated, then the photo is fetched through shareImageProxy, the
+    canvas is not tainted, the export succeeds, and the shared image carries
+    the photo.
+    Given a record whose photo is hosted on the open-data bucket, when the
+    image is generated, then it is loaded directly and does not go through the
+    proxy.
+    Given shareImageProxy is called with a URL whose hostname is not one of the
+    two permitted iNaturalist hosts, when the request is handled, then it is
+    rejected without the URL being fetched.
+    Given a shared link pasted into a desktop social composer, when the preview
+    renders, then it shows the Rock Pool card image full-width, with the title
+    and description, rather than a bare URL.
+    Given a proxy URL crafted to embed a permitted hostname elsewhere in the
+    string, e.g. https://evil.example/static.inaturalist.org/x.jpg, when the
+    request is handled, then it is rejected — the check is on the parsed
+    hostname, not a substring match.
+    Given shareImageProxy is called with a non-GET method, or the upstream
+    returns a non-image content type, then the request is rejected.
+    Given the same photo is shared twice, when the second share runs, then the
+    proxy response is served from cache rather than re-fetching upstream.
+    Given the large variant fails to load, when the image is generated, then
+    the observation is re-fetched from iNaturalist once and its current photo
+    used; if that also fails, taxonImg is used; if that fails, a photo-less
+    branded layout is produced and the share still completes.
+    Given a browser with navigator.share but without file support, when the
+    participant shares, then text and link are shared and the PNG is downloaded,
+    with a toast explaining it.
+    Given a desktop browser with no navigator.share, when the participant
+    shares, then the PNG downloads and the text and link are copied to the
+    clipboard, with a toast explaining it.
+    Given the participant dismisses the OS share sheet, when the share is
+    cancelled, then no error is shown and no error is reported to Sentry.
+    Given the share control sits inside the card, when it is tapped, then the
+    card's iNaturalist link does not also open.
+    Given the share control, when reached by keyboard or screen reader, then it
+    is a focusable button with an accessible label naming the species.
+    Given the participant is offline, when they tap share, then the image still
+    generates from cached data and either the share sheet opens or a clear
+    message is shown — no crash, no silent failure.
+
+Out of scope
+
+    Leaderboard / league-table sharing — removed at the client's request.
+    Team-level or event-summary share cards.
+    Per-record Open Graph prerendering.
+    Direct posting via Facebook, Instagram, X or LinkedIn APIs; no app review,
+    no OAuth, no tokens.
+    A 9:16 Stories-specific image variant.
+    Share analytics / counting shares per record or per event.
+    Editing or cropping the image in-app before sharing.
+    Sharing other participants' records while `sharing.ownRecordsOnly` is true.
+
+Decisions resolved
+
+    2026-08-05 — Leaderboard sharing dropped. Record sharing only.
+    2026-08-05 — Hashtag is derived from the event name, with a per-event
+    `hashtag:` override in the [rockpool] block so it can be changed later
+    without a redeploy.
+    2026-08-05 — Sharing is limited to the user's own records, behind the
+    `sharing.ownRecordsOnly` flag (default true) so it stays reversible.
+    2026-08-05 — #TheRockPoolProject is always included, after the event tag,
+    so shares stay aggregatable across events.
+    2026-08-05 — Build shareImageProxy. Every shared image must carry its
+    photo; a photo-less card for ~15% of records is not acceptable. See the
+    estimate note above for the budget effect.
+    2026-08-05 — The link preview card is generated from the share-card
+    renderer at 1200x630 without the photo layer, rendered once and committed
+    as src/assets/og-card.png, rather than commissioned as a separate asset.
+
+Open questions
+
+    None blocking. Every design decision is settled; the spec is ready to
+    build against.
+
+    Two things are deliberately deferred to build time rather than decided
+    here, because they need a running device to answer honestly:
+      - The exact strapline on the link preview card — a copy decision, best
+        made looking at the rendered card.
+      - Whether Hosting rewrites to v2 functions in europe-west2 behave as
+        expected for the proxy's CDN caching. The proxy works via its own
+        function URL regardless; only the caching layer depends on it.
+
+Deferred — revisit if sharing is widened beyond own records
+
+    Widening to any record in the event is a photo licence and consent
+    question, not a technical one. If it is ever wanted, the share-time fetch
+    already returns `license_code` and `attribution`, so the share control can
+    be gated on an acceptable licence rather than on ownership. That gating is
+    not built now.
