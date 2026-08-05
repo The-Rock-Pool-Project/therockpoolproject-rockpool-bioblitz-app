@@ -137,10 +137,16 @@ export class EventService {
       };
 
       if (snap.exists()) {
-        // Skip when already a member: arrayUnion would be a no-op and
-        // firestore.rules require an exact append, so a no-op write is denied.
+        // firestore.rules require BOTH `members` and `inatIds` to grow by
+        // exactly one. If either arrayUnion collapses to a no-op the write
+        // is denied. Skip when EITHER identifier is already present — the
+        // remaining half is data drift (typically an iNat-side email change
+        // after a prior join) and needs an out-of-band repair, not another
+        // rejected write from the client.
         const data = snap.data() as FbEvent;
-        if (data.members?.includes(userData.email)) return true;
+        const emailKnown = data.members?.includes(userData.email);
+        const inatKnown = data.inatIds?.includes(userData.inat_user_id);
+        if (emailKnown || inatKnown) return true;
         // `date` is intentionally omitted: firestore.rules enforces
         // `unchanged('date')` and existing Webflow-era docs may carry a date
         // string that differs from the iNat-derived `startsAt` for the same
