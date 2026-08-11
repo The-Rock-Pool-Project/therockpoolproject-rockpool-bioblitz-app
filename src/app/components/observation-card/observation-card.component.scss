@@ -79,11 +79,64 @@
         }
     }
 
+    // Round icon button sitting in the row, immediately left of the score.
+    // Uses the theme's primary rather than the mock's sampled blue so it
+    // tracks the app if the palette changes.
+    &__share {
+        // Matches app-points-circle's :host size exactly so the two discs in
+        // the row read as a pair — keep these in step if that component's
+        // size changes (points-circle.component.scss).
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+        margin-right: 10px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: var(--ion-color-primary);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        // The card itself is a link; make it obvious this part isn't.
+        cursor: pointer;
+
+        svg {
+            display: block;
+            // The share glyph carries two nodes on the right against one on
+            // the left, so it renders ~1px right of centre and reads
+            // right-heavy on top of that. Nudge left to balance it optically.
+            transform: translateX(-2px);
+        }
+
+        ion-spinner {
+            width: 18px;
+            height: 18px;
+            color: #fff;
+        }
+
+        &:active {
+            background: var(--ion-color-primary-shade);
+        }
+
+        &:disabled {
+            opacity: 0.7;
+            cursor: default;
+        }
+    }
+
     &__by {
         font-family: var(--rockpool-heading);
         font-size: mixins.rem(12);
         color: var(--rockpool-grey);
         line-height: 1;
+
+        // "by you" — a touch heavier and darker so your own finds stand out
+        // when scanning a list of everyone's records.
+        &.is-you {
+            font-weight: 600;
+            color: var(--ion-color-dark);
+        }
     }
 
     ion-button {

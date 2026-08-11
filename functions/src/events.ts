@@ -34,6 +34,10 @@ interface AppEvent {
   placeId?: number;
   isTest?: boolean;
   isBioblitz: boolean;
+  // Campaign hashtag for social sharing, WITHOUT the leading "#". Either the
+  // organiser's `hashtag:` override from the [rockpool] block or, failing
+  // that, derived from the title. See deriveHashtag.
+  hashtag?: string;
 }
 
 // iNat shapes — only the fields we touch.
@@ -134,6 +138,7 @@ interface EventMeta {
   contact?: string;
   bring?: string;
   location?: string;
+  hashtag?: string;
   // `hub` is the id of a doc in the `hubs/` Firestore collection. When set,
   // the join-confirmation Cloud Function populates MailerLite `hub_name`,
   // `hub_url`, `hub_email` from that doc so confirmation emails render the
@@ -201,11 +206,56 @@ function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescrip
     case "bring": meta.bring = value; break;
     case "location": meta.location = value; break;
     case "hub": meta.hub = value; break;
+    // Tolerate an organiser writing "#SomeTag" — we store the bare tag and
+    // the client renders the "#".
+    case "hashtag": meta.hashtag = value.replace(/^#/, "") || undefined; break;
     default: break; // unknown key — ignored, forward-compatible
     }
   }
   const cleaned = description.replace(ROCKPOOL_BLOCK, "").trim();
   return { meta, cleanedDescription: cleaned || undefined };
+}
+
+// Boilerplate the organisation prefixes onto most child project titles.
+// Left in, "The Rock Pool Project - Changing Tides Bioblitz - Falmouth"
+// derives a 47-character tag; stripped, it gives a usable one.
+const ORG_TITLE_PREFIX = /^the\s+rock\s+pool\s+project\s*[-–—:]\s*/i;
+
+// Long enough to stay readable, short enough that people will actually type
+// it. Truncation is at a word boundary so we never emit a severed word.
+const MAX_HASHTAG_LENGTH = 30;
+
+/**
+ * Derive a campaign hashtag from an event title. Returns the bare tag with no
+ * leading "#", or undefined when nothing usable survives — the caller then
+ * falls back to the project-wide tag.
+ *
+ * @param {string} title iNat project title
+ * @return {string | undefined} PascalCase tag, or undefined
+ */
+function deriveHashtag(title?: string): string | undefined {
+  if (!title) return undefined;
+
+  const words = title
+    .replace(ORG_TITLE_PREFIX, "")
+    // Anything that isn't a letter or digit is a word break — this drops the
+    // "!" in "The Big Rock Pool Challenge!" and the " - " separators.
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 0)
+    // Preserve words that already carry internal capitals ("BioBlitz", "CBF")
+    // rather than flattening them to "Bioblitz" / "Cbf".
+    .map((w) => (/[A-Z]/.test(w.slice(1)) ? w : w.charAt(0).toUpperCase() + w.slice(1)));
+
+  if (words.length === 0) return undefined;
+
+  let tag = "";
+  for (const word of words) {
+    if (tag.length + word.length > MAX_HASHTAG_LENGTH) break;
+    tag += word;
+  }
+  // A single first word longer than the cap leaves tag empty. There is no
+  // word boundary to truncate at, so cut it — better a clipped tag than none.
+  return tag || words[0].slice(0, MAX_HASHTAG_LENGTH);
 }
 
 /**
@@ -240,6 +290,7 @@ function toAppEvent(p: INatChildProject, placeNames: Map<number, string>): AppEv
     contact: meta.contact,
     bring: meta.bring,
     hub: meta.hub,
+    hashtag: meta.hashtag || deriveHashtag(p.title),
     placeId: p.place_id,
     isTest: false,
     isBioblitz: true,

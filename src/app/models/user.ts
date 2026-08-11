@@ -26,6 +26,15 @@ export interface UserData {
     auth_token: string;
     api_token: string;
     inat_user_id: number;
+    /**
+     * iNat `login` handle. Stored because observations key their recorder by
+     * login (`FirebaseObservation.userId`, written from `obs.user.login` in
+     * syncObservations), while `inat_user_id` is numeric — so without this
+     * there is no shared identifier to match a record against its recorder.
+     * Optional: user docs created before sharing shipped won't have it, and
+     * are backfilled on next sign-in.
+     */
+    login?: string;
     token_timestamp: Timestamp;
     email: string;
   totalGames?: number;

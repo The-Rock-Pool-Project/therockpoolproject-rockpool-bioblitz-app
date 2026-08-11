@@ -104,7 +104,7 @@ export class SuccessPage implements OnInit {
       await this.authService.signInWithCustomToken(fbToken);
       const apiToken = await this.inatAuthService.getAPIToken(token);
       const userId = this.authService.getCurrentUserUid();
-      await this.userService.setTokens(apiToken, userId, data.email, data.id);
+      await this.userService.setTokens(apiToken, userId, data.email, data.id, data.login);
       this.router.navigate(['/event-list']);
     } catch(err) {
       this.hasError = true;

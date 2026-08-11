@@ -58,6 +58,13 @@ export interface AppEvent {
    * match → pilot/testing event routing (mirrors the Shiny app's logic).
    */
   placeId?: number;
+  /**
+   * Campaign hashtag for social sharing, stored WITHOUT the leading `#`.
+   * Either an organiser's `hashtag:` override from the `[rockpool]` block or,
+   * failing that, derived from the title server-side. Shares append the
+   * project-wide tag from `environment.sharing.projectHashtag` after it.
+   */
+  hashtag?: string;
   /** Reserved for future test-event filtering; always false from iNat today. */
   isTest?: boolean;
   /** All children of the BioBlitz Battle umbrella are bioblitzes by definition. */

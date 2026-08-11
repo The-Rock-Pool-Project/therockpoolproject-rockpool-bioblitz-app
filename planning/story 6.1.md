@@ -6,13 +6,10 @@ sharing is NOT required — record sharing only.
 Feature: Social Sharing
 Tier: Should
 Estimate: 19h — the costed 17h (6h share integration, 8h branded image, 3h
-test/revisions/handover) plus 2h for shareImageProxy, confirmed 2026-08-05.
-The original 17h was explicitly indicative and assumed iNat photos could be
-drawn on a canvas directly. Measurement showed ~15% cannot (see CORS below),
-and the client has confirmed every shared image must carry its photo. The 2h
-is additive rather than taken out of the 3h testing line: this feature has two
-device-dependent surfaces — the share sheet and canvas export — and eating the
-test budget to pay for the proxy is exactly where it would go wrong.
+test/revisions/handover) plus 2h for shareImageProxy. The original 17h was
+indicative and assumed iNat photos could be drawn on a canvas directly; ~15%
+cannot (see CORS below). Kept additive rather than taken out of the testing
+line, which this feature needs given two device-dependent surfaces.
 Depends on: None
 Blocks: None
 
@@ -33,6 +30,75 @@ the destination app.
 
 Leaderboard / league-table sharing is explicitly out of scope (client decision).
 Nothing is added to the results page.
+
+How it works (as built)
+
+An orientation for anyone picking this up. The detail, and the reasoning behind
+each decision, is in Technical notes below.
+
+The participant journey
+    Open an event's observations list, tap Share on one of your own records,
+    and the phone's share sheet opens with a branded image attached. Pick
+    Facebook, Instagram, WhatsApp, or anything else the device offers.
+
+What happens under the hood
+
+    1. Should the button show?
+       ShareService.canShareObservation() compares `observation.userId` — the
+       iNat login — against the signed-in user's login. Own records only. The
+       control is hidden in the guide and in the verification queues, where the
+       card is doing another job.
+
+       That comparison needed plumbing: observations store a login string, but
+       the app's user doc held only a numeric `inat_user_id`. `login` is now
+       written to userData at sign-in, backfilled once for older accounts, and
+       exposed as a synchronous getter — a list of cards must not fire a
+       network call per row.
+
+    2. Build the image — share-image.ts, canvas 2D at 1080x1080, on device.
+       - Waits for Chivo and Montserrat via `document.fonts.ready`. Canvas does
+         not wait for webfonts by itself; skip this and it silently renders in
+         a system font.
+       - Resolves the photo down a fallback chain: stored URL swapped to iNat's
+         `large` variant, then a refetch from iNat, then the taxon image, then
+         the photo-less frame.
+       - Draws direction 2a: Tidal Blue field, decorative circles, photo in a
+         tilted white frame, wordmark, score disc, bottom-anchored text stack.
+       - Exports PNG, wrapped in a File named `rockpool-<taxonId>.png`.
+
+    3. Hand off to the OS via `navigator.share`, with the file, the caption and
+       the link. A dismissed share sheet is a normal outcome, not an error.
+
+Three things that are not obvious
+
+    The CORS proxy. iNat splits photos across two hosts.
+    inaturalist-open-data sends `Access-Control-Allow-Origin: *`;
+    static.inaturalist.org — the all-rights-reserved photos, ~15% of records —
+    sends nothing. Drawing one of those on a canvas taints it and `toBlob`
+    throws, so the participant gets no image at all. No client-side trick beats
+    a missing response header, so shareImageProxy (a Cloud Function behind the
+    `/share-photo` Hosting rewrite) refetches server-side and re-serves with
+    CORS attached. Routed by hostname, so 85% of shares never touch it, and
+    hardened with an exact-hostname allow-list because a naive `?url=` proxy is
+    an SSRF vector.
+
+    Hashtags are computed server-side. `toAppEvent` derives an event tag from
+    the title — stripping the "The Rock Pool Project -" boilerplate, preserving
+    internal capitals so "BioBlitz" survives, capping at 30 characters — and
+    stores it on the event. An organiser can override it with `hashtag: SomeTag`
+    in the [rockpool] block of the iNat project description, no redeploy.
+    #TheRockPoolProject is always appended, de-duplicated if the two collide.
+
+    Three degradation tiers, because Web Share support is uneven:
+      1. File sharing supported — image, caption and link to the share sheet.
+      2. Share but no files — caption and link shared, image downloaded, with a
+         toast explaining where it went.
+      3. No Web Share at all (most desktop) — image downloaded, caption copied
+         to the clipboard.
+    Desktop lands on tier 3. Posting the image to Facebook happens only via the
+    mobile share sheet: Meta removed timeline posting from the API in 2018, and
+    their web share dialog accepts a link, never an image. This is why the link
+    preview card (Open Graph, below) carries the desktop story instead.
 
 Technical notes:
 
@@ -119,34 +185,56 @@ Technical notes:
         PNG, wrapped in a File named `rockpool-<taxonId>.png`. Square works in
         the feed on every platform and is acceptable in Stories; a second 9:16
         variant is out of scope.
-        Layout, top to bottom:
-          - The observation photo, cover-fitted, filling the upper ~70%.
-          - A gradient scrim so text stays legible over any photo.
-          - Common name (observation.name) large; scientific name
-            (observation.scientificName) below in italic, suppressed when equal
-            to the common name — same rule the card already uses.
-          - Score badge showing the same number the card shows: persisted
-            `observation.score` when > 0, else the RarityDatasetService lookup.
-            Reuse the getter logic from ObservationCardComponent rather than
-            re-deriving it, so the image can never disagree with the card.
-          - Footer strip: Rock Pool logo (src/assets/logo-white.svg), event
-            title, and both hashtags on one line — event tag then
-            #TheRockPoolProject. Two tags plus a long event title is the
-            tightest part of the layout; if it does not fit at 1080 wide, drop
-            the event title from the footer before dropping either tag, since
-            the title already appears in the share text.
-          - Attribution line, small: "Recorded by <userName || userId> ·
-            iNaturalist". Where the share-time fetch has run, prefer the
-            photo's `attribution` field, which iNat returns pre-formatted —
-            e.g. "(c) Stefan, some rights reserved (CC BY-NC), uploaded by
-            Stefan". Using iNat's own string keeps the credit correct for
-            every licence without us reimplementing licence naming.
-        Fonts: Chivo is loaded from Google Fonts in src/theme/variables.scss.
-        Canvas text does not wait for webfonts — `await document.fonts.ready`
-        (and an explicit `document.fonts.load` for each weight used) before the
-        first fillText, or the render silently falls back to a system font.
-        Colours from the existing theme tokens (--ion-color-dark #191d2d,
-        --ion-color-tertiary #f79824, --rockpool-* set).
+        LAYOUT REDESIGNED 2026-08-11. The first build used a dark card with the
+        photo across the top and a footer strip. It worked but read as generic
+        and carried none of the brand: no Tidal Blue, no circle motif, and
+        Chivo used for body text where the guidelines call for Montserrat.
+
+        The shipped layout is direction 2a, "Sticker Sheet", from the Claude
+        Design project "Four social media directions" (see
+        planning/share-card-design-brief.md for the brief that produced it).
+        That project's `2a-canvas-spec.md` holds the authoritative coordinates;
+        share-image.ts follows it, with the deviations noted below.
+
+        Layout: a solid Tidal Blue (#2176FF) field; six flat decorative circles
+        in the secondary palette, some bleeding off-canvas; the photo inset in
+        a white square frame rotated -3°; the Rock Pool wordmark top-left; the
+        score in a white disc; and a bottom-left text stack of common name,
+        scientific name, hashtag pills and attribution.
+
+        The stack is bottom-anchored so a long name grows upward rather than
+        colliding with anything beneath it.
+
+        Deviations from the design spec, both found by rendering the worst case:
+          - Text column is 588px wide, not the spec's 620px. The spec calls a
+            620px column "clear of the score disc at left=668", but 64 + 620 =
+            684 — a 16px overlap. Long names and long pills both collided with
+            the disc. 588 ends at 652. The attribution line sits below the
+            disc, so it alone uses the full 952px width.
+          - Hashtag pills take one shared font size across the set, stepping
+            34 → 30 → 26px until the longest fits. Sizing each pill
+            independently left a 34px pill stacked on a 26px one, which reads
+            as a mistake. Pills are never truncated.
+          - The common name steps 72 → 64 → 56 → 48px until it fits two lines,
+            rather than being ellipsised. Truncating turns "Common Blue-rayed
+            Limpet" into a different, wrong species; shrinking does not.
+
+        The score shown is the value passed in by the caller — the same getter
+        the observation card uses — so the image can never disagree with the
+        card.
+
+        Attribution prefers the photo's `attribution` field where the
+        share-time fetch has run, since iNat returns it pre-formatted, e.g.
+        "(c) Stefan, some rights reserved (CC BY-NC), uploaded by Stefan".
+        That keeps the credit correct for every licence without us
+        reimplementing licence naming.
+
+        Fonts: Chivo (900) for the name, score and pills; Montserrat (500/700)
+        for the scientific name, POINTS label and attribution — per the brand
+        guidelines. Both are already loaded in src/theme/variables.scss. Canvas
+        text does not wait for webfonts, so `document.fonts.load` for every
+        weight plus `await document.fonts.ready` must complete before the first
+        fillText or the render silently falls back to a system font.
 
     Photo resolution — `imageUrl` in Firestore is the iNat *square* variant
     (75px); see the comment at syncObservations.ts:667. Upscaled to 1080 it is
@@ -508,8 +596,32 @@ Decisions resolved
 
 Open questions
 
-    None blocking. Every design decision is settled; the spec is ready to
-    build against.
+    RAISED 2026-08-05, during build — what a logged-out visitor sees when
+    they follow a shared link. Needs a client decision before launch.
+
+    The shared link deep-links to `event/:event/observations`, which sits
+    behind AuthGuard + memberGuard and redirects to /landing. So anyone
+    clicking through from Facebook who is not already a signed-in member —
+    most of the audience, by definition — lands on the sign-in page rather
+    than the record that was shared.
+
+    This is the feature's stated purpose ("reach through participants' own
+    networks") meeting the app's existing auth model. Not a bug; the guards
+    are behaving as designed. But it caps what sharing can achieve, so the
+    client should choose knowingly:
+
+      a) Accept it. The link works as a recruitment funnel — see something
+         interesting, sign up to see more. No work.
+      b) Softer landing. Keep the guard, but have /landing acknowledge that
+         something was shared and offer sign-in. Cheap; roughly 2-3h.
+      c) Public read-only event page outside the guards, showing the event and
+         its records to anyone. Delivers the reach the feature was sold on,
+         but it is a scope increase beyond the 19h and raises its own
+         questions (which records are public, what participant data shows).
+
+    Related fix already made: the router had no `**` route, so any unmatched
+    URL rendered a blank page rather than redirecting. Added, redirecting to
+    the root. Independent of the decision above.
 
     Two things are deliberately deferred to build time rather than decided
     here, because they need a running device to answer honestly:

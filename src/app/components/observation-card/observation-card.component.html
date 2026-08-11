@@ -10,9 +10,33 @@
       <span class="observation__chip" [class.is-verified]="observation?.actualScore" [class.is-unverified]="!observation?.actualScore">
         {{ observation?.actualScore ? 'Verified' : 'Unverified' }}
       </span>
-      <span class="observation__by" *ngIf="observation?.userId">by {{ observation?.userName || observation?.userId }}</span>
+      <span class="observation__by" *ngIf="observation?.userId" [class.is-you]="isOwnRecord">
+        by {{ isOwnRecord ? 'you' : (observation?.userName || observation?.userId) }}
+      </span>
     </div>
   </div>
+  <button
+    *ngIf="canShare"
+    type="button"
+    class="observation__share"
+    slot="end"
+    [disabled]="isSharing"
+    [attr.aria-label]="'Share ' + (observation?.name || 'this record')"
+    title="Share"
+    (click)="share($event)"
+  >
+    <ion-spinner *ngIf="isSharing" name="crescent" aria-hidden="true"></ion-spinner>
+    <!-- Share-nodes glyph: three nodes joined by two links. Inline rather than
+         an ionicon so it matches the design exactly at this size. -->
+    <svg *ngIf="!isSharing" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="18" cy="5" r="3"/>
+      <circle cx="6" cy="12" r="3"/>
+      <circle cx="18" cy="19" r="3"/>
+      <line x1="8.6" y1="10.6" x2="15.4" y2="6.4" stroke="currentColor" stroke-width="2"/>
+      <line x1="8.6" y1="13.4" x2="15.4" y2="17.6" stroke="currentColor" stroke-width="2"/>
+    </svg>
+  </button>
+
   <app-points-circle
     *ngIf="observation && !verify"
     [score]="score"

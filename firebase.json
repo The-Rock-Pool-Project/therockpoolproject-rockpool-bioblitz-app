@@ -52,6 +52,11 @@
     ],
     "rewrites": [
       {
+        "source": "/share-photo",
+        "function": "shareImageProxy",
+        "region": "europe-west2"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

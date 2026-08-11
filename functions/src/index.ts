@@ -21,6 +21,7 @@ import { onEventJoin } from "./onEventJoin";
 import { lookupSubscriberByEmail } from "./lookupSubscriberByEmail";
 import { onTeamMembersChanged } from "./onTeamMembersChanged";
 import { getEventAttendees } from "./getEventAttendees";
+import { shareImageProxy } from "./shareImageProxy";
 
 initializeApp();
 
@@ -36,4 +37,5 @@ exports.onEventJoin = onEventJoin;
 exports.lookupSubscriberByEmail = lookupSubscriberByEmail;
 exports.onTeamMembersChanged = onTeamMembersChanged;
 exports.getEventAttendees = getEventAttendees;
+exports.shareImageProxy = shareImageProxy;
 

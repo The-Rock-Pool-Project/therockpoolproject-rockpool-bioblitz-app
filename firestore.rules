@@ -79,13 +79,13 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasAll(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email'])
-        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email', 'totalGames', 'totalObservations'])
+        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'login', 'token_timestamp', 'email', 'totalGames', 'totalObservations'])
         && request.resource.data.auth_token is string
         && request.resource.data.api_token is string
         && request.resource.data.inat_user_id is int
         && request.resource.data.email is string;
       allow update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'token_timestamp', 'email', 'totalGames', 'totalObservations']);
+        && request.resource.data.keys().hasOnly(['auth_token', 'api_token', 'inat_user_id', 'login', 'token_timestamp', 'email', 'totalGames', 'totalObservations']);
       allow delete: if isOwner(uid);
     }
 

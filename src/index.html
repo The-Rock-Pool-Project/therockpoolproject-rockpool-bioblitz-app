@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8" />
-  <title>Rockpool Challenge Bioblitz App</title>
+  <title>The Rock Pool Project — BioBlitz</title>
 
   <base href="/" />
 
@@ -21,6 +21,33 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="BioBlitz" />
+
+  <!--
+    Link preview card. Shown when a shared link is unfurled by Facebook,
+    LinkedIn, WhatsApp, Slack or iMessage — distinct from the branded image a
+    share attaches to the post itself.
+
+    The image URL is absolute and points at production on purpose: crawlers
+    can't resolve a relative path, and this file is shared by all three build
+    configurations, so there is nowhere to vary it per environment. A staging
+    link previewing with the production card is harmless — same image.
+
+    These are static, so every link previews the same. Per-record cards would
+    need a prerender function keyed on the observation; out of scope.
+  -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="The Rock Pool Project" />
+  <meta property="og:title" content="The Rock Pool Project" />
+  <meta property="og:description" content="Record what you find in the rock pools, score points for rare species and help map life on the UK shore." />
+  <meta property="og:url" content="https://bioblitz.therockpoolproject.co.uk/" />
+  <meta property="og:image" content="https://bioblitz.therockpoolproject.co.uk/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <!-- Without this the card renders as a small thumbnail, not full width. -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Rock Pool Project" />
+  <meta name="twitter:description" content="Record what you find in the rock pools, score points for rare species and help map life on the UK shore." />
+  <meta name="twitter:image" content="https://bioblitz.therockpoolproject.co.uk/assets/og-card.png" />
 
 </head>
 

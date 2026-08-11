@@ -6,6 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { AppEvent } from 'src/app/models/event-domain';
 import { Subscription } from 'rxjs';
 import { InatDataService } from 'src/app/services/inat-data/inat-data.service';
+import { UserService } from 'src/app/services/user/user.service';
 
 type SortBy = 'time' | 'name' | 'score' | 'recorder';
 
@@ -27,6 +28,7 @@ export class ObservationsPage implements OnInit, OnDestroy {
   private statsService = inject(StatsService);
   private route = inject(ActivatedRoute);
   private inatDataService = inject(InatDataService);
+  private userService = inject(UserService);
 
   event: AppEvent | undefined;
 
@@ -52,6 +54,12 @@ export class ObservationsPage implements OnInit, OnDestroy {
   private statsSub?: Subscription;
 
   async ngOnInit() {
+    // Resolve the viewer's iNat login so the cards know which records are
+    // theirs. Fire-and-forget: user docs created since sharing shipped
+    // already carry it, and the share control simply stays hidden until it
+    // lands rather than blocking the list.
+    this.userService.ensureInatLogin();
+
     const slug = this.route.snapshot.paramMap.get('event');
     if (slug) {
       this.event = await this.eventService.getCurrentEvent(slug);
