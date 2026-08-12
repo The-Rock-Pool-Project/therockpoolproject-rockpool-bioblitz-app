@@ -71,8 +71,25 @@ const STACK_X = PAD;
  * both collided with the disc at that width.) 588 ends at 652, leaving 16px.
  */
 const STACK_WIDTH = 588;
-/** The attribution sits below the disc, so it gets the full width. */
-const ATTRIBUTION_WIDTH = SIZE - PAD * 2;
+/**
+ * Attribution shares the bottom strip with the call to action on the right,
+ * so it is capped short of it. Long recorder names ellipsise.
+ */
+const ATTRIBUTION_WIDTH = 520;
+
+/**
+ * Call to action, bottom-right.
+ *
+ * Baked into the image on purpose. Messenger (and other targets) accept the
+ * shared file and silently discard the `text` and `url` from
+ * navigator.share, so a Messenger share otherwise carries no way to find us.
+ * Pixels survive every target.
+ *
+ * Mirrors PROJECT_SITE_URL in share.service.ts — displayed without the scheme
+ * because it is read, not clicked.
+ */
+const CTA_PROMPT = 'Come and join us at';
+const CTA_URL = 'therockpoolproject.co.uk';
 const STACK_BOTTOM = SIZE - 48;
 const SCI_LINE_HEIGHT = 46;
 const ATTRIBUTION_LINE_HEIGHT = 30;
@@ -515,6 +532,8 @@ function drawTextStack(
     ctx.fillText(pill.text, STACK_X + PILL_PAD_X, top + PILL_HEIGHT / 2);
   });
 
+  drawCallToAction(ctx);
+
   // Attribution.
   const recorder = observation.userName || observation.userId;
   const credit = attribution || (recorder ? `Recorded by ${recorder} · iNaturalist` : 'iNaturalist');
@@ -527,6 +546,30 @@ function drawTextStack(
   );
 
   ctx.textBaseline = 'alphabetic';
+}
+
+/**
+ * "Come and join us at therockpoolproject.co.uk", bottom-right.
+ *
+ * Sits in the clear space below the score disc, right-aligned to the margin.
+ * The bottom-left stack has no vertical room left before the photo frame, and
+ * this reads as a distinct invitation rather than more record metadata.
+ */
+function drawCallToAction(ctx: CanvasRenderingContext2D): void {
+  const right = SIZE - PAD;
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = `500 24px ${BODY_FONT}, sans-serif`;
+  ctx.fillStyle = ICE;
+  ctx.fillText(CTA_PROMPT, right, 977);
+
+  ctx.font = `900 30px ${HEADING_FONT}, sans-serif`;
+  ctx.fillStyle = WHITE;
+  ctx.fillText(CTA_URL, right, 1014);
+
+  ctx.textAlign = 'left';
 }
 
 /**

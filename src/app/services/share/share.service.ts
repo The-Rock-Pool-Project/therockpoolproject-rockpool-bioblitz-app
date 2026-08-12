@@ -9,6 +9,13 @@ import { InatDataService } from '../inat-data/inat-data.service';
 import { buildShareImage, RefetchedPhoto } from './share-image';
 
 /**
+ * Where a shared post points. The public project site, not this app — see
+ * buildShareUrl. Same across all environments, so it lives here rather than
+ * in environment config.
+ */
+const PROJECT_SITE_URL = 'https://www.therockpoolproject.co.uk/';
+
+/**
  * Shares a single observation to whatever the device offers.
  *
  * Web Share API support is uneven, so this degrades in three steps rather
@@ -74,7 +81,7 @@ export class ShareService {
     }
 
     const text = this.buildShareText(observation, score, eventTitle, hashtags);
-    const url = this.buildShareUrl(event);
+    const url = this.buildShareUrl();
 
     // Tier 1 — image, text and link together.
     if (file && this.canShareFiles(file)) {
@@ -147,6 +154,14 @@ export class ShareService {
     return [eventTag, projectTag];
   }
 
+  /**
+   * Caption for the post: what was found, then an invitation to join in.
+   *
+   * The invitation matters — a share is the one moment a participant's own
+   * network is paying attention, and the link goes to the public project site
+   * so anyone can act on it. Set on its own line so it reads as a call to
+   * action rather than trailing off the end of the boast.
+   */
   private buildShareText(
     observation: FirebaseObservation,
     score: number,
@@ -154,23 +169,27 @@ export class ShareService {
     hashtags: string[],
   ): string {
     const name = observation.name || observation.scientificName || 'A rock pool find';
+    const points = `${score} ${score === 1 ? 'point' : 'points'}`;
     const tags = hashtags.map((t) => `#${t}`).join(' ');
-    return `${name} — ${score} ${score === 1 ? 'point' : 'points'} at ${eventTitle}! ${tags}`;
+    return [
+      `${name} — ${points} at ${eventTitle}!`,
+      'Come and explore the rock pools with us — find a BioBlitz near you.',
+      tags,
+    ].join('\n');
   }
 
   /**
-   * Deep link to the event's observations tab.
+   * The public Rock Pool Project site.
    *
-   * The route is `event/:event/observations` — nested under the top-level
-   * `event` path via TabsPageRoutingModule, matching how the app navigates
-   * internally (see event-info.page.ts). There is no wildcard route, so a URL
-   * that matches nothing renders a blank page rather than redirecting; get
-   * this shape wrong and every shared link is dead.
+   * Deliberately NOT a deep link into this app: everything behind
+   * `/event/**` sits behind AuthGuard + memberGuard, so a shared link would
+   * dead-end anyone who isn't already a signed-in member — which is most of
+   * the audience for a public post. The project site is public, is the right
+   * place to send someone who wants to join in, and at 37 characters is far
+   * shorter than the app deep link it replaces (~132).
    */
-  private buildShareUrl(event: AppEvent | undefined): string {
-    const origin = window.location.origin;
-    if (!event?.slug) return `${origin}/?utm_source=share`;
-    return `${origin}/event/${encodeURIComponent(event.slug)}/observations?utm_source=share`;
+  private buildShareUrl(): string {
+    return PROJECT_SITE_URL;
   }
 
   private canShareFiles(file: File): boolean {

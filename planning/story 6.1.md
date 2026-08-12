@@ -361,10 +361,51 @@ Technical notes:
     ~70% of a 1080 canvas, about 756px tall, so `large` needs no upscaling.
     Do not use `original`; it triples mobile data for no visible gain.
 
-    Share text and link
-        Text: "<common name> — <score> points at <event title>! <tags>"
-        Link: the app's event observations URL for that event, i.e.
-        `<origin>/observations/<event.slug>`, plus `?utm_source=share`.
+    Share text and link (REVISED 2026-08-12)
+
+        Text — three lines: the find, an invitation, then the tags.
+
+            <common name> — <score> points at <event title>!
+            Come and explore the rock pools with us — find a BioBlitz near you.
+            <event tag> <project tag>
+
+        The middle line is the point of the whole feature: a share is the one
+        moment a participant's own network is paying attention, so it asks
+        them in rather than just boasting. On its own line so it reads as a
+        call to action instead of trailing off the end of the boast.
+
+        Link — the public project site, https://www.therockpoolproject.co.uk/.
+
+        This replaces the original app deep link
+        (`<origin>/event/<slug>/observations?utm_source=share`), which was
+        wrong on two counts:
+
+          - Everything under `/event/**` sits behind AuthGuard + memberGuard,
+            so the link dead-ended anyone who was not already a signed-in
+            member. On a public post that is most of the audience — people
+            landed on a sign-in page instead of the thing that was shared.
+          - It was ~132 characters, because real event slugs are long.
+
+        The project site is public, is the right destination for someone who
+        wants to join in, and is 37 characters.
+
+        Held as a constant in share.service.ts rather than environment config:
+        it is the same in every environment, so a per-environment value would
+        just be three copies of one string.
+
+        Accepted trade-off: no GA attribution on these clicks, since the
+        destination is outside the app. `?utm_source=share` was dropped with
+        it. Add a utm parameter later if the project site's own analytics
+        would use it — it costs 17 characters.
+
+    URL shortener — considered 2026-08-12 and NOT needed. The motivation was
+    the 132-character app link; pointing at the project site instead took it
+    to 37, which beats anything a shortener could have achieved against our
+    own 41-character app domain. Options priced at the time, for the record:
+    a `/s/<projectId>` redirect (~50 chars, ~2-3h), a Hosting redirect on the
+    slug (~65-98 chars, ~1h), a bought short domain (~25 chars, plus DNS and
+    annual renewal), or a third-party shortener (~21 chars, off-brand and an
+    external dependency). None are worth building now.
 
     Hashtags — every share carries two, event tag first, project tag second:
 
@@ -499,7 +540,12 @@ Acceptance criteria
     control is shown on any record, rather than appearing a moment later.
     Given the participant taps share on their record, when the device supports
     file sharing, then the OS share sheet opens carrying a 1080×1080 PNG, the
-    share text and the event link.
+    share text and the project site link.
+    Given any share, when the caption is composed, then it carries the find,
+    the invitation line, and the hashtags, and the link is
+    https://www.therockpoolproject.co.uk/ — never an app deep link.
+    Given someone who is not signed in follows a shared link, when the page
+    loads, then they reach the public project site, not a sign-in page.
     Given the generated image, when inspected, then it shows the observation
     photo, the common name, the scientific name (unless identical to the common
     name), the score, the event title, the Rock Pool logo, the campaign hashtag
@@ -534,9 +580,12 @@ Acceptance criteria
     Given shareImageProxy is called with a URL whose hostname is not one of the
     two permitted iNaturalist hosts, when the request is handled, then it is
     rejected without the URL being fetched.
-    Given a shared link pasted into a desktop social composer, when the preview
-    renders, then it shows the Rock Pool card image full-width, with the title
-    and description, rather than a bare URL.
+    Given a link to the app itself is pasted into a desktop social composer,
+    when the preview renders, then it shows the Rock Pool card image
+    full-width, with the title and description, rather than a bare URL. (Note
+    this is no longer the share path — shares link to the project site, which
+    supplies its own preview — but it still applies to any app link shared by
+    other means.)
     Given a proxy URL crafted to embed a permitted hostname elsewhere in the
     string, e.g. https://evil.example/static.inaturalist.org/x.jpg, when the
     request is handled, then it is rejected — the check is on the parsed
@@ -593,35 +642,34 @@ Decisions resolved
     2026-08-05 — The link preview card is generated from the share-card
     renderer at 1200x630 without the photo layer, rendered once and committed
     as src/assets/og-card.png, rather than commissioned as a separate asset.
+    2026-08-12 — Shares link to the public project site
+    (https://www.therockpoolproject.co.uk/), not to a deep link into this app,
+    and the caption carries an invitation to come along. Fixes the logged-out
+    dead-end and removes the need for a URL shortener.
 
 Open questions
 
-    RAISED 2026-08-05, during build — what a logged-out visitor sees when
-    they follow a shared link. Needs a client decision before launch.
+    RESOLVED 2026-08-12 — what a logged-out visitor sees when they follow a
+    shared link.
 
-    The shared link deep-links to `event/:event/observations`, which sits
-    behind AuthGuard + memberGuard and redirects to /landing. So anyone
-    clicking through from Facebook who is not already a signed-in member —
-    most of the audience, by definition — lands on the sign-in page rather
-    than the record that was shared.
+    Raised 2026-08-05: the link deep-linked to `event/:event/observations`,
+    behind AuthGuard + memberGuard, so anyone following a public post who was
+    not already a signed-in member landed on a sign-in page rather than
+    anything to do with what was shared.
 
-    This is the feature's stated purpose ("reach through participants' own
-    networks") meeting the app's existing auth model. Not a bug; the guards
-    are behaving as designed. But it caps what sharing can achieve, so the
-    client should choose knowingly:
+    Resolved by changing where the link points rather than by opening up the
+    app: shares now link to the public project site, with an invitation line
+    in the caption asking people to come along. No guard changes, no public
+    record page, no scope increase. See "Share text and link" above.
 
-      a) Accept it. The link works as a recruitment funnel — see something
-         interesting, sign up to see more. No work.
-      b) Softer landing. Keep the guard, but have /landing acknowledge that
-         something was shared and offer sign-in. Cheap; roughly 2-3h.
-      c) Public read-only event page outside the guards, showing the event and
-         its records to anyone. Delivers the reach the feature was sold on,
-         but it is a scope increase beyond the 19h and raises its own
-         questions (which records are public, what participant data shows).
+    The three options previously tabled — accept the login wall, soften
+    /landing, or build a public read-only event page — are all moot for the
+    share path. Option (c) would still be the answer if per-record public
+    pages are ever wanted for their own sake.
 
     Related fix already made: the router had no `**` route, so any unmatched
     URL rendered a blank page rather than redirecting. Added, redirecting to
-    the root. Independent of the decision above.
+    the root. Independent of the above.
 
     Two things are deliberately deferred to build time rather than decided
     here, because they need a running device to answer honestly:
