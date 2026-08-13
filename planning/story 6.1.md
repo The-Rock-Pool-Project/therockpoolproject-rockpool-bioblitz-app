@@ -363,18 +363,38 @@ Technical notes:
 
     Share text and link (REVISED 2026-08-12)
 
-        Text — three lines: the find, an invitation, then the tags.
+        Text — four lines: the find, the record, an invitation, the tags.
 
             <common name> — <score> points at <event title>!
+            Check out my find on iNaturalist: <observation permalink>
             Come and explore the rock pools with us — find a BioBlitz near you.
             <event tag> <project tag>
 
-        The middle line is the point of the whole feature: a share is the one
-        moment a participant's own network is paying attention, so it asks
-        them in rather than just boasting. On its own line so it reads as a
-        call to action instead of trailing off the end of the boast.
+        The invitation line is the point of the whole feature: a share is the
+        one moment a participant's own network is paying attention, so it asks
+        them in rather than just boasting. Each part is on its own line so
+        none of it trails off the end of the boast.
 
-        Link — the public project site, https://www.therockpoolproject.co.uk/.
+        A share therefore carries TWO links, doing different jobs:
+
+          - The iNaturalist observation permalink, inline in the text
+            (added 2026-08-13). Shows the actual record — the photo, the
+            identification, the verification — on a public page.
+          - The public project site, https://www.therockpoolproject.co.uk/,
+            passed separately as navigator.share's `url`. Where someone goes
+            to join in.
+
+        Built with `inatObservationUrl(id)` in
+        src/app/models/firebase-observation.model.ts. Built from `id`, NOT
+        from the `inatUrl` field: `inatUrl` is only written on the live-iNat
+        read path (inat-data.service.ts, from `obs.uri`) and never by
+        syncObservations, so most Firestore observation docs lack it. The
+        observation card binds the same helper, so the tap-through and the
+        shared link can never diverge.
+
+        Length: ~266 characters of caption plus the 37-character project URL.
+        Comfortably inside X's limit once its 23-character link counting is
+        applied (~263).
 
         This replaces the original app deep link
         (`<origin>/event/<slug>/observations?utm_source=share`), which was
@@ -590,8 +610,12 @@ Acceptance criteria
     file sharing, then the OS share sheet opens carrying a 1080×1080 PNG, the
     share text and the project site link.
     Given any share, when the caption is composed, then it carries the find,
-    the invitation line, and the hashtags, and the link is
-    https://www.therockpoolproject.co.uk/ — never an app deep link.
+    the iNaturalist permalink for that record, the invitation line and the
+    hashtags, and the shared `url` is https://www.therockpoolproject.co.uk/ —
+    never an app deep link.
+    Given the observation card's tap-through to iNaturalist and the permalink
+    in the share caption, when both are built, then they are the same URL —
+    both come from inatObservationUrl().
     Given a target that discards the caption and link and keeps only the image
     (Messenger does), when the shared image is viewed, then it still carries
     the branding, both hashtags and "Come and join us at

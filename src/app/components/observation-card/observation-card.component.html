@@ -1,4 +1,4 @@
-<ion-item class="observation" [class.verify]="verify" [detail]="verify ? false : true" [href]="'https://www.inaturalist.org/observations/' + observation?.id" target="_blank">
+<ion-item class="observation" [class.verify]="verify" [detail]="verify ? false : true" [href]="inatUrl" target="_blank">
   <ion-img class="observation__thumb" src="{{observation?.imageUrl}}" slot="start"></ion-img>
   <div class="observation__body">
     <h3 class="observation__name">{{observation?.name}}</h3>

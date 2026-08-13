@@ -1,5 +1,5 @@
 import { Component, Input, inject } from '@angular/core';
-import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
+import { FirebaseObservation, inatObservationUrl } from 'src/app/models/firebase-observation.model';
 import { AppEvent } from 'src/app/models/event-domain';
 import { UkScoreService } from 'src/app/services/uk-score/uk-score.service';
 import { RarityDatasetService } from 'src/app/services/rarity-dataset/rarity-dataset.service';
@@ -27,6 +27,11 @@ export class ObservationCardComponent {
 
   /** Guards against a double tap kicking off two renders. */
   public isSharing = false;
+
+  /** Public iNat page for this record — the same URL a share links to. */
+  get inatUrl(): string | null {
+    return this.observation?.id ? inatObservationUrl(this.observation.id) : null;
+  }
 
   public openInat() {
     if (!this.observation?.inatUrl) return;

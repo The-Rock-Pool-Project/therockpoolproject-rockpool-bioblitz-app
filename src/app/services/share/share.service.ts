@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ToastController } from '@ionic/angular';
 import * as Sentry from '@sentry/angular';
-import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
+import { FirebaseObservation, inatObservationUrl } from 'src/app/models/firebase-observation.model';
 import { AppEvent } from 'src/app/models/event-domain';
 import { environment } from 'src/environments/environment';
 import { UserService } from '../user/user.service';
@@ -155,12 +155,16 @@ export class ShareService {
   }
 
   /**
-   * Caption for the post: what was found, then an invitation to join in.
+   * Caption for the post: the find, the record itself, an invitation, tags.
+   *
+   * Two links end up in a share — the iNaturalist observation inline here,
+   * and the project site passed separately as navigator.share's `url`. They
+   * do different jobs: the first proves and shows the actual record, the
+   * second is where someone goes to join in.
    *
    * The invitation matters — a share is the one moment a participant's own
-   * network is paying attention, and the link goes to the public project site
-   * so anyone can act on it. Set on its own line so it reads as a call to
-   * action rather than trailing off the end of the boast.
+   * network is paying attention. Each part is on its own line so none of it
+   * trails off the end of the boast.
    */
   private buildShareText(
     observation: FirebaseObservation,
@@ -171,11 +175,15 @@ export class ShareService {
     const name = observation.name || observation.scientificName || 'A rock pool find';
     const points = `${score} ${score === 1 ? 'point' : 'points'}`;
     const tags = hashtags.map((t) => `#${t}`).join(' ');
-    return [
-      `${name} — ${points} at ${eventTitle}!`,
-      'Come and explore the rock pools with us — find a BioBlitz near you.',
-      tags,
-    ].join('\n');
+    const lines = [`${name} — ${points} at ${eventTitle}!`];
+
+    if (observation.id) {
+      lines.push(`Check out my find on iNaturalist: ${inatObservationUrl(observation.id)}`);
+    }
+
+    lines.push('Come and explore the rock pools with us — find a BioBlitz near you.');
+    lines.push(tags);
+    return lines.join('\n');
   }
 
   /**

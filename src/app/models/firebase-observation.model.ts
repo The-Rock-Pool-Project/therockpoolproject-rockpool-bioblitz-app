@@ -28,3 +28,15 @@ export interface FirebaseObservation {
   eventId?: string;
   teamId?: string;
 }
+
+/**
+ * Public iNaturalist page for an observation.
+ *
+ * Built from `id` rather than the `inatUrl` field: `inatUrl` is only written
+ * on the live-iNat read path (see `inat-data.service.ts`, from `obs.uri`) and
+ * never by `syncObservations`, so most Firestore observation docs lack it.
+ * `id` is the iNat observation id and is always present.
+ */
+export function inatObservationUrl(id: number): string {
+  return `https://www.inaturalist.org/observations/${id}`;
+}

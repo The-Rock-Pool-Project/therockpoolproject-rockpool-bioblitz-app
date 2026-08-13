@@ -50,8 +50,14 @@ const DECOR_CIRCLES = [
 
 // Photo snap — a white square rotated slightly, with the photo inset inside it.
 const FRAME_CENTRE_X = 542;
-const FRAME_CENTRE_Y = 294;
-const FRAME_SIZE = 500;
+// As large as the photo can be while clearing the context line above it and
+// the score disc below-right. 470 is the ceiling: at 500 the frame's bottom
+// right corner cuts into the disc. Smaller name and hashtag type freed the
+// vertical room for it.
+const FRAME_CENTRE_Y = 380;
+const FRAME_SIZE = 470;
+/** Logo drops below the context band. */
+const LOGO_Y = 150;
 const FRAME_INSET = 20;
 const FRAME_ROTATION = (-3 * Math.PI) / 180;
 
@@ -90,12 +96,23 @@ const ATTRIBUTION_WIDTH = 520;
  */
 const CTA_PROMPT = 'Come and join us at';
 const CTA_URL = 'therockpoolproject.co.uk';
+
+/**
+ * Context line above the species name.
+ *
+ * Without it the card shows a species and a score with no explanation of what
+ * it is or where it came from — which is most of the audience, since a share
+ * lands in front of people who have never heard of the project.
+ */
+const CONTEXT_LINE = 'Check out what I discovered at a Rock Pool Project BioBlitz!';
+/** Vertical centre of the context band across the top of the card. */
+const CONTEXT_BASELINE = 88;
 const STACK_BOTTOM = SIZE - 48;
-const SCI_LINE_HEIGHT = 46;
+const SCI_LINE_HEIGHT = 40;
 const ATTRIBUTION_LINE_HEIGHT = 30;
-const PILL_HEIGHT = 64;
-const PILL_GAP = 10;
-const PILL_PAD_X = 28;
+const PILL_HEIGHT = 52;
+const PILL_GAP = 8;
+const PILL_PAD_X = 22;
 
 /** What a share-time refetch from iNaturalist can tell us about the photo. */
 export interface RefetchedPhoto {
@@ -172,7 +189,7 @@ async function loadFonts(): Promise<void> {
       document.fonts.load(`900 72px ${HEADING_FONT}`),
       document.fonts.load(`900 34px ${HEADING_FONT}`),
       document.fonts.load(`700 30px ${BODY_FONT}`),
-      document.fonts.load(`italic 500 40px ${BODY_FONT}`),
+      document.fonts.load(`italic 500 34px ${BODY_FONT}`),
       document.fonts.load(`500 24px ${BODY_FONT}`),
     ]);
     await document.fonts.ready;
@@ -270,15 +287,15 @@ function layOutName(
   maxWidth: number,
 ): { lines: string[]; fontSize: number; lineHeight: number } {
   const MAX_LINES = 2;
-  for (const fontSize of [72, 64, 56, 48]) {
+  for (const fontSize of [58, 52, 46, 40]) {
     ctx.font = `900 ${fontSize}px ${HEADING_FONT}, sans-serif`;
     const lines = wrapAll(ctx, text, maxWidth);
     if (lines.length <= MAX_LINES) {
       return { lines, fontSize, lineHeight: Math.round(fontSize * 1.083) };
     }
   }
-  ctx.font = `900 48px ${HEADING_FONT}, sans-serif`;
-  return { lines: wrapText(ctx, text, maxWidth, MAX_LINES), fontSize: 48, lineHeight: 52 };
+  ctx.font = `900 40px ${HEADING_FONT}, sans-serif`;
+  return { lines: wrapText(ctx, text, maxWidth, MAX_LINES), fontSize: 40, lineHeight: 44 };
 }
 
 /** Wrap to at most `maxLines`, ellipsising the last line if it overflows. */
@@ -312,6 +329,25 @@ function wrapText(
     lines[maxLines - 1] = `${last}…`;
   }
   return lines;
+}
+
+/**
+ * Set the largest font from `sizes` at which `text` fits `maxWidth`, leaving
+ * that font applied to the context. Falls back to the smallest size if none
+ * fit — the caller has decided this text must not be truncated or wrapped.
+ */
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  sizes: number[],
+  font: (size: number) => string,
+): void {
+  for (const size of sizes) {
+    ctx.font = font(size);
+    if (ctx.measureText(text).width <= maxWidth) return;
+  }
+  ctx.font = font(sizes[sizes.length - 1]);
 }
 
 /** Single-line truncation for supporting metadata. */
@@ -393,12 +429,34 @@ export async function buildShareImage(input: ShareImageInput): Promise<Blob> {
   }
 
   const { image: photo, attribution } = await resolvePhoto(observation, refetchPhoto);
+  drawContextLine(ctx);
   drawPhotoSnap(ctx, photo);
   await drawLogo(ctx);
   drawScoreDisc(ctx, score);
   drawTextStack(ctx, { observation, hashtags, attribution });
 
   return canvasToBlob(canvas);
+}
+
+/**
+ * Context line across the top of the card.
+ *
+ * Without it the card shows a species and a score with no explanation of what
+ * it is or where it came from — and a share lands in front of people who have
+ * never heard of the project. Across the top so it introduces everything
+ * below it, and so it is read first.
+ *
+ * Sized to fit on one line: it is a sentence, and breaking it makes it read
+ * as body copy rather than as a lead-in.
+ */
+function drawContextLine(ctx: CanvasRenderingContext2D): void {
+  const maxWidth = SIZE - PAD * 2;
+  fitText(ctx, CONTEXT_LINE, maxWidth, [36, 32, 30, 26], (size) => `600 ${size}px ${BODY_FONT}, sans-serif`);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = WHITE;
+  ctx.fillText(CONTEXT_LINE, PAD, CONTEXT_BASELINE);
+  ctx.textBaseline = 'alphabetic';
 }
 
 /** The tilted white square with the participant's photo inset inside it. */
@@ -435,7 +493,7 @@ function drawPhotoSnap(ctx: CanvasRenderingContext2D, photo: HTMLImageElement | 
 async function drawLogo(ctx: CanvasRenderingContext2D): Promise<void> {
   try {
     const logo = await loadImage('assets/logo-white.svg');
-    ctx.drawImage(logo, PAD, 116, 148, 138);
+    ctx.drawImage(logo, PAD, LOGO_Y, 148, 138);
   } catch {
     // The wordmark is nice to have; the pills below still carry the branding.
   }
@@ -511,7 +569,7 @@ function drawTextStack(
 
   // Scientific name.
   if (showScientific) {
-    ctx.font = `italic 500 40px ${BODY_FONT}, sans-serif`;
+    ctx.font = `italic 500 34px ${BODY_FONT}, sans-serif`;
     ctx.fillStyle = ICE;
     ctx.fillText(
       ellipsise(ctx, scientific as string, STACK_WIDTH),
@@ -590,8 +648,8 @@ function layOutPills(
   const texts = hashtags.map((tag) => `#${tag}`);
   const maxTextWidth = STACK_WIDTH - PILL_PAD_X * 2;
 
-  let fontSize = 26;
-  for (const candidate of [34, 30, 26]) {
+  let fontSize = 22;
+  for (const candidate of [28, 25, 22]) {
     ctx.font = `900 ${candidate}px ${HEADING_FONT}, sans-serif`;
     const widest = Math.max(...texts.map((t) => ctx.measureText(t).width));
     if (widest <= maxTextWidth) {
