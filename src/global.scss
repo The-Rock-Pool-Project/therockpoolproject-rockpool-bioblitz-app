@@ -68,18 +68,39 @@ body {
     // and the circles were sliced by the column edge, which read as sloppy
     // rather than as a deliberate bleed.
     @media (min-width: 1024px) {
-        // Positioned from the viewport edges, not in percentages: percentages
-        // drift inward toward the column as the window widens, edge anchors
-        // stay put. Each circle feathers over 1px to avoid aliasing.
+        // These mirror the boot screen's bubbles in src/index.html exactly, so
+        // the launch screen and the app behind it are the same composition —
+        // the circles appear to stay put as the splash fades away.
+        //
+        // Translated from that markup: the boot screen positions each bubble
+        // by its top/left/right/bottom EDGE, while a radial-gradient is
+        // positioned by its CENTRE, so every value here is the boot screen's
+        // offset shifted by that circle's radius. Keep the two in step — the
+        // mapping is `centre = edge offset ± radius`.
+        //
+        // background-attachment: fixed so the percentages resolve against the
+        // viewport, matching the fixed overlay the boot screen uses.
+        //
+        // Circles nearer the middle (b3, b4) fall behind the app column on
+        // narrower desktops. That is fine — they are decoration, and the
+        // column simply covers them.
         background-image:
-            radial-gradient(circle at 130px 16%, #00A6FB 0 74px, transparent 75px),
-            radial-gradient(circle at 62px 33%, #FDBD19 0 30px, transparent 31px),
-            radial-gradient(circle at 168px 62%, #FFC0BF 0 46px, transparent 47px),
-            radial-gradient(circle at -30px 82%, #4D56F5 0 88px, transparent 89px),
-            radial-gradient(circle at calc(100% - 120px) 22%, #FFC0BF 0 62px, transparent 63px),
-            radial-gradient(circle at calc(100% - 58px) 45%, #F79824 0 34px, transparent 35px),
-            radial-gradient(circle at calc(100% - 150px) 70%, #00A6FB 0 52px, transparent 53px),
-            radial-gradient(circle at calc(100% + 20px) 92%, #FDBD19 0 80px, transparent 81px);
+            // b1 — 200px #00A6FB, top -60 / right -50
+            radial-gradient(circle at calc(100% - 50px) 40px, #00A6FB 0 100px, transparent 101px),
+            // b2 — 140px #FFC0BF, bottom -46 / left -40
+            radial-gradient(circle at 30px calc(100% - 24px), #FFC0BF 0 70px, transparent 71px),
+            // b3 — 72px #FDBD19, top 22% / left 12%
+            radial-gradient(circle at calc(12% + 36px) calc(22% + 36px), #FDBD19 0 36px, transparent 37px),
+            // b4 — 40px #FFC0BF, top 32% / left 24%
+            radial-gradient(circle at calc(24% + 20px) calc(32% + 20px), #FFC0BF 0 20px, transparent 21px),
+            // b5 — 120px #4D56F5, top 30% / right -30
+            radial-gradient(circle at calc(100% - 30px) calc(30% + 60px), #4D56F5 0 60px, transparent 61px),
+            // b6 — 48px #FDBD19, top 44% / right 14%
+            radial-gradient(circle at calc(86% - 24px) calc(44% + 24px), #FDBD19 0 24px, transparent 25px),
+            // b7 — 90px #F79824, bottom 16% / right 22%
+            radial-gradient(circle at calc(78% - 45px) calc(84% - 45px), #F79824 0 45px, transparent 46px),
+            // b8 — 60px #00A6FB, bottom 24% / left 18%
+            radial-gradient(circle at calc(18% + 30px) calc(76% - 30px), #00A6FB 0 30px, transparent 31px);
         background-repeat: no-repeat;
         background-attachment: fixed;
     }
