@@ -407,6 +407,54 @@ Technical notes:
     annual renewal), or a third-party shortener (~21 chars, off-brand and an
     external dependency). None are worth building now.
 
+    What the receiving app does with the payload — and why the image carries
+    its own copy of everything that matters
+
+        We always send all three parts:
+
+            await navigator.share({ files: [file], text, url });
+
+        The receiving app then decides what to do with them, and they differ.
+        When a share includes a file, `text` and `url` are optional extras the
+        target is free to ignore. WhatsApp treats them as an image caption, so
+        the participant gets everything. Messenger's share target takes the
+        image and discards the rest — it has no concept of a caption arriving
+        with a photo.
+
+        Underneath, on Android this is an ACTION_SEND intent carrying
+        EXTRA_STREAM (the image) plus EXTRA_TEXT; apps commonly read one or
+        the other. iOS is the same idea via the share extension. Nothing we
+        can set changes it, and there is no way to detect the chosen target
+        beforehand — navigator.share() resolves without telling you where the
+        share went. So this is not a bug to fix, it is a constraint to design
+        around.
+
+        This is why the hashtags are rendered onto the image itself. On
+        Messenger the caption vanishes, but #TheRockPoolProject, the branding,
+        the species and the score all survive, because they are pixels.
+
+        What was still being lost on Messenger was the link and the invitation
+        line, which meant a Messenger share did nothing to recruit. Fixed
+        2026-08-12 by drawing the call to action onto the card as well —
+        "Come and join us at therockpoolproject.co.uk", bottom-right, below
+        the score disc. Not clickable, but visible and typeable, and it
+        survives every target regardless of how that target handles the
+        payload.
+
+        Placement note: the bottom-left text stack has only ~45px of slack
+        before it meets the photo frame, so the call to action could not go
+        there. It sits in the clear space below the score disc instead, which
+        also reads as a distinct invitation rather than more record metadata.
+        The attribution line is capped at 520px so the two cannot collide;
+        long recorder names ellipsise, which is the right thing to sacrifice
+        in that strip.
+
+        Consequence to remember: the project URL now appears in two places —
+        PROJECT_SITE_URL in share.service.ts (the shared link) and CTA_URL in
+        share-image.ts (the drawn text, without the scheme). They must change
+        together. They are not a single constant because share.service.ts
+        already imports share-image.ts, so sharing one would be circular.
+
     Hashtags — every share carries two, event tag first, project tag second:
 
         #ChangingTidesBioblitzFalmouth #TheRockPoolProject
@@ -544,6 +592,10 @@ Acceptance criteria
     Given any share, when the caption is composed, then it carries the find,
     the invitation line, and the hashtags, and the link is
     https://www.therockpoolproject.co.uk/ — never an app deep link.
+    Given a target that discards the caption and link and keeps only the image
+    (Messenger does), when the shared image is viewed, then it still carries
+    the branding, both hashtags and "Come and join us at
+    therockpoolproject.co.uk" — so the share can still recruit.
     Given someone who is not signed in follows a shared link, when the page
     loads, then they reach the public project site, not a sign-in page.
     Given the generated image, when inspected, then it shows the observation
@@ -646,6 +698,10 @@ Decisions resolved
     (https://www.therockpoolproject.co.uk/), not to a deep link into this app,
     and the caption carries an invitation to come along. Fixes the logged-out
     dead-end and removes the need for a URL shortener.
+    2026-08-12 — The call to action is drawn onto the share image as well as
+    put in the caption, because targets such as Messenger keep the image and
+    discard the caption entirely. See "What the receiving app does with the
+    payload" above.
 
 Open questions
 

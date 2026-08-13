@@ -45,7 +45,44 @@
 }
 
 body {
-    background: #ccc;
+    // Tidal Blue, matching the manifest's background_color and the boot
+    // screen in index.html. Any gap in the launch sequence — native splash,
+    // bootstrap, first paint — is then the same colour instead of flashing
+    // grey. Ionic paints its own backgrounds over this once running.
+    background-color: #2176ff;
+
+    // Desktop only: scatter the brand's circles through the gutters either
+    // side of the app column, which is otherwise a bleak flat blue.
+    //
+    // ion-app is capped at 600px and centred (app.component.scss), so
+    // everything outside it is this background — painting here is guaranteed
+    // to sit behind the app with no z-index or layout involvement.
+    //
+    // Gradients rather than elements: no markup, no JS, nothing to tear down,
+    // and no animation cost while someone is using the app. Colours are the
+    // same set used by the boot screen (index.html) and the share card
+    // (services/share/share-image.ts) so the three read as one system.
+    //
+    // Below 1024px they simply don't paint, so mobile and small laptops are
+    // untouched. 1024px gives ~210px of gutter each side; tried 900px first
+    // and the circles were sliced by the column edge, which read as sloppy
+    // rather than as a deliberate bleed.
+    @media (min-width: 1024px) {
+        // Positioned from the viewport edges, not in percentages: percentages
+        // drift inward toward the column as the window widens, edge anchors
+        // stay put. Each circle feathers over 1px to avoid aliasing.
+        background-image:
+            radial-gradient(circle at 130px 16%, #00A6FB 0 74px, transparent 75px),
+            radial-gradient(circle at 62px 33%, #FDBD19 0 30px, transparent 31px),
+            radial-gradient(circle at 168px 62%, #FFC0BF 0 46px, transparent 47px),
+            radial-gradient(circle at -30px 82%, #4D56F5 0 88px, transparent 89px),
+            radial-gradient(circle at calc(100% - 120px) 22%, #FFC0BF 0 62px, transparent 63px),
+            radial-gradient(circle at calc(100% - 58px) 45%, #F79824 0 34px, transparent 35px),
+            radial-gradient(circle at calc(100% - 150px) 70%, #00A6FB 0 52px, transparent 53px),
+            radial-gradient(circle at calc(100% + 20px) 92%, #FDBD19 0 80px, transparent 81px);
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }
 }
 
 
