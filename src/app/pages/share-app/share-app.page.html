@@ -1,0 +1,31 @@
+<ion-content [fullscreen]="true">
+  <!-- Matches profile.page.html: the main header block, condensed, no logo. -->
+  <div class="header header--blue header--condensed round-box">
+    <div class="header__bar">
+      <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/profile"></ion-back-button>
+      <h2>Share the app</h2>
+    </div>
+  </div>
+
+  <div class="share-app ion-padding">
+    <p class="share-app__intro">
+      Get a friend started right now — point their phone camera at this code.
+    </p>
+
+    <!-- White card behind the code: readers need the light quiet zone, and it
+         would not scan reliably straight onto the brand blue. -->
+    <div class="share-app__card">
+      <canvas #qrCanvas class="share-app__qr" aria-label="QR code linking to the Rock Pool Project BioBlitz app"></canvas>
+      <p class="share-app__failed" *ngIf="failed">
+        The code could not be shown — use the link below instead.
+      </p>
+    </div>
+
+    <p class="share-app__url">{{ appUrlDisplay }}</p>
+
+    <ion-button fill="outline" shape="round" color="primary" (click)="copyUrl()">
+      <ion-icon name="copy-outline" slot="start" aria-hidden="true"></ion-icon>
+      Copy link
+    </ion-button>
+  </div>
+</ion-content>

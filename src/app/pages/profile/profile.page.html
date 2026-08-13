@@ -1,19 +1,22 @@
 
 <ion-content [fullscreen]="true">
-  <ion-header class="header--full header--cyan" [translucent]="true">
-    <ion-toolbar color="secondary">
-      <ion-buttons slot="start">
-        <ion-back-button color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
-      </ion-buttons>
-    </ion-toolbar>
-    <div class="header__title">
+  <!-- Same block as the main event-list header, condensed and without the
+       logo. Back button on the toolbar row, title centred beneath it. -->
+  <div class="header header--blue header--condensed round-box">
+    <div class="header__bar">
+      <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
       <h2>My profile</h2>
     </div>
-  </ion-header>
+  </div>
   <ion-grid>
     <ion-row>
       <ion-col>
         <ion-list>
+          <!-- Internal, so routerLink rather than the openLink() the outbound
+               items below use. RouterModule comes via ProfilePageRoutingModule. -->
+          <ion-item lines="none" detail="true" routerLink="/share-app">
+            <p>Share app with friends</p>
+          </ion-item>
           <ion-item lines="none" detail="true" (click)="openLink('https://www.inaturalist.org/people/' + user?.inat_user_id)">
             <p>iNat Profile</p>
           </ion-item>

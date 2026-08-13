@@ -61,6 +61,11 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/profile/profile.module').then( m => m.ProfilePageModule)
   },
   {
+    path: 'share-app',
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
+    loadChildren: () => import('./pages/share-app/share-app.module').then( m => m.ShareAppPageModule)
+  },
+  {
     path: 'policies',
     ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/policies/policies.module').then( m => m.PoliciesPageModule)

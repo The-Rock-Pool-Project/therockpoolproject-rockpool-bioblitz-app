@@ -307,6 +307,40 @@ p.error {
             margin: 0 0 0 26px;
         }
     }
+
+    // Same block as the main event-list header, but shorter and without the
+    // logo — for interior pages that just need a title and a way back.
+    &--condensed {
+        min-height: 0;
+        padding: 14px 20px;
+    }
+
+    // Back arrow and title on one line, with the title centred on the block
+    // rather than on the space left over beside the arrow.
+    //
+    // The arrow is taken out of the flow and pinned left; if it sat in the
+    // flex row it would push the centre point right by half its width. Plain
+    // elements are used rather than ion-toolbar/ion-title so the centring is
+    // ours to control — Ionic's toolbar applies its own positioning to a
+    // title and is awkward to override.
+    &__bar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+
+        h2 {
+            margin: 0;
+            // Keeps a long title clear of the arrow on both sides.
+            padding: 0 44px;
+        }
+    }
+
+    &__back {
+        position: absolute;
+        left: 0;
+    }
     h1 {
         margin: 0;
         line-height: 1em;
