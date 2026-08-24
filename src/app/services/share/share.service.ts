@@ -59,6 +59,23 @@ export class ShareService {
   ): Promise<void> {
     const eventTitle = event?.title ?? 'The Rock Pool Project';
     const hashtags = this.buildHashtags(event);
+    const text = this.buildShareText(observation, score, eventTitle, hashtags);
+    const url = this.buildShareUrl();
+
+    // Copy the caption BEFORE anything is awaited.
+    //
+    // Instagram (and Messenger) take the shared image and discard the caption
+    // entirely, so the words the participant wrote never make it into the
+    // post. Putting the caption on the clipboard first means they can paste
+    // it — the standard workaround for a limitation we cannot fix.
+    //
+    // Order matters: clipboard writes need transient user activation, and the
+    // gesture that opened this share is spent by the first await. Building the
+    // image fetches a photo over the network and can take a second or more,
+    // which is easily long enough for Safari to refuse the write afterwards.
+    // The caption needs none of that work, so it is composed and copied while
+    // the tap is still fresh.
+    const captionCopied = await this.copyToClipboard(`${text}\n${url}`);
 
     let file: File | null = null;
     try {
@@ -80,12 +97,23 @@ export class ShareService {
       console.warn('[ShareService] could not build share image', err);
     }
 
-    const text = this.buildShareText(observation, score, eventTitle, hashtags);
-    const url = this.buildShareUrl();
-
     // Tier 1 — image, text and link together.
     if (file && this.canShareFiles(file)) {
       try {
+        // `text` and `url` are still passed: WhatsApp and others do use them
+        // as a caption. The clipboard is the safety net for the ones that
+        // don't, not a replacement.
+        //
+        // Toast first, so it is on screen as the share sheet slides up — once
+        // the participant leaves for Instagram they will not come back to see
+        // it.
+        // Deliberately not awaited: navigator.share needs transient user
+        // activation too, and every await between the tap and the call eats
+        // into it. The toast presents itself.
+        if (captionCopied) {
+          this.toast('Caption copied — paste it into your post if it is not already there')
+            .catch(() => { /* a missing toast must never block the share */ });
+        }
         await navigator.share({ files: [file], text, url });
         return;
       } catch (err) {
@@ -109,13 +137,13 @@ export class ShareService {
       }
     }
 
-    // Tier 3 — no share sheet at all. Desktop lands here.
+    // Tier 3 — no share sheet at all. Desktop lands here. The caption was
+    // already copied at the top, so this only reports what happened.
     if (file) this.downloadFile(file);
-    const copied = await this.copyToClipboard(`${text} ${url}`);
     await this.toast(
-      file && copied ? 'Image downloaded and caption copied to your clipboard' :
+      file && captionCopied ? 'Image downloaded and caption copied to your clipboard' :
       file ? 'Image downloaded to your device' :
-      copied ? 'Caption copied to your clipboard' :
+      captionCopied ? 'Caption copied to your clipboard' :
       'Could not share on this device',
     );
   }
@@ -181,7 +209,7 @@ export class ShareService {
       lines.push(`Check out my find on iNaturalist: ${inatObservationUrl(observation.id)}`);
     }
 
-    lines.push('Come and explore the rock pools with us — find a BioBlitz near you.');
+    lines.push('Explore marine wildlife with The Rock Pool Project: find a BioBlitz near you!');
     lines.push(tags);
     return lines.join('\n');
   }
@@ -237,7 +265,10 @@ export class ShareService {
   }
 
   private async toast(message: string): Promise<void> {
-    const toast = await this.toastCtrl.create({ message, duration: 3500, position: 'bottom' });
+    // Top, not bottom: the OS share sheet slides up from the bottom of the
+    // screen and would cover the very message telling people to paste their
+    // caption. Also matches the rest of the app (team-modal, sw-update).
+    const toast = await this.toastCtrl.create({ message, duration: 3500, position: 'top' });
     await toast.present();
   }
 }

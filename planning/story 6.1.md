@@ -367,7 +367,7 @@ Technical notes:
 
             <common name> — <score> points at <event title>!
             Check out my find on iNaturalist: <observation permalink>
-            Come and explore the rock pools with us — find a BioBlitz near you.
+            Explore marine wildlife with The Rock Pool Project: find a BioBlitz near you!
             <event tag> <project tag>
 
         The invitation line is the point of the whole feature: a share is the
@@ -460,6 +460,33 @@ Technical notes:
         the score disc. Not clickable, but visible and typeable, and it
         survives every target regardless of how that target handles the
         payload.
+
+        Caption on the clipboard (added 2026-08-14, after client feedback that
+        losing the words on Instagram was disappointing)
+
+        The caption is copied to the clipboard immediately before the share
+        sheet opens, with a toast telling the participant they can paste it.
+        Targets that drop the caption — Instagram, Messenger — then cost them
+        one paste rather than the whole message. `text` and `url` are still
+        passed to navigator.share, because WhatsApp and others do use them;
+        the clipboard is a safety net, not a replacement.
+
+        Two ordering constraints, both easy to get wrong:
+
+          - The copy happens BEFORE the image is built. Clipboard writes need
+            transient user activation, and the tap that started the share is
+            spent by the first await. Building the image fetches a photo over
+            the network and can take a second or more — long enough for Safari
+            to refuse a write afterwards. The caption needs none of that work,
+            so it is composed and copied while the tap is still fresh.
+          - The toast is NOT awaited. navigator.share needs user activation
+            too, so every await between the tap and the call eats into it.
+
+        The toast is shown as the sheet slides up, since once someone leaves
+        for Instagram they will not come back to read it. If testing shows it
+        is too easy to miss, the heavier option is a confirm dialog before the
+        sheet — guaranteed to be seen, at the cost of an extra tap on every
+        share including the ones that never needed it.
 
         Placement note: the bottom-left text stack has only ~45px of slack
         before it meets the photo frame, so the call to action could not go
@@ -620,6 +647,12 @@ Acceptance criteria
     (Messenger does), when the shared image is viewed, then it still carries
     the branding, both hashtags and "Come and join us at
     therockpoolproject.co.uk" — so the share can still recruit.
+    Given any share that reaches the OS share sheet, when the sheet opens, then
+    the caption and link are already on the clipboard and a toast has said so,
+    so a participant posting to Instagram can paste them.
+    Given the clipboard write is refused (permission, or an expired user
+    gesture), when the share continues, then no "copied" toast is shown and the
+    share still completes.
     Given someone who is not signed in follows a shared link, when the page
     loads, then they reach the public project site, not a sign-in page.
     Given the generated image, when inspected, then it shows the observation

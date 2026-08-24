@@ -64,7 +64,7 @@ export class ShareAppPage implements OnInit {
     const toast = await this.toastCtrl.create({
       message: copied ? 'Link copied' : 'Could not copy the link',
       duration: 2500,
-      position: 'bottom',
+      position: 'top',
     });
     await toast.present();
   }
