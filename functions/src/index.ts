@@ -11,7 +11,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { createCustomToken, getINatToken } from "./token";
 import { getEvents } from "./events";
-import { syncObservations } from "./syncObservations";
+import { syncObservations, forceEventSync } from "./syncObservations";
 import { sendFinalResults } from "./sendFinalResults";
 
 import { deleteAccount } from "./deleteAccount";
@@ -29,6 +29,7 @@ exports.getINatToken = getINatToken;
 exports.createCustomToken = createCustomToken;
 exports.getEvents = getEvents;
 exports.syncObservations = syncObservations;
+exports.forceEventSync = forceEventSync;
 exports.deleteAccount = deleteAccount;
 exports.sendFinalResults = sendFinalResults;
 exports.onMemberRegistration = onMemberRegistration;

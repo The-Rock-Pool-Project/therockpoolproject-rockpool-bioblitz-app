@@ -1,6 +1,7 @@
 // functions/src/syncObservations.ts
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 import rarityDataset from "./assets/rarity_scores.json";
@@ -1220,4 +1221,88 @@ export const syncObservations = onSchedule(
       throw error; // Re-throw to trigger Cloud Functions retry
     }
   }
+);
+
+/** What forceEventSync hands back to the admin UI. */
+type ForceSyncResult = {
+  observationsFetched: number;
+  deletedCount: number;
+};
+
+/**
+ * Admin-triggered full re-sync of one event.
+ *
+ * Exists because the scheduler deliberately gives up on old events: a past
+ * event is dormant once `end < now - POST_EVENT_GRACE_MS` and it has been
+ * fully synced at least once, after which nothing re-reads it, ever. Late
+ * uploads and late team joins therefore strand observations permanently, with
+ * hand-editing Firestore as the only recovery. This is that recovery, minus
+ * the console.
+ *
+ * Reuses `loadSyncState` and `syncSingleEvent` rather than reimplementing any
+ * sync logic — which is why this lives in this file rather than its own.
+ */
+export const forceEventSync = onCall(
+  {
+    region: "europe-west2",
+    timeoutSeconds: 300,
+    memory: "512MiB",
+  },
+  async (request: CallableRequest<{ eventSlug?: string }>): Promise<ForceSyncResult> => {
+    if (!request.auth) {
+      throw new HttpsError("failed-precondition", "Authentication required");
+    }
+
+    const db = admin.firestore();
+
+    // The real gate. The client also checks `admins/{uid}` to decide whether
+    // to render the button, but that is cosmetic — this is what stops a
+    // non-admin calling the callable directly.
+    const uid = request.auth.uid;
+    const adminSnap = await db.doc(`admins/${uid}`).get();
+    if (!adminSnap.exists) {
+      logger.warn("[forceEventSync] non-admin attempt", { uid });
+      throw new HttpsError("permission-denied", "Admin access required");
+    }
+
+    const slug = request.data?.eventSlug;
+    if (!slug || typeof slug !== "string") {
+      throw new HttpsError("invalid-argument", "eventSlug is required");
+    }
+
+    const events = await fetchRecentEvents();
+    const event = events.find((e) => e.slug === slug);
+    if (!event) {
+      throw new HttpsError("not-found", `Event ${slug} not found in the umbrella project`);
+    }
+
+    const state = await loadSyncState(db, slug);
+
+    logger.info("[forceEventSync] starting", {
+      uid,
+      slug,
+      lastSyncAt: state.lastSyncAt,
+      lastFullSyncAt: state.lastFullSyncAt,
+      lastInatObservationId: state.lastInatObservationId,
+    });
+
+    // Passing lastFullSyncAt: null forces `needsFull` inside syncSingleEvent,
+    // so it refetches from id 0. That bypasses BOTH guards that would
+    // otherwise make this a no-op: the dormancy rule (which never even calls
+    // us here) and the `id_above` cursor, which hides observations that
+    // entered the project with an id below the high-water mark — exactly what
+    // happens when someone joins the project after the event.
+    //
+    // `allowTeamless` is deliberately NOT set: keeping the team gate means
+    // observations are written with their correct teamId. Relaxing it would
+    // write teamId: null and quietly drop them out of team scoring.
+    const result = await syncSingleEvent(db, event, { ...state, lastFullSyncAt: null });
+
+    logger.info("[forceEventSync] complete", { uid, slug, ...result });
+
+    return {
+      observationsFetched: result.observationsFetched,
+      deletedCount: result.deletedCount,
+    };
+  },
 );

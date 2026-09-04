@@ -14,6 +14,9 @@ import { AuthService } from 'src/app/services/auth/auth.service';
 import { TeamService } from 'src/app/services/team/team.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { Team } from 'src/app/models/team';
+import { Firestore, collection, doc, getCountFromServer, getDoc, query, where } from '@angular/fire/firestore';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { ToastController } from '@ionic/angular';
 
 @Component({
     selector: 'app-event-info',
@@ -33,6 +36,19 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private statsService = inject(StatsService);
   private alertController = inject(AlertController);
   private modalCtrl = inject(ModalController);
+  private firestore: Firestore = inject(Firestore);
+  private functions = inject(Functions);
+  private toastCtrl = inject(ToastController);
+
+  // --- Admin sync panel -------------------------------------------------
+  // Only rendered for admins (admins/{iNatLogin} doc). The button is a
+  // convenience: forceEventSync re-checks admin status server-side, so
+  // nothing here is a security boundary.
+  public isAdmin = false;
+  public syncLastSyncAt?: Date;
+  public syncStoredObs?: number;
+  public syncRunning = false;
+  public syncStatusError = false;
 
   public event?: AppEvent;
   public username?: string;
@@ -77,6 +93,10 @@ export class EventInfoPage implements OnInit, OnDestroy {
     if (uid) {
       this.loadProfile(uid);
     }
+
+    // Fire-and-forget: the admin panel is supplementary, so a slow or failed
+    // lookup must not hold up the page for everyone else.
+    this.loadAdminSyncStatus();
     const email = this.authService.getCurrentUser()?.email ?? null;
     if (email && this.event?.slug) {
       this.isMember = this.eventService.isUserAMember(email, this.event.slug);
@@ -414,5 +434,85 @@ export class EventInfoPage implements OnInit, OnDestroy {
     });
 
     await alert.present();
+  }
+
+  /**
+   * Load the admin sync panel: is this user an admin, and if so how stale is
+   * this event's data?
+   */
+  private async loadAdminSyncStatus(): Promise<void> {
+    this.isAdmin = await this.authService.isAdmin();
+    if (!this.isAdmin) return;
+
+    // Status is loaded separately and its failure is NOT allowed to hide the
+    // panel. Previously one catch covered both, so a denied status read looked
+    // identical to "you are not an admin" — the panel simply vanished with no
+    // way to tell which had happened. Forcing a sync does not depend on the
+    // readout, so the button stays usable either way.
+    try {
+      await this.refreshSyncStatus();
+    } catch (err) {
+      this.syncStatusError = true;
+      console.warn('[event-info] sync status unavailable', err);
+    }
+  }
+
+  /** Last sync time + how many observations we actually hold for this event. */
+  private async refreshSyncStatus(): Promise<void> {
+    const slug = this.event?.slug;
+    if (!slug) return;
+
+    const stateSnap = await getDoc(doc(this.firestore, `eventSyncState/${slug}`));
+    const lastSyncAt = stateSnap.data()?.['lastSyncAt'];
+    this.syncLastSyncAt = lastSyncAt?.toDate ? lastSyncAt.toDate() : undefined;
+
+    // Count rather than fetch — an event can hold hundreds of observations and
+    // we only want the number.
+    const countSnap = await getCountFromServer(
+      query(collection(this.firestore, 'observations'), where('eventId', '==', slug)),
+    );
+    this.syncStoredObs = countSnap.data().count;
+  }
+
+  /**
+   * Force a full re-sync of this event.
+   *
+   * The scheduler abandons past events once they are more than five days old
+   * and have been fully synced once, so late uploads and late team joins
+   * strand observations with no way back. This is the way back.
+   */
+  public async forceSync(): Promise<void> {
+    const slug = this.event?.slug;
+    if (!slug || this.syncRunning) return;
+
+    this.syncRunning = true;
+    try {
+      const call = httpsCallable<{ eventSlug: string }, { observationsFetched: number; deletedCount: number }>(
+        this.functions,
+        'forceEventSync',
+      );
+      const res = await call({ eventSlug: slug });
+      const { observationsFetched, deletedCount } = res.data;
+      try {
+        await this.refreshSyncStatus();
+        this.syncStatusError = false;
+      } catch {
+        this.syncStatusError = true;
+      }
+      await this.showSyncToast(
+        `Synced ${observationsFetched} observation${observationsFetched === 1 ? '' : 's'}` +
+        (deletedCount ? `, ${deletedCount} removed` : ''),
+      );
+    } catch (err) {
+      console.error('[event-info] forceEventSync failed', err);
+      await this.showSyncToast('Sync failed — see console for details');
+    } finally {
+      this.syncRunning = false;
+    }
+  }
+
+  private async showSyncToast(message: string): Promise<void> {
+    const toast = await this.toastCtrl.create({ message, duration: 4000, position: 'top' });
+    await toast.present();
   }
 }

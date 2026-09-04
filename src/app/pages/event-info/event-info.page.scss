@@ -282,3 +282,44 @@
 @media (prefers-reduced-motion: reduce) {
     .bubble { animation: none; }
 }
+
+// Admin-only sync panel. Visually set apart from participant content so it
+// reads as an operational tool rather than part of the event page.
+.admin-sync {
+    margin-top: 28px;
+    padding: 16px;
+    border: 1px dashed var(--rockpool-w4);
+    border-radius: 14px;
+    background: var(--rockpool-w2);
+
+    &__tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--ion-color-tertiary);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        vertical-align: 2px;
+    }
+
+    &__row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 6px;
+        font-size: 14px;
+        color: var(--rockpool-grey);
+
+        strong {
+            color: var(--ion-color-dark);
+        }
+    }
+
+    ion-button {
+        margin-top: 14px;
+    }
+}

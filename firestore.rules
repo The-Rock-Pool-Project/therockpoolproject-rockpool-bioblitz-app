@@ -10,6 +10,15 @@ service cloud.firestore {
       return isAuthed() && request.auth.uid == uid;
     }
 
+    // Admin flag lives in its own collection, never on userData: userData is
+    // client-writable (allow update: if isOwner) and is REPLACED wholesale by
+    // setDoc on every sign-in, so a privilege flag there would be both
+    // self-grantable and silently wiped at login.
+    function isAdmin() {
+      return isAuthed() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function userDataDoc() {
       return get(/databases/$(database)/documents/userData/$(request.auth.uid)).data;
     }
@@ -200,10 +209,25 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Admin roster. Doc id is the iNat login, which is also the Firebase uid
+    // (see createCustomToken in functions/src/token.ts). Granted by creating a
+    // doc in the Firebase console — console writes run with admin privileges
+    // and so are not blocked by `write: if false`.
+    //
+    // Readable by any signed-in user: the client only uses it to decide
+    // whether to render admin controls. Every admin ACTION is re-checked
+    // server-side in the callable, so a read here grants nothing.
+    match /admins/{login} {
+      allow read: if isAuthed();
+      allow write: if false;
+    }
+
     // syncObservations cursor state — written server-side via the Admin SDK
-    // (which bypasses rules). No client access.
+    // (which bypasses rules). Admins may read it to see whether an event has
+    // gone stale; nobody may write it from the client.
     match /eventSyncState/{slug} {
-      allow read, write: if false;
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // syncObservations community-taxon ancestry cache — populated server-side

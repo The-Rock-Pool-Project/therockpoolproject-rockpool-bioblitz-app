@@ -139,5 +139,38 @@
       </ion-button>
     </ng-container>
   </ng-template>
+
+  <!--
+    Admin-only sync panel. Visibility is decided by AuthService.isAdmin()
+    (an admins/{iNatLogin} doc); the forceEventSync callable re-checks that
+    server-side, so this is convenience, not a security boundary.
+  -->
+  <div class="admin-sync" *ngIf="isAdmin">
+    <h3 class="subheading">Event sync <span class="admin-sync__tag">admin</span></h3>
+    <p class="admin-sync__row" *ngIf="syncStatusError">
+      <span>Sync status unavailable — see console</span>
+    </p>
+    <ng-container *ngIf="!syncStatusError">
+      <p class="admin-sync__row">
+        <span>Last synced</span>
+        <strong>{{ syncLastSyncAt ? (syncLastSyncAt | date: 'd MMM yyyy, HH:mm') : 'never' }}</strong>
+      </p>
+      <p class="admin-sync__row">
+        <span>Observations stored</span>
+        <strong>{{ syncStoredObs ?? '—' }}</strong>
+      </p>
+    </ng-container>
+    <ion-button
+      expand="block"
+      shape="round"
+      fill="outline"
+      color="primary"
+      [disabled]="syncRunning"
+      (click)="forceSync()"
+    >
+      <ion-spinner *ngIf="syncRunning" name="crescent" slot="start"></ion-spinner>
+      {{ syncRunning ? 'Syncing…' : 'Force full re-sync' }}
+    </ion-button>
+  </div>
   </div>
 </ion-content>
