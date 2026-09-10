@@ -13,7 +13,7 @@ const isFake = environment.isFake;
 export const routes: Routes = [
   {
     path: '',
-    redirectTo: '/event-list',
+    redirectTo: '/home',
     pathMatch: 'full',
   },
   {
@@ -46,9 +46,9 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/register/register.module').then( m => m.RegisterPageModule)
   },
   {
-    path: 'event-list',
+    path: 'home',
     ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
-    loadChildren: () => import('./pages/event-list/event-list.module').then( m => m.EventListPageModule)
+    loadChildren: () => import('./pages/home-tabs/home-tabs.module').then( m => m.HomeTabsPageModule)
   },
   {
     path: 'template',
