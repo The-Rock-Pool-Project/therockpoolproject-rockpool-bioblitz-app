@@ -1,16 +1,16 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import {
   FormBuilder,
   FormGroup,
   Validators,
 } from '@angular/forms';
-import { Functions, httpsCallable } from '@angular/fire/functions';
-import { AuthService } from 'src/app/services/auth/auth.service';
-import { UserService } from 'src/app/services/user/user.service';
-import { MemberService } from 'src/app/services/member/member.service';
-import { HubService } from 'src/app/services/hub/hub.service';
+import { Router } from '@angular/router';
 import { Hub } from 'src/app/models/member';
+import { AuthService } from 'src/app/services/auth/auth.service';
+import { HubService } from 'src/app/services/hub/hub.service';
+import { MemberService } from 'src/app/services/member/member.service';
+import { UserService } from 'src/app/services/user/user.service';
 
 interface PrefillResult {
   firstName: string | null;
@@ -133,7 +133,7 @@ export class RegisterPage implements OnInit {
         inatUserId: userData.inat_user_id,
       });
 
-      this.router.navigate(['/event-list']);
+      this.router.navigate(['/home']);
     } catch (err: unknown) {
       this.submitError = err instanceof Error ? err.message : 'Registration failed.';
     } finally {

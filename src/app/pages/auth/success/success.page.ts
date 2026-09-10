@@ -105,7 +105,7 @@ export class SuccessPage implements OnInit {
       const apiToken = await this.inatAuthService.getAPIToken(token);
       const userId = this.authService.getCurrentUserUid();
       await this.userService.setTokens(apiToken, userId, data.email, data.id, data.login);
-      this.router.navigate(['/event-list']);
+      this.router.navigate(['/home']);
     } catch(err) {
       this.hasError = true;
       console.log(err);

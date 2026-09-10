@@ -6,7 +6,7 @@ import { adminGuard } from './guards/admin.guard';
 import { memberGuard } from './guards/member.guard';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
-const redirectLoggedInToHome = () => redirectLoggedInTo(['/event-list']);
+const redirectLoggedInToHome = () => redirectLoggedInTo(['/home']);
 
 const isFake = environment.isFake;
 

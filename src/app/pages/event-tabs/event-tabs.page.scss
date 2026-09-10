@@ -2,20 +2,22 @@
 
 ion-tab {
     &-bar {
-        --background: var(--ion-color-light);
+        --background: var(--ion-color-dark);
         height: 80px;
     }
     &-button {
         font-family: var(--rockpool-heading);
         font-size: mixins.rem(12);
+        color: var( --rockpool-disabled);
         svg {
-            color: var(--ion-color-dark);
+            color: var(--white);
             margin-bottom: 6px;
         }
         &.tab-selected {
             position: relative;
+            color: var(--ion-color-tertiary);
             svg {
-                color: var(--ion-color-primary);
+                color: var(--ion-color-tertiary);
             }
             &::after {
                 content: '';

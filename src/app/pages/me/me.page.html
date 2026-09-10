@@ -5,31 +5,13 @@
   <div class="header header--blue header--condensed round-box">
     <div class="header__bar">
       <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
-      <h2>Rewards</h2>
+      <h2>Stats and Achievements</h2>
     </div>
   </div>
   <ion-grid>
     <ion-row>
       <ion-col>
-        <ion-list>
-          <!-- Internal, so routerLink rather than the openLink() the outbound
-               items below use. RouterModule comes via ProfilePageRoutingModule. -->
-          <ion-item lines="none" detail="true" routerLink="/share-app">
-            <p>Share app with friends</p>
-          </ion-item>
-          <ion-item lines="none" detail="true" (click)="openLink('https://www.inaturalist.org/people/' + user?.inat_user_id)">
-            <p>iNat Profile</p>
-          </ion-item>
-          <ion-item lines="none" detail="true" (click)="openLink('https://www.therockpoolproject.co.uk/contact-us')">
-            <p>Help and contact</p>
-          </ion-item>
-          <ion-item lines="none" detail="true" (click)="openLink('https://therockpoolprojectcouk-my.sharepoint.com/:f:/g/personal/bholt_therockpoolproject_co_uk/EhXHGUBY2ZdGivNkv4qmOdwBZkAMiVK-GMioKTKqdrzG1Q?e=n8Vsq2')">
-            <p>Policies</p>
-          </ion-item>
-        </ion-list>
-        <div class="ion-padding">
-          <ion-button color="primary" shape="round" expand="block" fill="outline" (click)="logout()">Logout</ion-button>
-        </div>
+        Stats and Achievements
       </ion-col>
     </ion-row>
   </ion-grid>
