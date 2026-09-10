@@ -1,10 +1,9 @@
-import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
-import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { NgModule } from '@angular/core';
-import { userDataGuard } from './guards/user-data.guard';
+import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
+import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
+import { environment } from 'src/environments/environment';
 import { adminGuard } from './guards/admin.guard';
 import { memberGuard } from './guards/member.guard';
-import { environment } from 'src/environments/environment';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
 const redirectLoggedInToHome = () => redirectLoggedInTo(['/event-list']);
@@ -35,7 +34,7 @@ export const routes: Routes = [
   {
     path: 'event',
     ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
-    loadChildren: () => import('./pages/tabs/tabs.module').then( m => m.TabsPageModule)
+    loadChildren: () => import('./pages/event-tabs/event-tabs.module').then( m => m.EventTabsPageModule)
   },
   {
     path: 'auth/success',

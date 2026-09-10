@@ -1,9 +1,9 @@
 import { NgModule } from '@angular/core';
-import { Routes, RouterModule } from '@angular/router';
-
-import { TabsPage } from './tabs.page';
 import { AuthGuard, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
+import { RouterModule, Routes } from '@angular/router';
 import { environment } from 'src/environments/environment';
+
+import { EventTabsPage } from './event-tabs.page';
 
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
 
@@ -18,7 +18,7 @@ const tabData = isFake ? {} : { authGuardPipe: redirectToLogin };
 const routes: Routes = [
   {
     path: ':event',
-    component: TabsPage,
+    component: EventTabsPage,
     children: [
       {
         path: '',
@@ -63,4 +63,4 @@ const routes: Routes = [
   imports: [RouterModule.forChild(routes)],
   exports: [RouterModule],
 })
-export class TabsPageRoutingModule {}
+export class EventTabsPageRoutingModule {}

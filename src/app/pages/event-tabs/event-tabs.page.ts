@@ -6,12 +6,12 @@ import { TeamService } from 'src/app/services/team/team.service';
 import { UserService } from 'src/app/services/user/user.service';
 
 @Component({
-    selector: 'app-tabs',
-    templateUrl: './tabs.page.html',
-    styleUrls: ['./tabs.page.scss'],
+    selector: 'app-event-tabs',
+    templateUrl: './event-tabs.page.html',
+    styleUrls: ['./event-tabs.page.scss'],
     standalone: false
 })
-export class TabsPage {
+export class EventTabsPage {
   private teamService = inject(TeamService);
   private eventService = inject(EventService);
   private userService = inject(UserService);
@@ -28,5 +28,4 @@ export class TabsPage {
       this.isMember = this.eventService.isUserAMember(this.userService.userData?.email, slug);
     }
   }
-  
 }
