@@ -49,13 +49,49 @@
           </ion-segment-button>
         </ion-segment>
 
-        <ion-searchbar
-          [(ngModel)]="searchTerm"
-          (ionInput)="applyFilters()"
-          placeholder="Search hubs"
-          debounce="150"
-          mode="md"
-        ></ion-searchbar>
+        <div class="search-row">
+          <ion-searchbar
+            [(ngModel)]="searchTerm"
+            (ionInput)="applyFilters()"
+            placeholder="Search hubs"
+            debounce="150"
+            mode="md"
+          ></ion-searchbar>
+
+          <!-- Shows the icon of the view it switches TO, like a mail app's
+               density toggle. -->
+          <button
+            type="button"
+            class="view-toggle"
+            (click)="toggleView()"
+            [attr.aria-label]="view === 'cards' ? 'Show as list' : 'Show as cards'">
+            <ion-icon [name]="view === 'cards' ? 'list-outline' : 'grid-outline'" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </div>
+
+      <!--
+        Compact view: one line per hub for scanning the whole ranking. Keeps
+        the gold rank disc so it reads as the same leaderboard as the cards.
+      -->
+      <div class="hubs hubs--list" *ngIf="view === 'list'">
+        <!-- Column labels once, rather than "records" repeated on every line.
+             Hidden from screen readers, which get the unit per line instead. -->
+        <div class="hub-line hub-line--head" aria-hidden="true">
+          <span class="hub-line__name">Hub</span>
+          <span class="hub-line__figure">Records</span>
+        </div>
+
+        <ul class="hub-lines">
+          <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub-line">
+            <span class="hub-line__rank">{{ row.rank }}</span>
+            <span class="hub-line__name">{{ row.hubName }}</span>
+            <span class="hub-line__figure">
+              <span class="hub-line__value">{{ row.totals.observations | number }}</span>
+              <span class="hub-line__sr-only"> records</span>
+            </span>
+          </li>
+        </ul>
       </div>
 
       <!--
@@ -90,7 +126,7 @@
         #1B61D1 fixes all of it (5.72:1 / 4.54:1 / 4.93:1) and looks near
         identical.
       -->
-      <ul class="hubs">
+      <ul class="hubs" *ngIf="view === 'cards'">
         <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub">
           <!-- Single decorative circle, bleeding off the top-right corner. -->
           <span class="hub__circle" aria-hidden="true"></span>

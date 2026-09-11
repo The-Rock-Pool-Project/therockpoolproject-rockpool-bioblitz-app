@@ -91,9 +91,9 @@
     --placeholder-color: var(--ion-color-medium);
     --placeholder-opacity: 1;
     --icon-color: var(--ion-color-medium);
-    // 8px here plus the bar's 8px puts it 16px from the screen edge, as on
-    // event-list, and in line with the hub cards below.
-    padding: 16px 8px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
 
     ::ng-deep .searchbar-input {
       height: 52px;
@@ -107,10 +107,127 @@
   }
 }
 
+// 8px here plus the tabs bar's 8px puts the search bar 16px from the screen
+// edge, as on event-list, and in line with the hub cards below.
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px;
+}
+
+// Same fill, radius and height as the search bar, so the pair reads as one
+// control strip.
+.view-toggle {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--rockpool-w3);
+  color: var(--ion-color-medium);
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
 .hubs {
   list-style: none;
   margin: 4px 0 0;
   padding: 0 16px;
+}
+
+// One line per hub. Deliberately plain — the cards carry the personality, and
+// this view exists to fit the whole ranking on a screen.
+.hub-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+
+  + .hub-line {
+    border-top: 1px solid var(--rockpool-w3);
+  }
+
+  // The card's gold disc, shrunk, so both views read as the same leaderboard.
+  &__rank {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--rockpool-gold, #fdbd19);
+    color: var(--ion-color-dark, #191d2d);
+    font-family: var(--rockpool-heading);
+    font-weight: 800;
+    font-size: 15px;
+    line-height: 32px;
+    text-align: center;
+  }
+
+  // Truncated rather than wrapped: a second line defeats the point of the
+  // view. "Lee-on-the-Solent Big Rock Pool Challenge Hub" will clip.
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--hub-ink);
+  }
+
+  &__figure {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  &__value {
+    font-family: var(--rockpool-heading);
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--ion-color-primary, #2176ff);
+  }
+
+  // Column labels, styled like the cards' "RECORDS" unit.
+  &--head {
+    min-height: 0;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--rockpool-w3);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hub-ink-muted);
+
+    // Starts where the names start: past the 32px rank disc and the gap.
+    .hub-line__name {
+      padding-left: 44px;
+      font: inherit;
+      color: inherit;
+    }
+  }
+
+  // Keeps "records" for screen readers now it is only shown in the header.
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.hub-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 // Card per the Claude Design handoff, "Tidal Blue" direction. Every card

@@ -38,6 +38,25 @@ type Period = string;
 
 const ALL_TIME: Period = 'all';
 
+/** Full cards, or one line per hub. */
+type HubsView = 'cards' | 'list';
+
+const VIEW_STORAGE_KEY = 'hubs.view';
+
+/**
+ * The view the user last chose. localStorage can throw (private mode, blocked
+ * site data), and a lost preference only means seeing the cards again.
+ *
+ * @return {HubsView} the stored view, or cards
+ */
+function readStoredView(): HubsView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
 /**
  * Hub stats. Ranked by observations — the story fixed a single metric rather
  * than offering a toggle, and observations is the figure every hub lead
@@ -75,6 +94,7 @@ export class HubsPage implements OnInit {
 
   public period: Period = ALL_TIME;
   public searchTerm = '';
+  public view: HubsView = readStoredView();
 
   // Derived state is recomputed on change rather than exposed as getters:
   // Angular calls a template getter on every change-detection pass, and these
@@ -249,6 +269,15 @@ export class HubsPage implements OnInit {
       for (const year of Object.keys(hub.byYear)) years.add(year);
     }
     return [ALL_TIME, ...[...years].sort().reverse()];
+  }
+
+  toggleView(): void {
+    this.view = this.view === 'cards' ? 'list' : 'cards';
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, this.view);
+    } catch {
+      // Not persisted; the toggle still works for this visit.
+    }
   }
 
   periodLabel(period: Period): string {
