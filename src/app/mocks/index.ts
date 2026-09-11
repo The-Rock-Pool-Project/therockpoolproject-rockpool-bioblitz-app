@@ -5,4 +5,5 @@ export { MockTeamService } from './mock-team.service';
 export { MockInatDataService } from './mock-inat-data.service';
 export { MockInatAuthService } from './mock-inat-auth.service';
 export { MockStatsService } from './mock-stats.service';
+export { MockHubStatsService } from './mock-hub-stats.service';
 export { MockOfflineQueueService } from './mock-offline-queue.service';

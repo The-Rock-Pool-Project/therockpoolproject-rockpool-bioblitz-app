@@ -1,9 +1,334 @@
-.editable {
+// Hub stats. A public page, not an admin report: one card per hub carrying a
+// name, a headline number and the creature that hub is known for.
+//
+// No charting library, and no chart — an earlier version ranked hubs with CSS
+// bars plus a five-metric tile block behind an accordion, which read as a
+// dashboard. Precise visual comparison is weaker without the bars; the rank
+// numeral and the ordering carry it, which is the right trade for a page
+// people browse rather than audit.
+
+:host {
+  // Page-level text, used by the hero, the footnote and the admin panel —
+  // which sit on the page ground, not on a card.
+  --hub-ink: var(--ion-color-dark, #191d2d);
+  --hub-ink-muted: var(--rockpool-grey, #535c7d);
+
+  // Secondary text ON the blue cards. From the handoff's token list.
+  //
+  // NOTE this does not meet WCAG AA: #D1F4FF on Tidal Blue is 3.55:1 against
+  // 4.5 required at these sizes, and the translucent panels put white text at
+  // 3.46:1. Carried over from the design deliberately, with the fix deferred.
+  // Dropping the card ground to #1B61D1 clears all of it — 5.72:1 white on
+  // card, 4.54:1 on the panels, 4.93:1 for this colour — and looks near
+  // identical.
+  --hub-on-blue-muted: #d1f4ff;
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.notice {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--hub-ink-muted);
+
+  ion-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+// One hero figure per view.
+.hero {
+  padding: 20px 16px 4px;
+  text-align: center;
+
+  &__value {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--hub-ink);
+    // Proportional figures: a large standalone number reads better without
+    // the gaps tabular digits leave.
+    font-variant-numeric: proportional-nums;
+  }
+
+  &__label {
+    font-size: 15px;
+    color: var(--hub-ink-muted);
+    margin-top: 2px;
+  }
+
+  &__sub {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--hub-ink-muted);
+  }
+}
+
+.tabs-bar {
+  padding: 8px 8px 0;
+}
+
+.hubs {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0 16px;
+}
+
+// Card per the Claude Design handoff, "Tidal Blue" direction. Every card
+// carries the same ground: the per-hub accent colour and the generated bubble
+// cluster the page used before are gone, and the gold rank badge now does the
+// job the dark feature card did of marking the leader.
+.hub {
+  position: relative;
+  overflow: hidden;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+
+  + .hub {
+    margin-top: 14px;
+  }
+
+  // One circle bleeding off the top-right, per spec — not the scattered
+  // cluster. With every card the same colour there is no per-hub variety left
+  // for a cluster to express.
+  &__circle {
+    position: absolute;
+    top: -30px;
+    right: -30px;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: var(--ion-color-secondary, #00a6fb);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  &__head {
     position: relative;
-    ion-button {
-        position: absolute;
-        right: 0;
-        top: 0;
-        z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  // Gold disc. Replaces the "#3" text marker, and is the only thing now
+  // distinguishing the leader.
+  &__rank {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    border-radius: 50%;
+    background: var(--rockpool-gold, #fdbd19);
+    color: var(--ion-color-dark, #191d2d);
+    font-family: var(--rockpool-heading);
+    font-weight: 800;
+    font-size: 20px;
+    line-height: 44px;
+    text-align: center;
+  }
+
+  &__figure {
+    flex: none;
+    margin: 0;
+    text-align: right;
+  }
+
+  &__unit {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hub-on-blue-muted);
+  }
+
+  &__value {
+    display: block;
+    font-family: var(--rockpool-heading);
+    font-weight: 800;
+    font-size: 26px;
+    line-height: 1.15;
+    // Proportional figures: a large standalone number reads better without
+    // the gaps tabular digits leave.
+    font-variant-numeric: proportional-nums;
+  }
+
+  &__title {
+    position: relative;
+    margin-top: 18px;
+  }
+
+  &__name {
+    margin: 0;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.15;
+    // Long hub names wrap rather than clip — "Lee-on-the-Solent Big Rock Pool
+    // Challenge Hub" is a real iNat place name.
+    overflow-wrap: anywhere;
+  }
+
+  &__meta {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--hub-on-blue-muted);
+  }
+
+  &__highlights {
+    position: relative;
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    // Vertical padding trimmed from the spec's 12px: a 44px thumbnail already
+    // sets the row height, and the full 12px pushed the card past 330px.
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 13px;
+    // Real species names ("Snakelocks Anemone", "Velvet Swimming Crab") wrap
+    // to two lines beside a 44px thumbnail at phone width; the default
+    // line-height left a gap that read as two separate lines rather than one
+    // wrapped phrase. The design mock only ever showed short names.
+    line-height: 1.35;
+  }
+
+  // 44px, not the spec's 26px: asked for directly, and 26px is small for a
+  // rock pool photo. Matching the rank badge's 44px makes the two circles
+  // rhyme across the card.
+  &__photo {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    // Rock pool photos are rarely square-composed; cover crops to the middle
+    // rather than squashing the animal.
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  // No photo — common enough on iNat to design for. Keeps the thumbnail's
+  // exact footprint so the row's text stays on the same line as its neighbour.
+  &__photo--empty {
+    display: inline-block;
+  }
+
+  &__text {
+    flex: 1;
+    // Without this a long unbroken name refuses to wrap and pushes the pill
+    // off the card.
+    min-width: 0;
+  }
+
+  &__label {
+    // Trailing non-breaking space: Angular's preserveWhitespaces:false strips
+    // the whitespace-only node between this span and the name, which ran them
+    // together as "Most spotted ·Shore Crab".
+    &::after {
+      content: ' ·\00a0';
     }
+  }
+
+  &__pill {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--rockpool-gold, #fdbd19);
+    color: var(--ion-color-dark, #191d2d);
+    font-weight: 700;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+.footnote {
+  // No safe-area inset here: ion-tabs sizes the router outlet above the tab
+  // bar, so page content never sits underneath it.
+  padding: 20px 16px 24px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hub-ink-muted);
+  text-align: center;
+
+  span {
+    display: block;
+
+    + span {
+      margin-top: 4px;
+    }
+  }
+}
+
+// Only applies when the footnote is absent (nothing unattributed), so the
+// last card does not sit flush against the tab bar.
+.hubs:last-child {
+  padding-bottom: 24px;
+}
+
+.admin-panel {
+  margin: 8px 16px 24px;
+  padding: 14px;
+  border-radius: 12px;
+  // Dashed rather than a filled card: this is scaffolding for one person, and
+  // it should never read as part of the page proper.
+  border: 1px dashed #c9d3e8;
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--hub-ink);
+  }
+
+  &__tag {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--hub-card);
+    color: var(--ion-color-primary, #2176ff);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+  }
+
+  &__note,
+  &__summary {
+    margin: 0 0 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--hub-ink-muted);
+  }
+
+  &__summary {
+    color: var(--hub-ink);
+    font-weight: 600;
+  }
+
+  code {
+    font-size: 11px;
+  }
 }

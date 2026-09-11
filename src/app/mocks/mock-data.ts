@@ -192,3 +192,234 @@ export const MOCK_CREATURE_STATS: CreatureStats[] = [
   { eventId: MOCK_EVENT_SLUG, taxonId: 50723, commonName: 'Common Starfish', latinName: 'Asterias rubens', imageUrl: null, count: 1 },
   { eventId: MOCK_EVENT_SLUG, taxonId: 117736, commonName: 'Dog Whelk', latinName: 'Nucella lapillus', imageUrl: null, count: 1 },
 ];
+
+// ---------------------------------------------------------------------------
+// Hub stats (story 7.1)
+// ---------------------------------------------------------------------------
+
+/**
+ * Fixture for the hubs page under `environment.isFake`.
+ *
+ * Deliberately shaped to exercise the cases that break the layout, so the
+ * design can be judged locally rather than only against a populated
+ * Firestore:
+ *
+ *   - "Lee-on-the-Solent Big Rock Pool Challenge Hub" is the real iNat place
+ *     name and wraps to two lines at 375px — the value column must still align.
+ *   - Firestone Bay has 37 records against a leader on 4,820, which lands
+ *     under the bar's 2% minimum width; without the floor it renders as
+ *     nothing at all.
+ *   - The ranking CHANGES by year (Ovingdean leads 2025, Castle Beach
+ *     all-time), so the period filter visibly does something.
+ *   - Mount Batten and Firestone Bay have no 2024, so they drop out of that
+ *     period entirely rather than showing as empty rows.
+ *   - One species has an empty commonName, exercising the "Unnamed taxon"
+ *     fallback.
+ *   - Both footnote lines appear: unattributed events AND excluded ones.
+ *
+ * NOTE the species figures do NOT sum across years, and that is correct, not
+ * a mistake in the fixture. A species recorded in 2025 and again in 2026 is
+ * one species for the hub, so the all-time figure is a distinct-taxa union
+ * and is always LESS than the sum of the yearly counts. Anyone "fixing" these
+ * numbers to add up would be encoding the exact bug the rollup avoids.
+ */
+
+/** Whole-corpus figures, repeated on every hub doc by the rebuild. */
+const MOCK_UNATTRIBUTED_EVENTS = 39;
+const MOCK_EXCLUDED_EVENTS = 8;
+
+/**
+ * Real iNat taxon ids and photo URLs, fetched 2026-09-11, so the mock cards
+ * show actual rock pool species rather than placeholder blocks. `square` is
+ * what the real pipeline stores; the page upsizes to `small` at render.
+ *
+ * Candy Stripe Flatworm and Hermit Crab sit on static.inaturalist.org — the
+ * all-rights-reserved host that sends no CORS header. That matters for the
+ * share canvas, NOT here: an <img> tag needs no CORS, only canvas readback
+ * does. Both are in the fixture deliberately so that stays visibly true.
+ */
+const MOCK_SPECIES: Record<string, { id: number; photo: string | null }> = {
+  'Snakelocks Anemone': { id: 118895, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/21918473/square.jpeg' },
+  'Stalked Jellyfish': { id: 51018, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/145955573/square.jpeg' },
+  'Cornish Sucker': { id: 472137, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/241391147/square.jpeg' },
+  'Worm Pipefish': { id: 446242, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/236223685/square.jpg' },
+  'Shore Crab': { id: 47191, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/7867/square.jpg' },
+  'Spiny Starfish': { id: 1017167, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2587304/square.jpg' },
+  'Montagu\'s Blenny': { id: 118692, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/246353507/square.jpeg' },
+  'Sea Lemon': { id: 528872, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/6261632/square.jpg' },
+  'Beadlet Anemone': { id: 130085, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/60993449/square.jpeg' },
+  'Candy Stripe Flatworm': { id: 477095, photo: 'https://static.inaturalist.org/photos/30267559/square.jpg' },
+  'Sea Hare': { id: 775804, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/60594657/square.jpg' },
+  'Butterfish': { id: 1303739, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/29909093/square.jpg' },
+  'Common Limpet': { id: 125343, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/3237245/square.JPG' },
+  // Deliberately photoless, to exercise the dot/sparkle fallback on a card.
+  'Hermit Crab': { id: 47398, photo: null },
+  'Velvet Swimming Crab': { id: 210219, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/179506331/square.jpg' },
+};
+
+/** [events, observations, species, participants, score] for one period. */
+type MockFigures = [number, number, number, number, number];
+
+/** [commonName, count] most recorded, and [commonName, score] rarest. */
+interface MockPeriod {
+  figures: MockFigures;
+  top: [string, number];
+  rarest: [string, number];
+}
+
+interface MockHubSeed {
+  hubId: string;
+  hubName: string;
+  all: MockPeriod;
+  byYear: Record<string, MockPeriod>;
+}
+
+// Rarity scores are per-observation, as in the real scoring dataset: the
+// everyday rock pool residents score 1-2, the finds people tell each other
+// about score 9-15.
+const MOCK_HUB_SEEDS: MockHubSeed[] = [
+  {
+    hubId: 'castle-beach',
+    hubName: 'Castle Beach',
+    all: { figures: [31, 4820, 312, 128, 21400], top: ['Snakelocks Anemone', 184], rarest: ['Stalked Jellyfish', 14] },
+    byYear: {
+      '2026': { figures: [14, 2410, 228, 74, 10900], top: ['Snakelocks Anemone', 96], rarest: ['Stalked Jellyfish', 14] },
+      '2025': { figures: [12, 1810, 196, 41, 8100], top: ['Beadlet Anemone', 71], rarest: ['Cornish Sucker', 11] },
+      '2024': { figures: [5, 600, 91, 13, 2400], top: ['Shore Crab', 34], rarest: ['Worm Pipefish', 8] },
+    },
+  },
+  {
+    // The real iNat place name. Long on purpose — this is the wrap test.
+    hubId: 'lee-on-the-solent',
+    hubName: 'Lee-on-the-Solent Big Rock Pool Challenge Hub',
+    all: { figures: [24, 3110, 268, 96, 15220], top: ['Shore Crab', 166], rarest: ['Spiny Starfish', 12] },
+    byYear: {
+      '2026': { figures: [11, 1680, 201, 58, 8400], top: ['Shore Crab', 88], rarest: ['Spiny Starfish', 12] },
+      '2025': { figures: [9, 1130, 174, 30, 5420], top: ['Shore Crab', 61], rarest: ['Montagu\'s Blenny', 9] },
+      '2024': { figures: [4, 300, 66, 8, 1400], top: ['Beadlet Anemone', 22], rarest: ['Sea Lemon', 5] },
+    },
+  },
+  {
+    hubId: 'ovingdean',
+    hubName: 'Ovingdean',
+    // Leads 2025 despite sitting third all-time, so switching period visibly
+    // reorders the cards.
+    all: { figures: [22, 2740, 241, 88, 13980], top: ['Beadlet Anemone', 201], rarest: ['Candy Stripe Flatworm', 13] },
+    byYear: {
+      '2026': { figures: [10, 840, 158, 39, 4180], top: ['Beadlet Anemone', 64], rarest: ['Candy Stripe Flatworm', 13] },
+      '2025': { figures: [9, 1900, 203, 46, 9800], top: ['Beadlet Anemone', 118], rarest: ['Sea Hare', 10] },
+    },
+  },
+  {
+    hubId: 'beadnell-haven',
+    hubName: 'Beadnell Haven',
+    all: { figures: [19, 1930, 205, 74, 10110], top: ['Shore Crab', 158], rarest: ['Butterfish', 9] },
+    byYear: {
+      '2026': { figures: [9, 1120, 161, 44, 5900], top: ['Shore Crab', 91], rarest: ['Butterfish', 9] },
+      '2025': { figures: [7, 690, 128, 22, 3410], top: ['Common Limpet', 48], rarest: ['Sea Lemon', 6] },
+      '2024': { figures: [3, 120, 44, 8, 800], top: ['Shore Crab', 19], rarest: ['Hermit Crab', 3] },
+    },
+  },
+  {
+    hubId: 'east-sands',
+    hubName: 'East Sands',
+    all: { figures: [17, 1480, 188, 61, 8320], top: ['Beadlet Anemone', 121], rarest: ['Velvet Swimming Crab', 7] },
+    byYear: {
+      '2026': { figures: [8, 910, 142, 36, 5100], top: ['Beadlet Anemone', 74], rarest: ['Velvet Swimming Crab', 7] },
+      '2025': { figures: [6, 430, 97, 19, 2420], top: ['Shore Crab', 36], rarest: ['Sea Lemon', 5] },
+      '2024': { figures: [3, 140, 51, 6, 800], top: ['Common Limpet', 17], rarest: ['Hermit Crab', 3] },
+    },
+  },
+  {
+    hubId: 'kilve-beach',
+    hubName: 'Kilve Beach',
+    all: { figures: [16, 1120, 154, 52, 6440], top: ['Shore Crab', 88], rarest: ['Cornish Sucker', 11] },
+    byYear: {
+      '2026': { figures: [8, 700, 118, 31, 4010], top: ['Shore Crab', 54], rarest: ['Cornish Sucker', 11] },
+      '2025': { figures: [6, 340, 82, 16, 1930], top: ['Beadlet Anemone', 27], rarest: ['Sea Lemon', 5] },
+      '2024': { figures: [2, 80, 33, 5, 500], top: ['Shore Crab', 12], rarest: ['Hermit Crab', 3] },
+    },
+  },
+  {
+    hubId: 'menai-bridge',
+    hubName: 'Menai Bridge',
+    all: { figures: [14, 890, 141, 47, 5210], top: ['Beadlet Anemone', 74], rarest: ['Sea Hare', 10] },
+    byYear: {
+      '2026': { figures: [7, 560, 108, 28, 3300], top: ['Beadlet Anemone', 48], rarest: ['Sea Hare', 10] },
+      '2025': { figures: [5, 250, 71, 14, 1410], top: ['Shore Crab', 21], rarest: ['Sea Lemon', 5] },
+      '2024': { figures: [2, 80, 30, 5, 500], top: ['Common Limpet', 11], rarest: ['Hermit Crab', 3] },
+    },
+  },
+  {
+    hubId: 'shoeburyness',
+    hubName: 'Shoeburyness',
+    all: { figures: [12, 640, 118, 39, 3980], top: ['Shore Crab', 59], rarest: ['Worm Pipefish', 8] },
+    byYear: {
+      '2026': { figures: [6, 410, 92, 24, 2600], top: ['Shore Crab', 38], rarest: ['Worm Pipefish', 8] },
+      '2025': { figures: [4, 170, 56, 11, 980], top: ['Beadlet Anemone', 14], rarest: ['Sea Lemon', 5] },
+      '2024': { figures: [2, 60, 25, 4, 400], top: ['Shore Crab', 9], rarest: ['Hermit Crab', 3] },
+    },
+  },
+  {
+    // No 2024 — drops out of that period entirely.
+    hubId: 'mount-batten',
+    hubName: 'Mount Batten',
+    all: { figures: [11, 410, 96, 28, 2610], top: ['Beadlet Anemone', 41], rarest: ['Montagu\'s Blenny', 9] },
+    byYear: {
+      '2026': { figures: [7, 300, 78, 20, 1960], top: ['Beadlet Anemone', 29], rarest: ['Montagu\'s Blenny', 9] },
+      '2025': { figures: [4, 110, 44, 8, 650], top: ['Shore Crab', 13], rarest: ['Sea Lemon', 5] },
+    },
+  },
+  {
+    // The smallest hub, and the only one whose rarest find is an everyday
+    // species — a hub with 37 records has not turned up anything unusual, and
+    // the card should say so plainly rather than dressing it up.
+    hubId: 'firestone-bay',
+    hubName: 'Firestone Bay',
+    all: { figures: [2, 37, 18, 6, 240], top: ['Shore Crab', 9], rarest: ['Hermit Crab', 3] },
+    byYear: {
+      '2026': { figures: [2, 37, 18, 6, 240], top: ['Shore Crab', 9], rarest: ['Hermit Crab', 3] },
+    },
+  },
+];
+
+/**
+ * Expand a seed period into the stored HubTotals shape.
+ *
+ * @param {MockPeriod} p - the seeded period
+ * @return {object} the HubTotals-shaped bundle
+ */
+function mockTotals(p: MockPeriod) {
+  const top = MOCK_SPECIES[p.top[0]];
+  const rarest = MOCK_SPECIES[p.rarest[0]];
+  return {
+    events: p.figures[0],
+    observations: p.figures[1],
+    species: p.figures[2],
+    participants: p.figures[3],
+    score: p.figures[4],
+    topSpecies: {
+      taxonId: top?.id ?? 0,
+      commonName: p.top[0],
+      count: p.top[1],
+      imageUrl: top?.photo ?? null,
+    },
+    rarestSpecies: {
+      taxonId: rarest?.id ?? 0,
+      commonName: p.rarest[0],
+      score: p.rarest[1],
+      imageUrl: rarest?.photo ?? null,
+    },
+  };
+}
+
+export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed) => ({
+  hubId: seed.hubId,
+  hubName: seed.hubName,
+  totals: mockTotals(seed.all),
+  byYear: Object.fromEntries(
+    Object.entries(seed.byYear).map(([year, p]) => [year, mockTotals(p)]),
+  ),
+  unattributedEvents: MOCK_UNATTRIBUTED_EVENTS,
+  excludedEvents: MOCK_EXCLUDED_EVENTS,
+}));

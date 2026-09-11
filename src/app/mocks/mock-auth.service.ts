@@ -4,6 +4,17 @@ import { MOCK_USER_UID } from './mock-data';
 
 @Injectable()
 export class MockAuthService {
+  /**
+   * True in dev so the admin-only panels (hub stats rebuild, event force-sync)
+   * are visible while working on them locally. The real check reads an
+   * `admins/{uid}` doc, and every admin ACTION is re-checked server-side in
+   * the callable — so this only affects what is rendered, never what is
+   * permitted.
+   */
+  public async isAdmin(): Promise<boolean> {
+    return true;
+  }
+
   public loggedIn = new BehaviorSubject<boolean>(true);
 
   public init(): void {}

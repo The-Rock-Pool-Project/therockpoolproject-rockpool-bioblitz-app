@@ -347,7 +347,7 @@ export const getEvents = onCall({ region: "europe-west2" }, async (request: Call
  * @param {number[]} ids unique iNat place IDs to resolve
  * @return {Promise<Map<number, string>>} display name keyed by place ID
  */
-async function fetchPlaceNames(ids: number[]): Promise<Map<number, string>> {
+export async function fetchPlaceNames(ids: number[]): Promise<Map<number, string>> {
   const map = new Map<number, string>();
   if (ids.length === 0) return map;
   try {

@@ -19,6 +19,7 @@ import {
   recordPage,
   resetMetrics,
 } from "./services/inat-client";
+import { refreshHubStatsForEvent } from "./hubStats";
 
 // Constants
 const EVENT_DURATION_MS = 90 * 60 * 1000;
@@ -1092,6 +1093,12 @@ async function syncSingleEvent(
   }
 
   await recalculateStatsForEvent(db, slug);
+
+  // Roll the fresh per-event stats up into this event's hub so the hubs tab
+  // stays live during an event. Scoped to one hub, and a no-op for events
+  // with no attribution yet — rebuildHubStats is what creates those. It
+  // swallows its own errors: a stats rollup must never fail a sync.
+  await refreshHubStatsForEvent(db, slug);
 
   // Advance the cursor to the highest observation id seen.
   const maxId = observations.reduce(

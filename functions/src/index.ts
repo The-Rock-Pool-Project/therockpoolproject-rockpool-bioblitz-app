@@ -22,6 +22,7 @@ import { lookupSubscriberByEmail } from "./lookupSubscriberByEmail";
 import { onTeamMembersChanged } from "./onTeamMembersChanged";
 import { getEventAttendees } from "./getEventAttendees";
 import { shareImageProxy } from "./shareImageProxy";
+import { rebuildHubStats } from "./hubStats";
 
 initializeApp();
 
@@ -39,4 +40,5 @@ exports.lookupSubscriberByEmail = lookupSubscriberByEmail;
 exports.onTeamMembersChanged = onTeamMembersChanged;
 exports.getEventAttendees = getEventAttendees;
 exports.shareImageProxy = shareImageProxy;
+exports.rebuildHubStats = rebuildHubStats;
 

@@ -1,18 +1,204 @@
-
 <ion-content [fullscreen]="true">
-  <!-- Same block as the main event-list header, condensed and without the
-       logo. Back button on the toolbar row, title centred beneath it. -->
+  <ion-refresher slot="fixed" (ionRefresh)="doRefresh($event)">
+    <ion-refresher-content pulling-text="Pull to refresh" refreshing-text="Refreshing…"></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- No back button: this is a tab root, and the tab bar is the way back. -->
   <div class="header header--blue header--condensed round-box">
     <div class="header__bar">
-      <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/event-list"></ion-back-button>
       <h2>Hubs</h2>
     </div>
   </div>
-  <ion-grid>
-    <ion-row>
-      <ion-col>
-        Hubs
-      </ion-col>
-    </ion-row>
-  </ion-grid>
+
+  <div *ngIf="loading" class="loading-container">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  </div>
+
+  <ng-container *ngIf="!loading">
+    <!-- Distinct from the empty state below: this says the data could not be
+         read, not that there is nothing to show. -->
+    <div *ngIf="loadFailed" class="notice">
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+      <p>Couldn’t load hub stats. Pull down to try again.</p>
+    </div>
+
+    <div *ngIf="!loadFailed && !rows.length" class="notice">
+      <ion-icon name="stats-chart-outline"></ion-icon>
+      <p *ngIf="searchTerm">No hubs match “{{ searchTerm }}”.</p>
+      <p *ngIf="!searchTerm && period !== 'all'">No hub activity recorded in {{ period }}.</p>
+      <p *ngIf="!searchTerm && period === 'all'">No hub stats yet.</p>
+    </div>
+
+    <ng-container *ngIf="!loadFailed && rows.length">
+      <!-- Exactly one hero figure on the page. -->
+      <div class="hero">
+        <div class="hero__value">{{ totalObservations | number }}</div>
+        <div class="hero__label">records{{ period === 'all' ? '' : ' in ' + period }}</div>
+        <div class="hero__sub">
+          <span>{{ rows.length | number }} {{ rows.length === 1 ? 'hub' : 'hubs' }}</span>
+          <span>{{ totalEvents | number }} {{ totalEvents === 1 ? 'event' : 'events' }}</span>
+          <span>{{ totalParticipants | number }} taking part</span>
+        </div>
+      </div>
+
+      <div class="tabs-bar">
+        <ion-segment [(ngModel)]="period" (ionChange)="applyFilters()" mode="md" scrollable>
+          <ion-segment-button *ngFor="let p of periods" [value]="p">
+            {{ periodLabel(p) }}
+          </ion-segment-button>
+        </ion-segment>
+
+        <ion-searchbar
+          [(ngModel)]="searchTerm"
+          (ionInput)="applyFilters()"
+          placeholder="Search hubs"
+          debounce="150"
+          mode="md"
+        ></ion-searchbar>
+      </div>
+
+      <!--
+        Cards, not a ranked table. This is a public page: the job is to let
+        someone find their hub and feel something about it, so each hub gets
+        one card carrying a name, a headline number and the creature it is
+        known for. The five-metric tile block and the five-row species table
+        that used to live behind an accordion were a report, and read like one.
+
+        The leader gets a larger, dark-ground feature card — the one place
+        Golden Shore is legible (7.55:1 on Midnight Tide, versus 2.16:1 on
+        white, measured 2026-09-10).
+      -->
+      <!--
+        Card per the Claude Design handoff (design_handoff_leaderboard_card,
+        "Tidal Blue"): solid brand blue, gold rank badge, records stat top
+        right, and the two creature lines in translucent panels.
+
+        DEVIATIONS, both deliberate:
+          - Species thumbnails are 44px, not the specified 26px. Asked for
+            directly, and 26px is small for a rock pool photo; 44 also
+            matches the rank badge, so the two circles rhyme.
+          - Body text uses the app's Chivo rather than the handoff's
+            Montserrat. Montserrat IS loaded (theme/variables.scss) but
+            nothing in the app uses it, and introducing a second body face on
+            one page is a bigger inconsistency than the spec intends.
+
+        KNOWN, deferred by agreement: small text on Tidal Blue does not meet
+        WCAG AA. Measured — "RECORDS" and the stats line at #D1F4FF are
+        3.55:1, the panel rows are 3.46:1, against 4.5 required. The name and
+        the big number pass only as large text. Dropping the ground to
+        #1B61D1 fixes all of it (5.72:1 / 4.54:1 / 4.93:1) and looks near
+        identical.
+      -->
+      <ul class="hubs">
+        <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub">
+          <!-- Single decorative circle, bleeding off the top-right corner. -->
+          <span class="hub__circle" aria-hidden="true"></span>
+
+          <div class="hub__head">
+            <p class="hub__rank">{{ row.rank }}</p>
+            <p class="hub__figure">
+              <span class="hub__unit">Records</span>
+              <span class="hub__value">{{ row.totals.observations | number }}</span>
+            </p>
+          </div>
+
+          <div class="hub__title">
+            <h3 class="hub__name">{{ row.hubName }}</h3>
+            <p class="hub__meta">
+              {{ row.totals.species | number }} species ·
+              {{ row.totals.events | number }} {{ row.totals.events === 1 ? 'event' : 'events' }} ·
+              {{ row.totals.participants | number }} taking part
+            </p>
+          </div>
+
+          <div class="hub__highlights">
+            <div class="hub__row" *ngIf="row.top">
+              <img
+                *ngIf="row.top.photo; else topSlot"
+                class="hub__photo"
+                [src]="row.top.photo"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                (error)="onPhotoError($event)" />
+              <ng-template #topSlot>
+                <span class="hub__photo hub__photo--empty" aria-hidden="true"></span>
+              </ng-template>
+              <span class="hub__text">
+                <span class="hub__label">Most spotted</span>
+                <strong>{{ row.top.name }}</strong>
+              </span>
+            </div>
+
+            <div class="hub__row" *ngIf="row.rarest">
+              <img
+                *ngIf="row.rarest.photo; else rareSlot"
+                class="hub__photo"
+                [src]="row.rarest.photo"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                (error)="onPhotoError($event)" />
+              <ng-template #rareSlot>
+                <span class="hub__photo hub__photo--empty" aria-hidden="true"></span>
+              </ng-template>
+              <span class="hub__text">
+                <span class="hub__label">Rarest find</span>
+                <strong>{{ row.rarest.name }}</strong>
+              </span>
+              <span class="hub__pill">{{ row.rarest.score | number }} pts</span>
+            </div>
+          </div>
+        </li>
+      </ul>
+
+      <!--
+        Still shown — hiding it would make partial totals look authoritative,
+        and hub leads notice a missing event before we do — but condensed to
+        one quiet line. The previous two-paragraph version read as an internal
+        caveat block on what is a public page.
+      -->
+      <p class="footnote" *ngIf="unattributedEvents || excludedEvents">
+        <span *ngIf="unattributedEvents">
+          {{ unattributedEvents | number }} events aren’t assigned to a hub yet.
+        </span>
+        <span *ngIf="excludedEvents">
+          National BioBlitz and festival events aren’t counted towards any hub.
+        </span>
+      </p>
+    </ng-container>
+
+    <!--
+      Admin-only rebuild. Visibility comes from AuthService.isAdmin() (an
+      admins/{iNatLogin} doc); rebuildHubStats re-checks server-side, so this
+      is convenience, not a security boundary. Deliberately outside the
+      "has rows" block: the empty state is precisely when it is needed.
+    -->
+    <div class="admin-panel" *ngIf="isAdmin">
+      <h3>Hub stats <span class="admin-panel__tag">admin</span></h3>
+      <p class="admin-panel__note">
+        Attribution is partly inferred — from event names, and from the home
+        hubs of the people who recorded. Run the dry run first and check the
+        console: the participant agreement rate says whether that last route
+        can be trusted, and anything still unattributed needs an
+        <code>aliases</code> entry on the hub or a manual
+        <code>eventHubs</code> override.
+      </p>
+      <p class="admin-panel__summary" *ngIf="rebuildSummary">{{ rebuildSummary }}</p>
+      <p class="admin-panel__note" *ngIf="participantCheck">{{ participantCheck }}</p>
+      <p class="admin-panel__note" *ngIf="unclaimedPlaces">{{ unclaimedPlaces }}</p>
+      <ion-button
+        expand="block" shape="round" fill="outline" color="primary"
+        [disabled]="rebuildRunning" (click)="rebuild(true)">
+        <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
+        Dry run
+      </ion-button>
+      <ion-button
+        expand="block" shape="round" color="primary"
+        [disabled]="rebuildRunning" (click)="rebuild(false)">
+        <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
+        Rebuild hub stats
+      </ion-button>
+    </div>
+  </ng-container>
 </ion-content>
