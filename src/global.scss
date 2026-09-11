@@ -362,6 +362,73 @@ p.error {
         position: absolute;
         left: 0;
     }
+
+    // Static brand circles around the edges of a blue header. Colours are the
+    // event-info bubble palette. Markup: five `header__circle` spans, one per
+    // modifier, placed before the header's content so the content paints on
+    // top.
+    //
+    // Positions are tuned for the condensed header, whose single-line title
+    // runs from y 24px to 48px and can span nearly the full width ("Stats and
+    // Achievements"). So the small dots sit in the band above the text, the
+    // big shapes bleed off the corners, and the pink peeks up from below.
+    &--circles {
+        position: relative;
+        overflow: hidden;
+
+        > :not(.header__circle) {
+            position: relative;
+            z-index: 1;
+        }
+    }
+
+    &__circle {
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+
+        &--ocean {
+            width: 96px;
+            height: 96px;
+            top: -40px;
+            right: -30px;
+            background: rgba(0, 166, 251, 0.7);
+        }
+
+        &--ocean-deep {
+            width: 64px;
+            height: 64px;
+            bottom: -38px;
+            left: -18px;
+            background: rgba(77, 86, 245, 0.7);
+        }
+
+        &--ocean-light {
+            width: 14px;
+            height: 14px;
+            top: 5px;
+            left: 64px;
+            background: rgba(209, 244, 255, 0.85);
+        }
+
+        &--rose {
+            width: 34px;
+            height: 34px;
+            bottom: -14px;
+            right: 62px;
+            // Solid, unlike event-info: translucent pink over this blue turns mauve.
+            background: var(--rockpool-pink, #ffc0be);
+        }
+
+        &--shore {
+            width: 20px;
+            height: 20px;
+            top: -4px;
+            right: 96px;
+            // Solid for the same reason; translucent gold over blue turns olive.
+            background: var(--rockpool-gold, #fdbd19);
+        }
+    }
     h1 {
         margin: 0;
         line-height: 1em;

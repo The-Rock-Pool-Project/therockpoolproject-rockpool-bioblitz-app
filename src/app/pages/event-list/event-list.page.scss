@@ -49,7 +49,7 @@ ion-spinner {
 
   ion-searchbar {
     --border-radius: 12px;
-    --background: var(--rockpool-pink);
+    --background: var(--rockpool-w3);
     --box-shadow: none;
     --placeholder-color: var(--ion-color-medium);
     --placeholder-opacity: 1;
@@ -62,8 +62,12 @@ ion-spinner {
       padding-inline-start: 48px !important;
     }
 
+    // Ionic pins the icon at top: 11px, sized for its default input height;
+    // centre it on the taller 52px input instead.
     ::ng-deep .searchbar-search-icon {
       inset-inline-start: 16px;
+      top: 50%;
+      transform: translateY(-50%);
     }
   }
 }

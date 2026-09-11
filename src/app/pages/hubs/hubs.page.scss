@@ -101,8 +101,12 @@
       padding-inline-start: 48px !important;
     }
 
+    // Ionic pins the icon at top: 11px, sized for its default input height;
+    // centre it on the taller 52px input instead.
     ::ng-deep .searchbar-search-icon {
       inset-inline-start: 16px;
+      top: 50%;
+      transform: translateY(-50%);
     }
   }
 }
