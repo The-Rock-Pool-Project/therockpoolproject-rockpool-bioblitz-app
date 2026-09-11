@@ -6,7 +6,8 @@
   <!-- No back button: this is a tab root, and the tab bar is the way back. -->
   <div class="header header--blue header--condensed round-box">
     <div class="header__bar">
-      <h2>Hubs</h2>
+      <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/hubs"></ion-back-button>
+      <h2>Hubs Stats</h2>
     </div>
   </div>
 
@@ -177,7 +178,7 @@
     <div class="admin-panel" *ngIf="isAdmin">
       <h3>Hub stats <span class="admin-panel__tag">admin</span></h3>
       <p class="admin-panel__note">
-        Attribution is partly inferred — from event names, and from the home
+        Attribution is partly inferred from event names, and from the home
         hubs of the people who recorded. Run the dry run first and check the
         console: the participant agreement rate says whether that last route
         can be trusted, and anything still unattributed needs an
@@ -191,7 +192,7 @@
         expand="block" shape="round" fill="outline" color="primary"
         [disabled]="rebuildRunning" (click)="rebuild(true)">
         <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
-        Dry run
+        Test
       </ion-button>
       <ion-button
         expand="block" shape="round" color="primary"

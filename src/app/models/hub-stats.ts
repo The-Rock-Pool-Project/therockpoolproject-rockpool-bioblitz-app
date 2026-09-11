@@ -74,3 +74,30 @@ export interface HubStats {
    */
   excludedEvents: number;
 }
+
+/** What the `rebuildHubStats` callable returns. Server shape: functions/src/hubStats.ts. */
+export interface RebuildHubStatsResult {
+  dryRun: boolean;
+  hubs: number;
+  eventsAttributed: number;
+  eventsUnattributed: number;
+  eventsExcluded: number;
+  excluded: string[];
+  unclaimedPlaces: Array<{ placeId: number; name: string; events: number }>;
+  bySource: Record<string, number>;
+  attribution: Array<{ slug: string; hubId: string; source: string }>;
+  unattributed: string[];
+  participantCheck: {
+    testable: number;
+    agreed: number;
+    agreementRate: number | null;
+    disagreements: Array<{
+      slug: string; resolvedHubId: string; resolvedSource: string;
+      participantHubId: string; share: number; declaring: number;
+    }>;
+    attributedByParticipants: Array<{
+      slug: string; hubId: string; share: number; margin: number; declaring: number;
+    }>;
+    multiHubSuppressed: Array<{ slug: string; wouldHaveBeen: string; share: number }>;
+  };
+}

@@ -1,36 +1,8 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { Functions, httpsCallable } from '@angular/fire/functions';
 import { ToastController } from '@ionic/angular';
 import { HubStats, HubTotals } from 'src/app/models/hub-stats';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
-
-/** What `rebuildHubStats` returns. Server shape: functions/src/hubStats.ts. */
-interface RebuildResult {
-  dryRun: boolean;
-  hubs: number;
-  eventsAttributed: number;
-  eventsUnattributed: number;
-  eventsExcluded: number;
-  excluded: string[];
-  unclaimedPlaces: Array<{ placeId: number; name: string; events: number }>;
-  bySource: Record<string, number>;
-  attribution: Array<{ slug: string; hubId: string; source: string }>;
-  unattributed: string[];
-  participantCheck: {
-    testable: number;
-    agreed: number;
-    agreementRate: number | null;
-    disagreements: Array<{
-      slug: string; resolvedHubId: string; resolvedSource: string;
-      participantHubId: string; share: number; declaring: number;
-    }>;
-    attributedByParticipants: Array<{
-      slug: string; hubId: string; share: number; margin: number; declaring: number;
-    }>;
-    multiHubSuppressed: Array<{ slug: string; wouldHaveBeen: string; share: number }>;
-  };
-}
 
 /** One card: a hub reduced to the selected period. */
 interface HubRow {
@@ -84,7 +56,6 @@ const ALL_TIME: Period = 'all';
 export class HubsPage implements OnInit {
   private hubStatsService = inject(HubStatsService);
   private authService = inject(AuthService);
-  private functions = inject(Functions);
   private toastCtrl = inject(ToastController);
 
   // --- Admin rebuild panel ----------------------------------------------
@@ -149,12 +120,7 @@ export class HubsPage implements OnInit {
     this.participantCheck = null;
     this.unclaimedPlaces = null;
     try {
-      const call = httpsCallable<{ dryRun: boolean }, RebuildResult>(
-        this.functions,
-        'rebuildHubStats',
-      );
-      const res = await call({ dryRun });
-      const r = res.data;
+      const r = await this.hubStatsService.rebuild(dryRun);
 
       // The full lists go to the console rather than the page: they are ~219
       // rows, and they are read once while setting hubs up, not by users.

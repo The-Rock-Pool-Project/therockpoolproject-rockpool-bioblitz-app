@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Firestore, collection, getDocs } from '@angular/fire/firestore';
-import { HubStats } from 'src/app/models/hub-stats';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { HubStats, RebuildHubStatsResult } from 'src/app/models/hub-stats';
 
 /**
  * Reads the per-hub rollups. One document per hub (~10), so the whole
@@ -10,6 +11,7 @@ import { HubStats } from 'src/app/models/hub-stats';
 @Injectable({ providedIn: 'root' })
 export class HubStatsService {
   private firestore: Firestore = inject(Firestore);
+  private functions: Functions = inject(Functions);
   private cached: HubStats[] | null = null;
   private inflight: Promise<HubStats[]> | null = null;
 
@@ -44,6 +46,26 @@ export class HubStatsService {
       }
     })();
     return this.inflight;
+  }
+
+  /**
+   * Rebuild hub attribution and rollups (admin only, enforced server-side).
+   *
+   * Lives here rather than in HubsPage so the page never injects Functions
+   * itself: under `environment.isFake` this service is mocked, and a direct
+   * Functions injection would initialise real Firebase Auth against the empty
+   * dev config and break the page.
+   *
+   * @param {boolean} dryRun - report without writing
+   * @return {Promise<RebuildHubStatsResult>} the callable's report
+   */
+  async rebuild(dryRun: boolean): Promise<RebuildHubStatsResult> {
+    const call = httpsCallable<{ dryRun: boolean }, RebuildHubStatsResult>(
+      this.functions,
+      'rebuildHubStats',
+    );
+    const res = await call({ dryRun });
+    return res.data;
   }
 
   /** Drop the cache so a pull-to-refresh actually refetches. */

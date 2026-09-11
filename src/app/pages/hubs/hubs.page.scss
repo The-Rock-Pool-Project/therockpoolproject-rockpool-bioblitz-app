@@ -1,3 +1,5 @@
+@use "../../../theme/mixins.scss";
+
 // Hub stats. A public page, not an admin report: one card per hub carrying a
 // name, a headline number and the creature that hub is known for.
 //
@@ -79,6 +81,30 @@
 
 .tabs-bar {
   padding: 8px 8px 0;
+
+  // Matches the event-list search bar except for its pink fill. The page
+  // ground is white, so a no-shadow bar needs a tint of its own to be seen.
+  ion-searchbar {
+    --border-radius: 12px;
+    --background: var(--rockpool-w3);
+    --box-shadow: none;
+    --placeholder-color: var(--ion-color-medium);
+    --placeholder-opacity: 1;
+    --icon-color: var(--ion-color-medium);
+    // 8px here plus the bar's 8px puts it 16px from the screen edge, as on
+    // event-list, and in line with the hub cards below.
+    padding: 16px 8px;
+
+    ::ng-deep .searchbar-input {
+      height: 52px;
+      font-size: mixins.rem(16);
+      padding-inline-start: 48px !important;
+    }
+
+    ::ng-deep .searchbar-search-icon {
+      inset-inline-start: 16px;
+    }
+  }
 }
 
 .hubs {
