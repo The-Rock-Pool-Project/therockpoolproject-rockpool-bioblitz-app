@@ -40,4 +40,16 @@ export interface Hub {
   url?: string;
   /** Optional hub contact email used in event-join confirmation emails. */
   email?: string;
+  /**
+   * iNat place id for this hub's location. Used server-side to attribute
+   * events to hubs (functions/src/onEventJoin.ts, functions/src/hubStats.ts).
+   */
+  inatPlaceId?: number;
+  /**
+   * Extra names this hub is known by, used when attributing events whose iNat
+   * project carries no place id. Hub places are beach-named ("Castle Beach")
+   * but event slugs use the town ("brpc-falmouth-oct-2025"), so an alias of
+   * "Falmouth" is what connects the two. See functions/src/hubStats.ts.
+   */
+  aliases?: string[];
 }

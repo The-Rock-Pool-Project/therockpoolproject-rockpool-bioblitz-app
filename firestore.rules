@@ -129,6 +129,27 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Which hub each event belongs to. Written server-side by
+    // rebuildHubStats, which resolves it from the event's declared `hub:`,
+    // its iNat place_id, or its slug (see functions/src/hubStats.ts).
+    //
+    // Deliberately NOT a field on events/{slug}: that doc is client-writable
+    // behind a strict hasOnly allow-list, and a server-managed key there
+    // invites the same breakage the userData `login` field caused. A separate
+    // collection is also the natural home for manual overrides, which are set
+    // from the console and always win over anything inferred.
+    match /eventHubs/{slug} {
+      allow read: if isAuthed();
+      allow write: if false;
+    }
+
+    // Per-hub rollups behind the hubs tab. One doc per hub, so the whole page
+    // is ~10 reads and every filter is applied client-side.
+    match /hubStats/{hubId} {
+      allow read: if isAuthed();
+      allow write: if false;
+    }
+
     match /observations/{observationId} {
       allow read: if isAuthed();
       allow create: if isAuthed()

@@ -185,7 +185,7 @@ function parseZoned(value: string, endOfDay: boolean): string | undefined {
  * @param {string | undefined} description raw iNat project description
  * @return {object} parsed meta plus the description with the block removed
  */
-function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescription?: string } {
+export function parseEventMeta(description?: string): { meta: EventMeta; cleanedDescription?: string } {
   if (!description) return { meta: {}, cleanedDescription: description };
   const match = description.match(ROCKPOOL_BLOCK);
   if (!match) return { meta: {}, cleanedDescription: description };
