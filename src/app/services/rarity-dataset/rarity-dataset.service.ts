@@ -40,8 +40,7 @@ export class RarityDatasetService {
     return this.inflight;
   }
 
-  // Naive linear search against the in-memory dataset. Fine for 38k rows at
-  // demo scale — matches name + commonName + taxonId, case-insensitive.
+  // Linear scan of ~38k rows. Matches name, commonName or taxonId.
   search(query: string, limit = 20): TaxonSearchHit[] {
     if (!this.rowsList) return [];
     const q = query.trim().toLowerCase();
@@ -71,20 +70,16 @@ export class RarityDatasetService {
   }
 
   /**
-   * Synchronous rarity-points lookup. Mirrors `pointsForTaxon` in
-   * `functions/src/syncObservations.ts` so the per-observation client display
-   * matches the league-table aggregation.
+   * Synchronous rarity-points lookup. Keep in sync with `pointsForTaxon` in
+   * `functions/src/syncObservations.ts` so cards match the league table.
    *
-   * Resolution order, matching the scoring engine's `assignPoints`:
-   *   1. Direct dataset hit on `taxonId`.
-   *   2. If `rank` ∈ {subspecies, variety, complex} → walk to the last id in
-   *      `ancestry` and try that. (One level only — matches the client
-   *      clarification, June 2026.)
+   * Resolution order (as the scoring engine's `assignPoints`):
+   *   1. Direct hit on `taxonId`.
+   *   2. For subspecies, variety or complex, the last id in `ancestry`
+   *      (one level only).
    *   3. `fallbackUnknown` (200).
    *
-   * Returns `0` if the dataset hasn't finished loading yet — callers should
-   * trigger `load()` at bootstrap (done in `AppComponent`) so cards render
-   * with real values.
+   * Returns `0` until `load()` has finished (called in `AppComponent`).
    */
   pointsForTaxon(
     taxonId: number | null | undefined,

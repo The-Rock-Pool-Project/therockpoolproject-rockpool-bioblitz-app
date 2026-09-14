@@ -40,10 +40,9 @@ export class SuccessPage implements OnInit {
 
   public async fetchToken() {
     try {
-      // OAuth CSRF defence: the `state` value we set before redirecting
-      // must round-trip back unchanged. A missing or mismatched state means
-      // the callback URL was crafted by a third party (or this tab never
-      // started the OAuth flow) — refuse to exchange the code in that case.
+      // OAuth CSRF check. The `state` set before redirecting must come back
+      // unchanged. If it is missing or different, the callback was forged or
+      // this tab never started the flow, so don't exchange the code.
       const expectedState = this.inatAuthService.consumeOAuthState();
       const restartFlag = localStorage.getItem(SuccessPage.RESTART_FLAG_KEY);
 
@@ -58,20 +57,16 @@ export class SuccessPage implements OnInit {
         },
       });
 
-      // Self-heal: whenever localStorage has forgotten the nonce, restart
-      // the flow rather than showing the user an error. CSRF protection is
-      // preserved by the strict mismatch check below — if localStorage DOES
-      // hold a value, it must equal the URL value. When localStorage is
-      // empty there's nothing to mismatch against; an attacker crafting a
-      // callback URL would only succeed in starting a real OAuth flow as
-      // the victim, not in exchanging anyone else's code. Loop guard caps
-      // self-heal at one restart per stuck state.
+      // If localStorage lost the nonce, restart the flow instead of erroring.
+      // CSRF still holds because a stored nonce must match the URL (checked
+      // below), and with none stored a forged callback can only start a new
+      // OAuth flow. The restart flag allows one restart per stuck state.
       if (!expectedState) {
         if (restartFlag) {
           localStorage.removeItem(SuccessPage.RESTART_FLAG_KEY);
           Sentry.addBreadcrumb({
             category: 'oauth',
-            message: 'fetchToken — restart flag still set, surfacing error',
+            message: 'fetchToken: restart flag still set, surfacing error',
             level: 'warning',
           });
           throw new Error('OAuth state missing after self-heal restart');
@@ -79,20 +74,19 @@ export class SuccessPage implements OnInit {
         localStorage.setItem(SuccessPage.RESTART_FLAG_KEY, '1');
         Sentry.addBreadcrumb({
           category: 'oauth',
-          message: 'fetchToken — state missing, silent restart',
+          message: 'fetchToken: state missing, silent restart',
           level: 'info',
         });
         this.inatAuthService.requestAccess();
         return;
       }
-      // Successful round-trip — clear the one-shot flag so future
-      // legitimate sign-ins can self-heal again if they ever need to.
+      // Nonce found, so reset the flag to allow a future restart.
       localStorage.removeItem(SuccessPage.RESTART_FLAG_KEY);
 
       if (expectedState !== this.returnedState) {
         Sentry.addBreadcrumb({
           category: 'oauth',
-          message: 'fetchToken — strict state mismatch',
+          message: 'fetchToken: strict state mismatch',
           level: 'error',
         });
         throw new Error('OAuth state mismatch');
@@ -109,7 +103,7 @@ export class SuccessPage implements OnInit {
     } catch(err) {
       this.hasError = true;
       console.log(err);
-      alert('There was an error connecting the account');
+      alert('Could not connect your account');
     }
   }
 

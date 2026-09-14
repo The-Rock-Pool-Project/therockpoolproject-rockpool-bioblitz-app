@@ -17,10 +17,8 @@ export interface UserStats {
   actualScore: number;
   userId: string;
   /**
-   * iNat real-name from `user.name`. Populated by the sync pipeline when the
-   * user has it set in their iNat profile. Optional — many iNat users never
-   * fill it in. UI consumers should prefer this when present and fall back
-   * to `userId` (the iNat login).
+   * iNat `user.name` (real name). Often unset, so fall back to `userId`
+   * (the login).
    */
   userName?: string | null;
   updatedAt?: Timestamp;

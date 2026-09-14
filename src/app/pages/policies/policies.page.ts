@@ -12,15 +12,11 @@ interface PolicyDoc {
   standalone: false,
 })
 export class PoliciesPage {
-  // Parent SharePoint folder listing every policy doc. Anchored so users can
-  // browse the canonical set even when the individual links below haven't
-  // been filled in for a new policy yet.
+  // SharePoint folder with every policy doc.
   public folderUrl =
     'https://therockpoolprojectcouk-my.sharepoint.com/personal/bholt_therockpoolproject_co_uk/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fbholt%5Ftherockpoolproject%5Fco%5Fuk%2FDocuments%2FPolicies%2FPolicies&ga=1';
 
-  // Individual policy docs. URLs are direct SharePoint links into the
-  // Policies folder. Anything left blank falls back to the parent folder
-  // link at runtime so nothing 404s if a link goes stale.
+  // Direct SharePoint links. A blank url falls back to folderUrl.
   public docs: PolicyDoc[] = [
     {
       name: 'Equal Opportunities & Diversity',

@@ -40,7 +40,7 @@ export const validationMessages = {
     },
     {
       type: 'minlength',
-      message: 'Password length should be 6 characters long.'
+      message: 'Password must be at least 6 characters.'
     },
     {
       type: 'confirmedValidator',

@@ -1,28 +1,14 @@
 @use "../../../theme/mixins.scss";
 
-// Hub stats. A public page, not an admin report: one card per hub carrying a
-// name, a headline number and the creature that hub is known for.
-//
-// No charting library, and no chart — an earlier version ranked hubs with CSS
-// bars plus a five-metric tile block behind an accordion, which read as a
-// dashboard. Precise visual comparison is weaker without the bars; the rank
-// numeral and the ordering carry it, which is the right trade for a page
-// people browse rather than audit.
+// Hub stats: one card per hub with its name, headline number and top species.
 
 :host {
-  // Page-level text, used by the hero, the footnote and the admin panel —
-  // which sit on the page ground, not on a card.
+  // Text on the page ground (hero, footnote, admin panel).
   --hub-ink: var(--ion-color-dark, #191d2d);
   --hub-ink-muted: var(--rockpool-grey, #535c7d);
 
-  // Secondary text ON the blue cards. From the handoff's token list.
-  //
-  // NOTE this does not meet WCAG AA: #D1F4FF on Tidal Blue is 3.55:1 against
-  // 4.5 required at these sizes, and the translucent panels put white text at
-  // 3.46:1. Carried over from the design deliberately, with the fix deferred.
-  // Dropping the card ground to #1B61D1 clears all of it — 5.72:1 white on
-  // card, 4.54:1 on the panels, 4.93:1 for this colour — and looks near
-  // identical.
+  // Secondary text on the blue cards, from the handoff tokens.
+  // Known issue: fails WCAG AA on Tidal Blue. A #1B61D1 card ground would fix it.
   --hub-on-blue-muted: #d1f4ff;
 }
 
@@ -57,8 +43,7 @@
     font-weight: 700;
     line-height: 1.05;
     color: var(--hub-ink);
-    // Proportional figures: a large standalone number reads better without
-    // the gaps tabular digits leave.
+    // Proportional figures suit a large standalone number.
     font-variant-numeric: proportional-nums;
   }
 
@@ -82,8 +67,8 @@
 .tabs-bar {
   padding: 8px 8px 0;
 
-  // Matches the event-list search bar except for its pink fill. The page
-  // ground is white, so a no-shadow bar needs a tint of its own to be seen.
+  // Matches the event-list search bar. The fill keeps it visible on the white
+  // page ground.
   ion-searchbar {
     --border-radius: 12px;
     --background: var(--rockpool-w3);
@@ -120,8 +105,7 @@
   padding: 16px 8px;
 }
 
-// Same fill, radius and height as the search bar, so the pair reads as one
-// control strip.
+// Same fill, radius and height as the search bar.
 .view-toggle {
   flex: none;
   width: 52px;
@@ -144,8 +128,7 @@
   padding: 0 16px;
 }
 
-// One line per hub. Deliberately plain — the cards carry the personality, and
-// this view exists to fit the whole ranking on a screen.
+// List view: one line per hub.
 .hub-line {
   display: flex;
   align-items: center;
@@ -157,7 +140,7 @@
     border-top: 1px solid var(--rockpool-w3);
   }
 
-  // The card's gold disc, shrunk, so both views read as the same leaderboard.
+  // Smaller version of the card's gold rank disc.
   &__rank {
     flex: none;
     width: 32px;
@@ -172,8 +155,7 @@
     text-align: center;
   }
 
-  // Truncated rather than wrapped: a second line defeats the point of the
-  // view. "Lee-on-the-Solent Big Rock Pool Challenge Hub" will clip.
+  // Truncated to keep one line per hub. Long names will clip.
   &__name {
     flex: 1;
     min-width: 0;
@@ -217,7 +199,7 @@
     }
   }
 
-  // Keeps "records" for screen readers now it is only shown in the header.
+  // Screen-reader unit; the visible label is in the header row.
   &__sr-only {
     position: absolute;
     width: 1px;
@@ -234,10 +216,7 @@
   padding: 0;
 }
 
-// Card per the Claude Design handoff, "Tidal Blue" direction. Every card
-// carries the same ground: the per-hub accent colour and the generated bubble
-// cluster the page used before are gone, and the gold rank badge now does the
-// job the dark feature card did of marking the leader.
+// Card per the Claude Design handoff, "Tidal Blue" direction.
 .hub {
   position: relative;
   overflow: hidden;
@@ -250,9 +229,7 @@
     margin-top: 14px;
   }
 
-  // One circle bleeding off the top-right, per spec — not the scattered
-  // cluster. With every card the same colour there is no per-hub variety left
-  // for a cluster to express.
+  // One circle bleeding off the top-right, per spec.
   &__circle {
     position: absolute;
     top: -30px;
@@ -273,8 +250,6 @@
     gap: 14px;
   }
 
-  // Gold disc. Replaces the "#3" text marker, and is the only thing now
-  // distinguishing the leader.
   &__rank {
     flex: none;
     width: 44px;
@@ -311,8 +286,7 @@
     font-weight: 800;
     font-size: 26px;
     line-height: 1.15;
-    // Proportional figures: a large standalone number reads better without
-    // the gaps tabular digits leave.
+    // Proportional figures suit a large standalone number.
     font-variant-numeric: proportional-nums;
   }
 
@@ -327,8 +301,7 @@
     font-weight: 700;
     font-size: 24px;
     line-height: 1.15;
-    // Long hub names wrap rather than clip — "Lee-on-the-Solent Big Rock Pool
-    // Challenge Hub" is a real iNat place name.
+    // Wrap long names such as "Lee-on-the-Solent Big Rock Pool Challenge Hub".
     overflow-wrap: anywhere;
   }
 
@@ -350,50 +323,42 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    // Vertical padding trimmed from the spec's 12px: a 44px thumbnail already
-    // sets the row height, and the full 12px pushed the card past 330px.
+    // 8px vertical (spec 12px): the 44px thumbnail sets the row height, and
+    // 12px pushed the card past 330px.
     padding: 8px 14px;
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.12);
     font-size: 13px;
-    // Real species names ("Snakelocks Anemone", "Velvet Swimming Crab") wrap
-    // to two lines beside a 44px thumbnail at phone width; the default
-    // line-height left a gap that read as two separate lines rather than one
-    // wrapped phrase. The design mock only ever showed short names.
+    // Tighter line-height for species names that wrap beside the thumbnail
+    // on phones ("Velvet Swimming Crab").
     line-height: 1.35;
   }
 
-  // 44px, not the spec's 26px: asked for directly, and 26px is small for a
-  // rock pool photo. Matching the rank badge's 44px makes the two circles
-  // rhyme across the card.
+  // 44px (spec 26px) on request, matching the rank badge.
   &__photo {
     flex: none;
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    // Rock pool photos are rarely square-composed; cover crops to the middle
-    // rather than squashing the animal.
+    // Crop to the centre so the animal isn't squashed.
     object-fit: cover;
     background: rgba(255, 255, 255, 0.25);
   }
 
-  // No photo — common enough on iNat to design for. Keeps the thumbnail's
-  // exact footprint so the row's text stays on the same line as its neighbour.
+  // Placeholder with the thumbnail's footprint so rows stay aligned.
   &__photo--empty {
     display: inline-block;
   }
 
   &__text {
     flex: 1;
-    // Without this a long unbroken name refuses to wrap and pushes the pill
-    // off the card.
+    // Lets long names wrap so the pill stays on the card.
     min-width: 0;
   }
 
   &__label {
-    // Trailing non-breaking space: Angular's preserveWhitespaces:false strips
-    // the whitespace-only node between this span and the name, which ran them
-    // together as "Most spotted ·Shore Crab".
+    // Non-breaking space: preserveWhitespaces:false strips the space between
+    // this span and the name ("Most spotted ·Shore Crab").
     &::after {
       content: ' ·\00a0';
     }
@@ -430,8 +395,7 @@
   }
 }
 
-// Only applies when the footnote is absent (nothing unattributed), so the
-// last card does not sit flush against the tab bar.
+// Only applies without a footnote, so the last card clears the tab bar.
 .hubs:last-child {
   padding-bottom: 24px;
 }
@@ -440,8 +404,7 @@
   margin: 8px 16px 24px;
   padding: 14px;
   border-radius: 12px;
-  // Dashed rather than a filled card: this is scaffolding for one person, and
-  // it should never read as part of the page proper.
+  // Dashed border marks this as an admin tool.
   border: 1px dashed #c9d3e8;
 
   h3 {

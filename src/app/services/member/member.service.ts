@@ -13,8 +13,7 @@ import { Member, MemberInput } from 'src/app/models/member';
 export class MemberService {
   private firestore: Firestore = inject(Firestore);
 
-  // Per-uid cache of "have we checked, and what was the result". The guard
-  // hits this on every protected nav, so caching avoids spamming Firestore.
+  // Per-uid cache. The guard calls this on every protected navigation.
   private cache = new Map<string, Member | null>();
   private inflight = new Map<string, Promise<Member | null>>();
 

@@ -20,7 +20,7 @@ export interface Member {
   tncsAcceptedAt: Timestamp;
   /** When the member doc was first written. */
   createdAt: Timestamp;
-  /** Numeric iNat user ID — useful for cross-app member lookups. */
+  /** Numeric iNat user ID, for cross-app member lookups. */
   inatUserId: number;
 }
 
@@ -46,10 +46,9 @@ export interface Hub {
    */
   inatPlaceId?: number;
   /**
-   * Extra names this hub is known by, used when attributing events whose iNat
-   * project carries no place id. Hub places are beach-named ("Castle Beach")
-   * but event slugs use the town ("brpc-falmouth-oct-2025"), so an alias of
-   * "Falmouth" is what connects the two. See functions/src/hubStats.ts.
+   * Alternative names for attributing events with no place id. Hubs are
+   * named after beaches ("Castle Beach") but slugs use the town
+   * ("brpc-falmouth-oct-2025"). See functions/src/hubStats.ts.
    */
   aliases?: string[];
 }

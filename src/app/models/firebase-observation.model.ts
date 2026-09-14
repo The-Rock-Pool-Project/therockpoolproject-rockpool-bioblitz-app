@@ -2,10 +2,8 @@ export interface FirebaseObservation {
   id: number;
   userId?: string;
   /**
-   * iNat `user.name` — the user's real-name display field, distinct from
-   * their `login` (which we store in `userId`). Optional because many iNat
-   * users never fill it in. UI consumers should prefer this when set and
-   * fall back to `userId`.
+   * iNat `user.name` (real name). Often unset, so fall back to `userId`
+   * (the login).
    */
   userName?: string | null;
   name: string;
@@ -30,12 +28,8 @@ export interface FirebaseObservation {
 }
 
 /**
- * Public iNaturalist page for an observation.
- *
- * Built from `id` rather than the `inatUrl` field: `inatUrl` is only written
- * on the live-iNat read path (see `inat-data.service.ts`, from `obs.uri`) and
- * never by `syncObservations`, so most Firestore observation docs lack it.
- * `id` is the iNat observation id and is always present.
+ * Public iNaturalist page for an observation. Built from `id` because
+ * `syncObservations` never writes `inatUrl`, so most docs lack it.
  */
 export function inatObservationUrl(id: number): string {
   return `https://www.inaturalist.org/observations/${id}`;

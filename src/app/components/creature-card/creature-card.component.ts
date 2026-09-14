@@ -23,9 +23,6 @@ export class CreatureCardComponent implements OnInit {
     }
   }
 
-  /**
-   * Returns the UK observation count for this creature (from the service).
-   */
   get ukCount(): number {
     return this.creature ? this.ukScoreService.getUkCount(this.creature.id) ?? 0 : 0;
 

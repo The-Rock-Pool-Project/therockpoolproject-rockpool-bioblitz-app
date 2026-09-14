@@ -65,19 +65,12 @@ export class InatAuthService {
 
   public requestAccess() {
     const state = this.createOAuthState();
-    // localStorage (not sessionStorage) so the nonce survives the Android
-    // Chrome Custom Tabs handoff: clicking the iNat URL from a PWA-installed
-    // tab opens iNat in a separate Custom Tab; iNat then redirects the
-    // callback into a fresh tab associated with our PWA. sessionStorage is
-    // partitioned per tab so the nonce written here would be invisible
-    // in the callback's tab. localStorage is shared across same-origin
-    // tabs/windows. `consumeOAuthState` still read-and-deletes so the
-    // nonce remains single-use.
+    // localStorage because on Android the installed PWA gets the OAuth
+    // callback in a new tab, where sessionStorage would be empty.
+    // `consumeOAuthState` deletes it so the nonce stays single-use.
     localStorage.setItem(InatAuthService.OAUTH_STATE_KEY, state);
 
-    // Read it back synchronously to sanity-check the write committed. If
-    // the browser silently dropped the write (e.g. quota / private mode),
-    // the breadcrumb tells us so on the next captured Sentry event.
+    // Read back to catch a silently dropped write (quota, private mode).
     const readBack = localStorage.getItem(InatAuthService.OAUTH_STATE_KEY);
     Sentry.addBreadcrumb({
       category: 'oauth',
@@ -107,12 +100,9 @@ export class InatAuthService {
   }
 
   /**
-   * Read-and-clear the OAuth state nonce we stored before redirecting to
-   * iNaturalist. Returns null if no nonce was set (e.g. the callback URL was
-   * visited directly without going through `requestAccess`). The success page
-   * compares this to the `state` query parameter on the OAuth callback to
-   * defeat CSRF / code-injection attacks where a hostile actor crafts a
-   * callback URL bearing their own iNat OAuth code.
+   * Read and clear the OAuth state nonce set by `requestAccess`, or null if
+   * none. The success page checks it against the callback's `state` param to
+   * block CSRF with a forged callback URL.
    */
   public consumeOAuthState(): string | null {
     const state = localStorage.getItem(InatAuthService.OAUTH_STATE_KEY);

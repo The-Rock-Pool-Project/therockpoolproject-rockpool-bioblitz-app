@@ -3,17 +3,13 @@ import { HubStats, RebuildHubStatsResult } from '../models/hub-stats';
 import { MOCK_HUB_STATS } from './mock-data';
 
 /**
- * Stands in for HubStatsService under `environment.isFake` (so, `npm start`).
- *
- * The fixture is not just "some numbers" — it is shaped to put the hubs page
- * under the conditions that break layouts, so the design can be judged
- * locally without a populated Firestore. See MOCK_HUB_STATS.
+ * Stands in for HubStatsService under `environment.isFake` (`npm start`).
+ * See MOCK_HUB_STATS for the fixture's edge cases.
  */
 @Injectable()
 export class MockHubStatsService {
   async getHubStats(): Promise<HubStats[]> {
-    // Cloned so a component mutating a row cannot corrupt the fixture for the
-    // next navigation — the real service returns fresh objects per fetch.
+    // Cloned so a component mutating a row can't corrupt the fixture.
     return MOCK_HUB_STATS.map((hub) => ({
       ...hub,
       totals: { ...hub.totals },
@@ -24,8 +20,7 @@ export class MockHubStatsService {
   }
 
   async rebuild(dryRun: boolean): Promise<RebuildHubStatsResult> {
-    // MockAuthService reports an admin, so the rebuild panel renders locally.
-    // Return a well-formed empty report so its buttons work without Firebase.
+    // Empty report so the admin rebuild panel works without Firebase.
     return {
       dryRun,
       hubs: MOCK_HUB_STATS.length,

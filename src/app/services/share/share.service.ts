@@ -8,23 +8,14 @@ import { UserService } from '../user/user.service';
 import { InatDataService } from '../inat-data/inat-data.service';
 import { buildShareImage, RefetchedPhoto } from './share-image';
 
-/**
- * Where a shared post points. The public project site, not this app — see
- * buildShareUrl. Same across all environments, so it lives here rather than
- * in environment config.
- */
+/** Link in shared posts. The public project site (see buildShareUrl). */
 const PROJECT_SITE_URL = 'https://www.therockpoolproject.co.uk/';
 
 /**
- * Shares a single observation to whatever the device offers.
- *
- * Web Share API support is uneven, so this degrades in three steps rather
- * than feature-gating the button away:
- *   1. Files supported  — share the branded PNG, the text and the link.
- *   2. Share but no files — share text and link, download the PNG.
- *   3. No Web Share      — download the PNG, copy text and link.
- *
- * Leaderboard sharing is deliberately absent; the client dropped it.
+ * Shares a single observation. Web Share support varies, so it falls back:
+ *   1. File sharing: share the PNG, text and link.
+ *   2. Share without files: share text and link, download the PNG.
+ *   3. No Web Share: download the PNG, copy text and link.
  */
 @Injectable({ providedIn: 'root' })
 export class ShareService {
@@ -33,12 +24,9 @@ export class ShareService {
   private inatDataService = inject(InatDataService);
 
   /**
-   * Whether the given record may be shared by the signed-in user.
-   *
-   * Own records only while `sharing.ownRecordsOnly` is set — the photo is the
-   * recorder's and its licence isn't checked anywhere in the sync pipeline.
-   * Returns false until the viewer's login has resolved, so the control never
-   * appears on someone else's record while identity is still unknown.
+   * Whether the signed-in user may share this record. With
+   * `sharing.ownRecordsOnly` set, only their own (photo licences aren't
+   * checked). False until the viewer's login has resolved.
    */
   public canShareObservation(observation: FirebaseObservation | null): boolean {
     if (!observation) return false;
@@ -47,10 +35,8 @@ export class ShareService {
   }
 
   /**
-   * Build the branded image and hand it to the OS share sheet.
-   *
-   * Resolves once the share has been offered, whatever tier was used. A
-   * dismissed share sheet is a normal outcome, not an error.
+   * Build the branded image and open the share sheet. Resolves once the share
+   * has been offered. Dismissing the sheet doesn't throw.
    */
   public async shareObservation(
     observation: FirebaseObservation,
@@ -62,19 +48,9 @@ export class ShareService {
     const text = this.buildShareText(observation, score, eventTitle, hashtags);
     const url = this.buildShareUrl();
 
-    // Copy the caption BEFORE anything is awaited.
-    //
-    // Instagram (and Messenger) take the shared image and discard the caption
-    // entirely, so the words the participant wrote never make it into the
-    // post. Putting the caption on the clipboard first means they can paste
-    // it — the standard workaround for a limitation we cannot fix.
-    //
-    // Order matters: clipboard writes need transient user activation, and the
-    // gesture that opened this share is spent by the first await. Building the
-    // image fetches a photo over the network and can take a second or more,
-    // which is easily long enough for Safari to refuse the write afterwards.
-    // The caption needs none of that work, so it is composed and copied while
-    // the tap is still fresh.
+    // Copy the caption before any other await. Instagram and Messenger drop
+    // shared text, so users need to paste it. Clipboard writes need transient
+    // user activation, which Safari loses while the image builds.
     const captionCopied = await this.copyToClipboard(`${text}\n${url}`);
 
     let file: File | null = null;
@@ -88,7 +64,7 @@ export class ShareService {
       });
       file = new File([blob], `rockpool-${observation.taxonId}.png`, { type: 'image/png' });
     } catch (err) {
-      // Losing the image shouldn't lose the share — fall through to text.
+      // Fall through to a text-only share.
       Sentry.addBreadcrumb({
         category: 'share',
         message: 'share image build failed',
@@ -97,22 +73,15 @@ export class ShareService {
       console.warn('[ShareService] could not build share image', err);
     }
 
-    // Tier 1 — image, text and link together.
+    // Tier 1: image, text and link.
     if (file && this.canShareFiles(file)) {
       try {
-        // `text` and `url` are still passed: WhatsApp and others do use them
-        // as a caption. The clipboard is the safety net for the ones that
-        // don't, not a replacement.
-        //
-        // Toast first, so it is on screen as the share sheet slides up — once
-        // the participant leaves for Instagram they will not come back to see
-        // it.
-        // Deliberately not awaited: navigator.share needs transient user
-        // activation too, and every await between the tap and the call eats
-        // into it. The toast presents itself.
+        // WhatsApp and others still use `text` and `url` as the caption.
+        // Toast before the sheet opens, and don't await it: navigator.share
+        // also needs transient user activation.
         if (captionCopied) {
-          this.toast('Caption copied — paste it into your post if it is not already there')
-            .catch(() => { /* a missing toast must never block the share */ });
+          this.toast('Caption copied. Paste it into your post if needed.')
+            .catch(() => { /* never block the share */ });
         }
         await navigator.share({ files: [file], text, url });
         return;
@@ -122,13 +91,13 @@ export class ShareService {
       }
     }
 
-    // Tier 2 — text and link via the sheet, image to the device.
+    // Tier 2: text and link via the sheet, image downloaded.
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ text, url });
         if (file) {
           this.downloadFile(file);
-          await this.toast('Image saved to your device — add it to your post');
+          await this.toast('Image saved. Add it to your post.');
         }
         return;
       } catch (err) {
@@ -137,25 +106,19 @@ export class ShareService {
       }
     }
 
-    // Tier 3 — no share sheet at all. Desktop lands here. The caption was
-    // already copied at the top, so this only reports what happened.
+    // Tier 3: no share sheet (usually desktop). Caption was copied above.
     if (file) this.downloadFile(file);
     await this.toast(
-      file && captionCopied ? 'Image downloaded and caption copied to your clipboard' :
-      file ? 'Image downloaded to your device' :
-      captionCopied ? 'Caption copied to your clipboard' :
+      file && captionCopied ? 'Image downloaded and caption copied' :
+      file ? 'Image downloaded' :
+      captionCopied ? 'Caption copied' :
       'Could not share on this device',
     );
   }
 
   /**
-   * Fetch the record's current photo from iNaturalist.
-   *
-   * Only called when the stored photo failed to load — sharing is a rare,
-   * user-initiated action, so this is nowhere near iNat's rate guidance, and
-   * getObservation already carries retry/backoff. Also yields iNat's own
-   * pre-formatted `attribution` string, which credits the photo correctly for
-   * every licence without us reimplementing licence naming.
+   * Fetch the record's current photo from iNaturalist, used when the stored
+   * photo fails to load. Also returns iNat's `attribution` credit string.
    */
   private async refetchPhoto(observationId: number): Promise<RefetchedPhoto | null> {
     try {
@@ -170,9 +133,8 @@ export class ShareService {
   }
 
   /**
-   * Event tag first, then the project tag. De-duplicated: an event actually
-   * titled "The Rock Pool Project" derives the project tag, and the same tag
-   * twice in one post reads as a bug.
+   * Event tag first, then the project tag. De-duplicated, as an event can
+   * share the project's hashtag.
    */
   private buildHashtags(event: AppEvent | undefined): string[] {
     const projectTag = environment.sharing.projectHashtag;
@@ -183,16 +145,8 @@ export class ShareService {
   }
 
   /**
-   * Caption for the post: the find, the record itself, an invitation, tags.
-   *
-   * Two links end up in a share — the iNaturalist observation inline here,
-   * and the project site passed separately as navigator.share's `url`. They
-   * do different jobs: the first proves and shows the actual record, the
-   * second is where someone goes to join in.
-   *
-   * The invitation matters — a share is the one moment a participant's own
-   * network is paying attention. Each part is on its own line so none of it
-   * trails off the end of the boast.
+   * Post caption: the find, its iNaturalist link, an invitation and hashtags,
+   * one per line. The project site link is passed separately as `url`.
    */
   private buildShareText(
     observation: FirebaseObservation,
@@ -203,7 +157,7 @@ export class ShareService {
     const name = observation.name || observation.scientificName || 'A rock pool find';
     const points = `${score} ${score === 1 ? 'point' : 'points'}`;
     const tags = hashtags.map((t) => `#${t}`).join(' ');
-    const lines = [`${name} — ${points} at ${eventTitle}!`];
+    const lines = [`${name}: ${points} at ${eventTitle}!`];
 
     if (observation.id) {
       lines.push(`Check out my find on iNaturalist: ${inatObservationUrl(observation.id)}`);
@@ -215,14 +169,8 @@ export class ShareService {
   }
 
   /**
-   * The public Rock Pool Project site.
-   *
-   * Deliberately NOT a deep link into this app: everything behind
-   * `/event/**` sits behind AuthGuard + memberGuard, so a shared link would
-   * dead-end anyone who isn't already a signed-in member — which is most of
-   * the audience for a public post. The project site is public, is the right
-   * place to send someone who wants to join in, and at 37 characters is far
-   * shorter than the app deep link it replaces (~132).
+   * The public project site. App deep links sit behind AuthGuard and
+   * memberGuard, so most people seeing a post couldn't open them.
    */
   private buildShareUrl(): string {
     return PROJECT_SITE_URL;
@@ -238,7 +186,7 @@ export class ShareService {
     }
   }
 
-  /** The user dismissing the share sheet is not a failure. */
+  /** True when the user dismissed the share sheet. */
   private isAbort(err: unknown): boolean {
     return (err as { name?: string })?.name === 'AbortError';
   }
@@ -265,9 +213,7 @@ export class ShareService {
   }
 
   private async toast(message: string): Promise<void> {
-    // Top, not bottom: the OS share sheet slides up from the bottom of the
-    // screen and would cover the very message telling people to paste their
-    // caption. Also matches the rest of the app (team-modal, sw-update).
+    // Top, so the share sheet doesn't cover it.
     const toast = await this.toastCtrl.create({ message, duration: 3500, position: 'top' });
     await toast.present();
   }

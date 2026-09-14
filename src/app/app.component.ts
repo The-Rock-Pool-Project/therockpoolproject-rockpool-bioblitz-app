@@ -22,9 +22,8 @@ export class AppComponent {
     this.authService.init();
     this.swUpdateService.init();
     this.pwaInstallService.init();
-    // Preload rarity dataset so per-observation cards can render the same
-    // 1-100 points the league-table aggregation uses. Fire-and-forget; the
-    // sync `pointsForTaxon` falls back to 0 until the fetch resolves.
+    // Preload so observation cards can show points. `pointsForTaxon` returns
+    // 0 until this resolves.
     this.rarityDataset.load().catch((err) => console.warn('rarity dataset preload failed', err));
 
     document.addEventListener('visibilitychange', () => {

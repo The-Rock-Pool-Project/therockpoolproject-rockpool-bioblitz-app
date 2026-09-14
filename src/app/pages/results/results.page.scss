@@ -22,10 +22,8 @@
     }
 }
 
-// Stat bubbles — three circles laid out below the event header in a slight
-// arc, with overlapping margins and per-bubble translateY so the cluster
-// feels organic rather than evenly spaced. Sizes intentionally vary; colours
-// pulled from the Rockpool brand palette (orange / ocean / deep).
+// Three overlapping stat bubbles of different sizes, offset vertically in a
+// loose arc. Colours from the Rockpool brand palette.
 .stat-bubbles {
     display: flex;
     justify-content: center;

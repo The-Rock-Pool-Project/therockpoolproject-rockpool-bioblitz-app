@@ -4,9 +4,8 @@ import { Functions, httpsCallable } from '@angular/fire/functions';
 import { HubStats, RebuildHubStatsResult } from 'src/app/models/hub-stats';
 
 /**
- * Reads the per-hub rollups. One document per hub (~10), so the whole
- * collection is fetched in a single query and every filter the page offers —
- * period, search, ranking — runs client-side against it.
+ * Reads the per-hub rollups. There are only ~10 docs, so the whole collection
+ * is fetched once and all filtering runs client-side.
  */
 @Injectable({ providedIn: 'root' })
 export class HubStatsService {
@@ -24,9 +23,8 @@ export class HubStatsService {
         const snap = await getDocs(collection(this.firestore, 'hubStats'));
         const stats = snap.docs.map((d) => {
           const data = d.data() as Partial<HubStats>;
-          // Defaulted rather than trusted: a hub that has never had an event
-          // synced gets a doc with totals but no byYear, and
-          // the template must not have to null-check every access.
+          // A hub with no synced events has totals but no byYear. Default
+          // everything so the template needn't null-check.
           return {
             hubId: data.hubId ?? d.id,
             hubName: data.hubName ?? d.id,
@@ -51,10 +49,9 @@ export class HubStatsService {
   /**
    * Rebuild hub attribution and rollups (admin only, enforced server-side).
    *
-   * Lives here rather than in HubsPage so the page never injects Functions
-   * itself: under `environment.isFake` this service is mocked, and a direct
-   * Functions injection would initialise real Firebase Auth against the empty
-   * dev config and break the page.
+   * Kept out of HubsPage: under `environment.isFake` this service is mocked,
+   * and injecting Functions in the page would start real Firebase Auth against
+   * the empty dev config.
    *
    * @param {boolean} dryRun - report without writing
    * @return {Promise<RebuildHubStatsResult>} the callable's report

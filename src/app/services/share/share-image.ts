@@ -2,28 +2,23 @@ import { environment } from 'src/environments/environment';
 import { FirebaseObservation } from 'src/app/models/firebase-observation.model';
 
 /**
- * Renders the branded 1080x1080 image that accompanies a shared record.
+ * Renders the branded 1080x1080 share image on the device.
  *
  * Layout is direction 2a, "Sticker Sheet", from the Claude Design project
- * "Four social media directions" — Tidal Blue field, tilted photo snap, score
- * as a white disc, hashtags as pills that size to their text. Coordinates and
- * type here come straight from that project's canvas spec; if the design
- * changes, that spec is the source of truth.
+ * "Four social media directions". That spec is the source of truth for
+ * coordinates and type.
  *
- * Everything runs on the device — no server render — so the two real hazards
- * are fonts (canvas silently falls back to a system face if the webfont hasn't
- * loaded) and CORS (a canvas that has drawn a cross-origin image without
- * permission is "tainted" and throws on export). See `loadFonts` and
- * `resolvePhotoUrl`.
+ * Gotchas: canvas won't wait for webfonts (see `loadFonts`), and a
+ * cross-origin image without CORS taints the canvas so export throws (see
+ * `resolvePhotoUrl`).
  */
 
-/** Square: reads well in a feed and is acceptable in Stories. */
+/** Square works in feeds and Stories. */
 const SIZE = 1080;
 /** Left margin for the logo and the bottom text stack. */
 const PAD = 64;
 
-// The Rock Pool Project palette, from the Feb 2025 brand guidelines. Canvas
-// can't read CSS custom properties, so these are duplicated deliberately.
+// Brand palette. Duplicated here because canvas can't read CSS variables.
 const TIDAL_BLUE = '#2176FF';
 const OCEAN_SPARK = '#00A6FB';
 const SOFT_ROSE = '#FFC0BF';
@@ -38,7 +33,7 @@ const FRAME_EMPTY = '#EDFBFF';
 const HEADING_FONT = 'Chivo';
 const BODY_FONT = 'Montserrat';
 
-/** Flat circles scattered behind the artwork — the brand's signature device. */
+/** Decorative brand circles behind the artwork. */
 const DECOR_CIRCLES = [
   { cx: 1040, cy: 40, r: 100, fill: OCEAN_SPARK },
   { cx: -26, cy: 1010, r: 70, fill: SOFT_ROSE },
@@ -48,12 +43,9 @@ const DECOR_CIRCLES = [
   { cx: 988, cy: 476, r: 24, fill: GOLDEN_TINT },
 ];
 
-// Photo snap — a white square rotated slightly, with the photo inset inside it.
+// Photo snap: a slightly rotated white square with the photo inset.
 const FRAME_CENTRE_X = 542;
-// As large as the photo can be while clearing the context line above it and
-// the score disc below-right. 470 is the ceiling: at 500 the frame's bottom
-// right corner cuts into the disc. Smaller name and hashtag type freed the
-// vertical room for it.
+// 470 is the maximum size. At 500 the frame's corner overlaps the score disc.
 const FRAME_CENTRE_Y = 380;
 const FRAME_SIZE = 470;
 /** Logo drops below the context band. */
@@ -69,41 +61,22 @@ const DISC_R = 160;
 // Bottom text stack.
 const STACK_X = PAD;
 /**
- * Width of the column that shares vertical space with the score disc.
- *
- * The disc spans x 668-988, so the column has to stop short of 668. (The
- * design spec quotes 620px and calls its right edge "clear of the disc" — it
- * isn't: 64 + 620 = 684, a 16px overlap. Long names and long hashtag pills
- * both collided with the disc at that width.) 588 ends at 652, leaving 16px.
+ * Text column width. The score disc starts at x 668, so 588 leaves a 16px gap.
+ * The design spec's 620px overlaps the disc.
  */
 const STACK_WIDTH = 588;
-/**
- * Attribution shares the bottom strip with the call to action on the right,
- * so it is capped short of it. Long recorder names ellipsise.
- */
+/** Capped so attribution clears the call to action on the right. */
 const ATTRIBUTION_WIDTH = 520;
 
 /**
- * Call to action, bottom-right.
- *
- * Baked into the image on purpose. Messenger (and other targets) accept the
- * shared file and silently discard the `text` and `url` from
- * navigator.share, so a Messenger share otherwise carries no way to find us.
- * Pixels survive every target.
- *
- * Mirrors PROJECT_SITE_URL in share.service.ts — displayed without the scheme
- * because it is read, not clicked.
+ * Call to action, bottom-right. In the image because Messenger and others
+ * drop the shared `text` and `url`. Mirrors PROJECT_SITE_URL in
+ * share.service.ts.
  */
 const CTA_PROMPT = 'Come and join us at';
 const CTA_URL = 'therockpoolproject.co.uk';
 
-/**
- * Context line above the species name.
- *
- * Without it the card shows a species and a score with no explanation of what
- * it is or where it came from — which is most of the audience, since a share
- * lands in front of people who have never heard of the project.
- */
+/** Context line explaining the card to people who don't know the project. */
 const CONTEXT_LINE = 'Check out what I discovered at a Rock Pool Project BioBlitz!';
 /** Vertical centre of the context band across the top of the card. */
 const CONTEXT_BASELINE = 88;
@@ -123,45 +96,31 @@ export interface RefetchedPhoto {
 
 export interface ShareImageInput {
   observation: FirebaseObservation;
-  /** Display score — passed in so the image can never disagree with the card. */
+  /** Display score, passed in so the image matches the card. */
   score: number;
   eventTitle: string;
   /** Rendered tags in order, each without the leading '#'. */
   hashtags: string[];
   /**
-   * Called only when the stored photo fails to load, to fetch the record's
-   * current photo from iNaturalist. Injected rather than called directly so
-   * this module stays free of Angular DI and remains unit-testable.
+   * Fetches the current photo from iNaturalist if the stored one fails.
+   * Injected to keep this module free of Angular DI.
    */
   refetchPhoto?: () => Promise<RefetchedPhoto | null>;
 }
 
 /**
- * Swap an iNat photo URL to its `large` variant.
- *
- * iNat stores the square (75px) variant in Firestore — see the comment in
- * functions/src/syncObservations.ts — which is useless at this size. Every
- * variant lives at the same path, so this is a filename swap, not a lookup.
- *
- * Only the basename is replaced: photo URLs use both `.jpg` and `.jpeg`, so a
- * naive 'square.jpg' -> 'large.jpg' would silently miss the `.jpeg` set.
+ * Swap an iNat photo URL to its `large` variant. Firestore stores the 75px
+ * square. Keeps the extension, as URLs use both `.jpg` and `.jpeg`.
  */
 export function toLargeVariant(url: string): string {
   return url.replace(/\/(square|small|medium|large|original)\.(\w+)(?=$|\?)/i, '/large.$2');
 }
 
 /**
- * Route a photo URL through the share image proxy when its host would taint
- * the canvas.
- *
- * Measured 2026-08-05: inaturalist-open-data.s3.amazonaws.com sends
- * `Access-Control-Allow-Origin: *`, static.inaturalist.org sends no such
- * header on any variant. Photos on the latter — the all-rights-reserved set,
- * roughly 15% of records — must come via the proxy or `toBlob` throws.
- *
- * Decided by hostname rather than by trying and catching: a tainted canvas
- * only reveals itself at export, after the whole render has been done and
- * thrown away.
+ * Route a photo through the share image proxy when its host would taint the
+ * canvas. static.inaturalist.org (all-rights-reserved photos) sends no CORS
+ * header; inaturalist-open-data S3 does. Checked by hostname because a
+ * tainted canvas only fails at export.
  */
 export function resolvePhotoUrl(url: string): string {
   let host: string;
@@ -175,12 +134,8 @@ export function resolvePhotoUrl(url: string): string {
 }
 
 /**
- * Canvas draws text with whatever face is available at draw time and does not
- * wait for webfonts, so an unloaded face renders as the system sans and the
- * card looks wrong. Ask for every weight/style the card uses and wait.
- *
- * Never rejects: a failed font load should degrade the typeface, not lose the
- * user their share.
+ * Load every weight and style the card uses, since canvas doesn't wait for
+ * webfonts. Never rejects, so a font failure can't block the share.
  */
 async function loadFonts(): Promise<void> {
   try {
@@ -221,13 +176,7 @@ function drawCover(
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-/**
- * Apply letter spacing where the browser supports it.
- *
- * `ctx.letterSpacing` is a recent addition. Where it is missing the text
- * simply renders at default tracking — slightly looser than designed, but
- * correct and legible, which is the right trade for a share image.
- */
+/** Apply letter spacing where `ctx.letterSpacing` is supported. */
 function setLetterSpacing(ctx: CanvasRenderingContext2D, value: string): void {
   if ('letterSpacing' in ctx) {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = value;
@@ -252,8 +201,7 @@ function roundedRect(
   ctx.closePath();
 }
 
-/** Greedy word wrap with no line limit. A word longer than `maxWidth` gets its
- * own line rather than being broken mid-word. */
+/** Greedy word wrap with no line limit. Long words are never split. */
 function wrapAll(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -272,14 +220,8 @@ function wrapAll(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 }
 
 /**
- * Fit the species name, shrinking the type rather than dropping words.
- *
- * The name is the hero of the card, and truncating it is not acceptable —
- * "Common Blue-rayed Limpet" losing "Limpet" turns a correct record into a
- * wrong one. So step the size down until the whole name fits in two lines.
- * Only if even the smallest size cannot manage does it fall back to
- * ellipsising, which in practice needs a name far longer than any real
- * species.
+ * Fit the species name in two lines by shrinking the type, since a truncated
+ * name can name the wrong species. Ellipsises only at the smallest size.
  */
 function layOutName(
   ctx: CanvasRenderingContext2D,
@@ -332,9 +274,8 @@ function wrapText(
 }
 
 /**
- * Set the largest font from `sizes` at which `text` fits `maxWidth`, leaving
- * that font applied to the context. Falls back to the smallest size if none
- * fit — the caller has decided this text must not be truncated or wrapped.
+ * Apply the largest font from `sizes` at which `text` fits `maxWidth`, or the
+ * smallest if none fit.
  */
 function fitText(
   ctx: CanvasRenderingContext2D,
@@ -371,14 +312,11 @@ async function tryLoadPhoto(url: string | null | undefined): Promise<HTMLImageEl
 }
 
 /**
- * Work down the photo fallback chain.
- *
- * 1. The stored photo at its `large` variant.
- * 2. On failure, re-fetch the record from iNaturalist — the photo may have
- *    been replaced or removed since the last sync — and try its current one.
- * 3. The taxon image, which the sync pipeline has already licence-checked.
- * 4. Nothing, and the frame draws empty. A genuine error path, not the
- *    routine outcome for any class of record.
+ * Photo fallback chain:
+ * 1. The stored photo (`large` variant).
+ * 2. The record's current photo from iNaturalist (it may have changed).
+ * 3. The taxon image (already licence-checked by sync).
+ * 4. None, so the frame draws empty.
  */
 async function resolvePhoto(
   observation: FirebaseObservation,
@@ -393,19 +331,14 @@ async function resolvePhoto(
       const image = await tryLoadPhoto(fresh?.url);
       if (image) return { image, attribution: fresh?.attribution };
     } catch {
-      // Network or auth failure — carry on down the chain.
+      // Carry on down the chain.
     }
   }
 
   return { image: await tryLoadPhoto(observation.taxonImg) };
 }
 
-/**
- * Build the branded share image.
- *
- * Always resolves to a Blob: a missing photo degrades the design, it does not
- * fail the share.
- */
+/** Build the branded share image. A missing photo doesn't fail the build. */
 export async function buildShareImage(input: ShareImageInput): Promise<Blob> {
   const { observation, score, hashtags, refetchPhoto } = input;
 
@@ -420,7 +353,7 @@ export async function buildShareImage(input: ShareImageInput): Promise<Blob> {
   ctx.fillStyle = TIDAL_BLUE;
   ctx.fillRect(0, 0, SIZE, SIZE);
 
-  // Decorative circles first — everything else paints over them.
+  // Circles first so everything else paints over them.
   for (const circle of DECOR_CIRCLES) {
     ctx.beginPath();
     ctx.arc(circle.cx, circle.cy, circle.r, 0, Math.PI * 2);
@@ -438,17 +371,7 @@ export async function buildShareImage(input: ShareImageInput): Promise<Blob> {
   return canvasToBlob(canvas);
 }
 
-/**
- * Context line across the top of the card.
- *
- * Without it the card shows a species and a score with no explanation of what
- * it is or where it came from — and a share lands in front of people who have
- * never heard of the project. Across the top so it introduces everything
- * below it, and so it is read first.
- *
- * Sized to fit on one line: it is a sentence, and breaking it makes it read
- * as body copy rather than as a lead-in.
- */
+/** Context line across the top, sized to fit on one line. */
 function drawContextLine(ctx: CanvasRenderingContext2D): void {
   const maxWidth = SIZE - PAD * 2;
   fitText(ctx, CONTEXT_LINE, maxWidth, [36, 32, 30, 26], (size) => `600 ${size}px ${BODY_FONT}, sans-serif`);
@@ -481,8 +404,7 @@ function drawPhotoSnap(ctx: CanvasRenderingContext2D, photo: HTMLImageElement | 
     drawCover(ctx, photo, -innerHalf, -innerHalf, inner, inner);
     ctx.restore();
   } else {
-    // No photo: a flat tint keeps the frame looking deliberate rather than
-    // broken. Roughly 1 record in 20 lands here.
+    // No photo: fill with a flat tint so the frame doesn't look broken.
     ctx.fillStyle = FRAME_EMPTY;
     ctx.fillRect(-innerHalf, -innerHalf, inner, inner);
   }
@@ -495,7 +417,7 @@ async function drawLogo(ctx: CanvasRenderingContext2D): Promise<void> {
     const logo = await loadImage('assets/logo-white.svg');
     ctx.drawImage(logo, PAD, LOGO_Y, 148, 138);
   } catch {
-    // The wordmark is nice to have; the pills below still carry the branding.
+    // Optional. The hashtag pills still carry the branding.
   }
 }
 
@@ -523,10 +445,7 @@ function drawScoreDisc(ctx: CanvasRenderingContext2D, score: number): void {
   ctx.textBaseline = 'alphabetic';
 }
 
-/**
- * Bottom-left text stack, anchored to the bottom of the canvas so a two-line
- * species name grows upward instead of colliding with what sits below it.
- */
+/** Bottom-left text stack, anchored to the bottom so long names grow upward. */
 function drawTextStack(
   ctx: CanvasRenderingContext2D,
   opts: {
@@ -540,8 +459,8 @@ function drawTextStack(
   const scientific = observation.scientificName;
   const showScientific = !!scientific && scientific !== observation.name;
 
-  // Measure the name first — its size and line count decide where the stack
-  // starts. Letter spacing is set before measuring so widths match the draw.
+  // Measure the name first, as it decides where the stack starts. Set letter
+  // spacing before measuring so widths match the draw.
   setLetterSpacing(ctx, '-2px');
   const name = layOutName(ctx, observation.name || 'Unknown species', STACK_WIDTH);
   setLetterSpacing(ctx, '0px');
@@ -606,13 +525,7 @@ function drawTextStack(
   ctx.textBaseline = 'alphabetic';
 }
 
-/**
- * "Come and join us at therockpoolproject.co.uk", bottom-right.
- *
- * Sits in the clear space below the score disc, right-aligned to the margin.
- * The bottom-left stack has no vertical room left before the photo frame, and
- * this reads as a distinct invitation rather than more record metadata.
- */
+/** "Come and join us at therockpoolproject.co.uk", below the score disc. */
 function drawCallToAction(ctx: CanvasRenderingContext2D): void {
   const right = SIZE - PAD;
 
@@ -631,15 +544,8 @@ function drawCallToAction(ctx: CanvasRenderingContext2D): void {
 }
 
 /**
- * Size the hashtag pills.
- *
- * Pills are never truncated — a severed "#TheRockPoolPro…" is worse than
- * useless, since the project tag is what makes shares findable across events.
- * A long tag steps the type down instead.
- *
- * One size is chosen for the whole set rather than per pill: pills read as a
- * group, and a 34px pill stacked on a 26px one looks like a mistake. The
- * longest tag therefore decides the size for all of them.
+ * Size the hashtag pills. Tags are never truncated, so long ones shrink the
+ * type. The longest tag sets one size for all pills.
  */
 function layOutPills(
   ctx: CanvasRenderingContext2D,
@@ -671,10 +577,8 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        // Reached when the canvas is tainted, i.e. a cross-origin photo was
-        // drawn without CORS permission. resolvePhotoUrl exists to prevent
-        // this; if it fires, that routing has a gap.
-        else reject(new Error('Canvas export failed — canvas may be tainted'));
+        // A tainted canvas means resolvePhotoUrl missed a non-CORS host.
+        else reject(new Error('Canvas export failed: canvas may be tainted'));
       },
       'image/png',
     );

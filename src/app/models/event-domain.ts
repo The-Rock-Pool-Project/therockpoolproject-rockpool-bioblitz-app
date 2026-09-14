@@ -1,9 +1,6 @@
 /**
- * Domain-level event shape used by every UI component and service.
- *
- * Sourced from iNaturalist's umbrella project via the `getEvents` Cloud
- * Function. Templates and services depend only on this interface; the iNat
- * payload is mapped to it server-side in `functions/src/events.ts`.
+ * Domain-level event shape used across the app. Mapped from the iNat umbrella
+ * project server-side in `functions/src/events.ts`.
  */
 export interface AppEvent {
   /** URL-safe slug. Also the Firestore doc ID under `events/{slug}`. */
@@ -20,21 +17,20 @@ export interface AppEvent {
   iconUrl?: string;
   /** iNaturalist project ID (numeric, stored as string for backwards compat). */
   inatProjectId?: string;
-  /** ISO 8601 start timestamp — iNat observation-window start (d1). */
+  /** ISO 8601 start of the iNat observation window (d1). */
   startsAt: string;
-  /** ISO 8601 end timestamp — iNat observation-window end (d2; includes verification days). */
+  /** ISO 8601 end of the iNat observation window (d2, includes verification days). */
   endsAt?: string;
   /**
-   * Optional fields parsed from an admin `[rockpool]` block in the iNat
-   * project description (see `parseEventMeta` in functions/src/events.ts).
-   * iNat's d1/d2 cover the whole observation window; these declare the real
-   * live-event and verification timings, plus organiser notes.
+   * Optional fields parsed from the `[rockpool]` block in the iNat project
+   * description (`parseEventMeta` in functions/src/events.ts). d1/d2 cover the
+   * whole window; these give the live-event and verification timings.
    */
-  /** ISO 8601 — when the live event actually starts. */
+  /** ISO 8601 live event start. */
   liveStartsAt?: string;
-  /** ISO 8601 — when the live event actually ends (drives the countdown). */
+  /** ISO 8601 live event end (drives the countdown). */
   liveEndsAt?: string;
-  /** ISO 8601 — observation/verification submission deadline. */
+  /** ISO 8601 observation/verification submission deadline. */
   verifyEndsAt?: string;
   /** Where to meet for the event. */
   meetingPoint?: string;
@@ -43,26 +39,18 @@ export interface AppEvent {
   /** What participants should bring. */
   bring?: string;
   /**
-   * Hub doc id from the `hubs/` Firestore collection. When set, the
-   * join-confirmation Cloud Function reads that hub doc to populate
-   * MailerLite `hub_name`, `hub_url`, `hub_email` merge fields so the
-   * confirmation email renders hub-specific copy. Admins set this via
-   * `hub: cornwall` in the `[rockpool]` block of the iNat project
-   * description.
+   * `hubs/` doc id, set via `hub: cornwall` in the `[rockpool]` block. The
+   * join-confirmation function uses it for the MailerLite hub merge fields.
    */
   hub?: string;
   /**
-   * iNat place id for the project. Surfaced from the iNat payload by
-   * `toAppEvent` in functions/src/events.ts and forwarded to `onEventJoin`
-   * so the function can resolve a hub from `hubs/{id}.inatPlaceId`. No
-   * match → pilot/testing event routing (mirrors the Shiny app's logic).
+   * iNat place id, forwarded to `onEventJoin` to resolve a hub from
+   * `hubs/{id}.inatPlaceId`. No match falls back to pilot/testing routing.
    */
   placeId?: number;
   /**
-   * Campaign hashtag for social sharing, stored WITHOUT the leading `#`.
-   * Either an organiser's `hashtag:` override from the `[rockpool]` block or,
-   * failing that, derived from the title server-side. Shares append the
-   * project-wide tag from `environment.sharing.projectHashtag` after it.
+   * Campaign hashtag, stored without the leading `#`. From the `hashtag:`
+   * override in the `[rockpool]` block, otherwise derived from the title.
    */
   hashtag?: string;
   /** Reserved for future test-event filtering; always false from iNat today. */

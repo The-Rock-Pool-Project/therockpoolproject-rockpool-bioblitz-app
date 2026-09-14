@@ -20,9 +20,8 @@ export class AuthService {
     private firestore: Firestore = inject(Firestore);
 
     /**
-     * Cached result of the admins/{uid} lookup, per signed-in session.
-     * null = not looked up yet. Cleared on sign-out so a second account in
-     * the same tab never inherits the first one's answer.
+     * Cached admins/{uid} lookup. null until looked up. Cleared on sign-out so
+     * a second account in the same tab doesn't inherit it.
      */
     private adminCache: { uid: string; isAdmin: boolean } | null = null;
 
@@ -40,7 +39,7 @@ export class AuthService {
           });
         });
         const authStateSubscription = this.authState$.subscribe((aUser: User | null) => {
-            //handle auth state changes here. Note, that user will be null if there is no currently logged in user.
+            //handle auth state changes here. aUser is null when signed out.
          // console.log(aUser);
         })
       }
@@ -64,17 +63,11 @@ export class AuthService {
     /**
      * Whether the signed-in user is an admin.
      *
-     * Backed by an `admins/{uid}` doc (uid is the iNat login). Deliberately
-     * NOT a field on userData: that doc is client-writable and is replaced
-     * wholesale by setDoc on every sign-in, so a flag there would be both
-     * self-grantable and wiped at login.
+     * Backed by `admins/{uid}` (uid is the iNat login). Not a userData field:
+     * that doc is client-writable and overwritten on every sign-in.
      *
-     * This only decides whether admin UI is rendered. Every admin action is
-     * re-checked server-side in the callable, so a tampered answer here
-     * grants nothing.
-     *
-     * Cached per session — callers render it from templates, so it must not
-     * hit Firestore on every change-detection pass.
+     * Only gates admin UI; callables re-check server-side. Cached per session
+     * because templates call it on every change-detection pass.
      */
     public async isAdmin(): Promise<boolean> {
         const uid = this.getCurrentUserUid();
@@ -84,16 +77,14 @@ export class AuthService {
         try {
             const snap = await getDoc(doc(this.firestore, `admins/${uid}`));
             this.adminCache = { uid, isAdmin: snap.exists() };
-            // Logged either way: an admin who cannot see their controls has no
-            // other signal, and "denied" vs "no such doc" are very different
-            // problems (rules not deployed vs wrong doc id / wrong project).
+            // Logged either way so a missing admin UI can be diagnosed
+            // (rules not deployed vs wrong doc id or project).
             console.info(
                 `[auth] admin check for "${uid}": ${snap.exists() ? 'is admin' : 'no admins/ doc'}`,
             );
             return this.adminCache.isAdmin;
         } catch (err) {
-            // Deliberately not cached — a transient failure should not pin the
-            // user as non-admin for the rest of the session.
+            // Not cached, so a transient failure doesn't stick for the session.
             console.warn(`[auth] admin check for "${uid}" FAILED (read denied?)`, err);
             return false;
         }

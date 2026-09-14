@@ -15,9 +15,8 @@ export class ShareAppPage implements OnInit {
 
   @ViewChild('qrCanvas', { static: true }) qrCanvas!: ElementRef<HTMLCanvasElement>;
 
-  /** Shown beneath the code so it can be typed by anyone who can't scan. */
   public readonly appUrl = APP_PRODUCTION_URL;
-  /** Without the scheme — it is read, not clicked. */
+  /** Shown under the code for anyone who can't scan, so the scheme is dropped. */
   public readonly appUrlDisplay = APP_PRODUCTION_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   public failed = false;
@@ -25,34 +24,27 @@ export class ShareAppPage implements OnInit {
   async ngOnInit() {
     try {
       await QRCode.toCanvas(this.qrCanvas.nativeElement, this.appUrl, {
-        // Rendered large and scaled down by CSS so it stays crisp on
-        // high-DPI screens, where a 200px canvas would look soft.
+        // Drawn large and scaled down by CSS to stay crisp on high-DPI screens.
         width: 640,
-        // The white border readers need to lock on. Kept generous because
-        // this is scanned off a phone screen, often at an angle.
+        // Quiet zone readers need to lock on.
         margin: 2,
         errorCorrectionLevel: 'M',
         color: { dark: '#191d2dff', light: '#ffffffff' },
       });
 
-      // qrcode sets style.width/height inline to match the `width` option
-      // above. Inline styles beat the stylesheet, so the canvas would render
-      // at a fixed 640px and burst out of its card. Clearing them hands
-      // display size back to CSS while the 640px backing store stays put —
-      // which is the whole point of drawing it oversized.
+      // qrcode sets inline width/height to 640px, which override the
+      // stylesheet and overflow the card. Clear them so CSS sets the size.
       const canvas = this.qrCanvas.nativeElement;
       canvas.style.width = '';
       canvas.style.height = '';
     } catch (err) {
-      // A code that silently failed to draw would leave people staring at a
-      // blank card, so say so and fall back to the printed URL.
+      // Show a message so the card isn't left blank.
       this.failed = true;
       Sentry.addBreadcrumb({ category: 'share-app', message: 'QR render failed', level: 'warning' });
       console.warn('[ShareAppPage] could not render QR code', err);
     }
   }
 
-  /** Copy for anyone who wants to paste the link rather than scan it. */
   public async copyUrl(): Promise<void> {
     let copied = false;
     try {

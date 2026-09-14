@@ -18,10 +18,8 @@ export interface QueueEntry<T = unknown> {
 }
 
 /**
- * Thin IndexedDB wrapper (via `idb`) for offline data that must survive page
- * reloads — currently the pending-upload `syncQueue` plus a `meta` store for
- * one-off flags. Replaces the previous `localStorage` queue, which was
- * synchronous and capped at 5-10MB.
+ * IndexedDB wrapper (via `idb`) for offline data: the pending-upload
+ * `syncQueue` and a `meta` store for one-off flags.
  */
 @Injectable({ providedIn: 'root' })
 export class OfflineStorageService {

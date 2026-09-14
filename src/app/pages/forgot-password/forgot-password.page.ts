@@ -37,7 +37,7 @@ export class ForgotPasswordPage {
       this.sendComplete = true;
     }).catch((err) => {
       loader.dismiss();
-      this.sendError = 'There was an issue with those details.  Please try again. ' + err.message;
+      this.sendError = 'There was a problem with those details. Please try again. ' + err.message;
     })
   }
 

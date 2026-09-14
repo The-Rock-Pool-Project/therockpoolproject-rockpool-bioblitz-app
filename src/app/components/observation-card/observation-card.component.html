@@ -26,8 +26,7 @@
     (click)="share($event)"
   >
     <ion-spinner *ngIf="isSharing" name="crescent" aria-hidden="true"></ion-spinner>
-    <!-- Share-nodes glyph: three nodes joined by two links. Inline rather than
-         an ionicon so it matches the design exactly at this size. -->
+    <!-- Inline share glyph to match the design at this size. -->
     <svg *ngIf="!isSharing" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <circle cx="18" cy="5" r="3"/>
       <circle cx="6" cy="12" r="3"/>

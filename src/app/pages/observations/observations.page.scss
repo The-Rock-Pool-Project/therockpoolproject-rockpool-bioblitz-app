@@ -18,11 +18,7 @@
   }
 }
 
-// Stat bubbles — three circles laid out below the event header in a slight
-// arc, with overlapping margins and per-bubble translateY so the cluster
-// feels organic rather than evenly spaced. Sizes intentionally vary; colours
-// pulled from the Rockpool brand palette (orange / ocean / deep). Mirrors
-// the same component on the Results page so the two screens read as a set.
+// Three overlapping stat bubbles in a loose arc. Keep in sync with the Results page.
 .stat-bubbles {
   display: flex;
   justify-content: center;
@@ -107,8 +103,7 @@
   border-bottom: 1px solid var(--rockpool-w3);
 }
 
-// Label floats left, control floats right (Ionic label-placement="start" +
-// justify="space-between"). Brand font; muted-grey label, dark value.
+// Label left, control right via label-placement="start" and justify="space-between".
 .obs-filter {
   font-family: var(--rockpool-heading);
   margin: 6px 0;

@@ -17,23 +17,12 @@ const DISMISS_KEY = 'pwa-install-dismissed';
 const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Tracks PWA installability across browsers.
+ * Tracks PWA installability.
  *
- * Chromium-based browsers (Chrome / Edge / Brave / Samsung Internet, both
- * desktop and Android) fire `beforeinstallprompt`. We stash the event and
- * surface a `native` state so the UI can offer an in-app Install button that
- * triggers the OS prompt.
- *
- * iOS Safari has no programmatic API for install, so we detect the platform
- * and surface an `ios` state. The UI renders instruction text instead of a
- * button ("Share → Add to Home Screen").
- *
- * Firefox (desktop + Android) and macOS Safari are skipped — they either have
- * no install path or one the browser owns entirely. The service simply leaves
- * the state at `null`.
- *
- * Already-installed instances and users who dismissed the prompt within the
- * last 7 days never see anything.
+ * `native`: Chromium fired `beforeinstallprompt`, so the UI can trigger the OS
+ * prompt. `ios`: iOS Safari has no install API, so the UI shows instructions.
+ * Other browsers stay `null`, as do installed apps and users who dismissed the
+ * prompt in the last 7 days.
  */
 @Injectable({ providedIn: 'root' })
 export class PwaInstallService {
@@ -109,7 +98,7 @@ export class PwaInstallService {
     try {
       window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {
-      // localStorage unavailable (private mode etc) — fall through.
+      // localStorage can throw in private mode.
     }
   }
 }

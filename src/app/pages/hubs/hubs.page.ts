@@ -20,10 +20,9 @@ interface HubRow {
 /**
  * Ask iNaturalist for a larger variant of a taxon photo.
  *
- * Stored URLs are usually `square` (75px), which is soft in a 44px circle on
- * a 2x or 3x screen. `small` is 240px — sharp at that size without pulling a
- * 1024px `large` ten times over on a phone. (share-image.ts has the same
- * trick at `large`, because a 1080px share card genuinely needs it.)
+ * Stored URLs are usually `square` (75px), which looks soft in a 44px circle
+ * on high-density screens. `small` (240px) is sharp enough and much lighter
+ * than `large`.
  *
  * @param {string | null} url - stored photo URL
  * @return {string | null} the small variant, or the input unchanged
@@ -45,7 +44,7 @@ const VIEW_STORAGE_KEY = 'hubs.view';
 
 /**
  * The view the user last chose. localStorage can throw (private mode, blocked
- * site data), and a lost preference only means seeing the cards again.
+ * site data), so fall back to cards.
  *
  * @return {HubsView} the stored view, or cards
  */
@@ -58,13 +57,10 @@ function readStoredView(): HubsView {
 }
 
 /**
- * Hub stats. Ranked by observations — the story fixed a single metric rather
- * than offering a toggle, and observations is the figure every hub lead
- * already tracks.
+ * Hub stats, ranked by observations.
  *
- * All filtering is client-side: the whole `hubStats` collection is ~10 small
- * documents, so re-querying per filter change would cost reads and latency
- * for no benefit.
+ * Filtering is client-side because the `hubStats` collection is only ~10
+ * small documents.
  */
 @Component({
   selector: 'app-hubs',
@@ -78,12 +74,12 @@ export class HubsPage implements OnInit {
   private toastCtrl = inject(ToastController);
 
   // --- Admin rebuild panel ----------------------------------------------
-  // Only rendered for admins (an admins/{iNatLogin} doc). rebuildHubStats
-  // re-checks that server-side, so this is convenience, not a boundary.
+  // Only rendered for admins. rebuildHubStats re-checks admin status
+  // server-side.
   public isAdmin = false;
   public rebuildRunning = false;
   public rebuildSummary: string | null = null;
-  /** Backtest readout — the basis for trusting the participant-majority route. */
+  /** Backtest readout for the participant-majority route. */
   public participantCheck: string | null = null;
   /** Worklist for hubs/*.inatPlaceId, from the dry run. */
   public unclaimedPlaces: string | null = null;
@@ -96,9 +92,8 @@ export class HubsPage implements OnInit {
   public searchTerm = '';
   public view: HubsView = readStoredView();
 
-  // Derived state is recomputed on change rather than exposed as getters:
-  // Angular calls a template getter on every change-detection pass, and these
-  // sort and reduce. Cheap at ten hubs, but the habit is what matters.
+  // Stored and recomputed on change because template getters run on every
+  // change-detection pass, and these sort and reduce.
   public rows: HubRow[] = [];
   public periods: Period[] = [ALL_TIME];
   public totalObservations = 0;
@@ -116,9 +111,8 @@ export class HubsPage implements OnInit {
     try {
       this.isAdmin = await this.authService.isAdmin();
     } catch (err) {
-      // Kept separate from the stats load: "not an admin" and "the admin
-      // check failed" must not look the same, which is the bug that cost
-      // several rounds of debugging on the force-sync panel.
+      // Separate from the stats load so a failed check is logged and can be
+      // told apart from "not an admin".
       console.warn('[hubs] admin check failed', err);
       this.isAdmin = false;
     }
@@ -127,9 +121,8 @@ export class HubsPage implements OnInit {
   /**
    * Rebuild hub attribution and rollups.
    *
-   * Dry run first, always. Attribution is partly inferred from event slugs,
-   * so `dryRun` reports what it WOULD write — the unattributed list is how
-   * you find which hubs need an `aliases` entry before committing.
+   * Run a dry run first. Attribution is partly inferred from event slugs, and
+   * the unattributed list shows which hubs need an `aliases` entry.
    *
    * @param {boolean} dryRun - report without writing
    */
@@ -142,63 +135,56 @@ export class HubsPage implements OnInit {
     try {
       const r = await this.hubStatsService.rebuild(dryRun);
 
-      // The full lists go to the console rather than the page: they are ~219
-      // rows, and they are read once while setting hubs up, not by users.
+      // Full lists (~219 rows) go to the console; they're only needed during
+      // hub setup.
       console.info('[hubs] rebuildHubStats result', r);
       console.table(r.attribution);
       console.info('[hubs] unattributed events', r.unattributed);
       console.info('[hubs] excluded (national/festival)', r.excluded);
-      // The worklist for hubs/*.inatPlaceId — the single highest-value thing
-      // to act on when place_id attribution is coming up empty.
-      console.info('[hubs] iNat places no hub claims — set these as inatPlaceId:');
+      // Worklist for hubs/*.inatPlaceId when place_id attribution comes up empty.
+      console.info('[hubs] iNat places no hub claims (set these as inatPlaceId):');
       console.table(r.unclaimedPlaces);
       console.info('[hubs] participant-majority backtest', r.participantCheck);
       console.table(r.participantCheck.disagreements);
       console.table(r.participantCheck.attributedByParticipants);
       console.table(r.participantCheck.multiHubSuppressed);
 
-      // Where a place_id already decided the hub, how often did the
-      // participant majority agree? That rate is the measured precision of
-      // the participant route, and the only honest reason to trust it on
-      // events nothing else can attribute.
+      // Agreement rate on events where place_id already decided the hub: the
+      // measured precision of the participant route.
       const pc = r.participantCheck;
       this.participantCheck = pc.agreementRate === null ?
-        'Participant check: nothing testable — no event had both a firm ' +
+        'Participant check: nothing to test. No event had both a firm ' +
           'attribution and a confident participant majority.' :
-        `Participant check: agrees with place_id/slug on ` +
+        `Participant check: matches place_id/slug on ` +
           `${Math.round(pc.agreementRate * 100)}% of ${pc.testable} testable events ` +
           `(${pc.disagreements.length} disagreed). ` +
-          `${pc.attributedByParticipants.length} events attributed this way, ` +
+          `${pc.attributedByParticipants.length} attributed this way, ` +
           `${pc.multiHubSuppressed.length} national/festival votes ignored.`;
 
       const sources = Object.entries(r.bySource)
         .filter(([, n]) => n > 0)
         .map(([k, n]) => `${n} by ${k}`)
         .join(', ');
-      // Spell out the denominators. An earlier version read "21 events across
-      // 2 hubs", where 2 was the number of hub DOCUMENTS, not the number that
-      // received any events — it read as though the events were spread over
-      // two hubs when they had all landed on one.
+      // Count hubs that received events; r.hubs is the number of hub documents.
       const hubsWithEvents = new Set(r.attribution.map((a) => a.hubId)).size;
       const totalEvents =
         r.eventsAttributed + r.eventsUnattributed + r.eventsExcluded;
       this.rebuildSummary =
         `${dryRun ? 'Dry run: ' : ''}` +
-        `${r.eventsAttributed} of ${totalEvents} events attributed, ` +
-        `landing on ${hubsWithEvents} of ${r.hubs} hubs (${sources}); ` +
+        `${r.eventsAttributed} of ${totalEvents} events attributed ` +
+        `to ${hubsWithEvents} of ${r.hubs} hubs (${sources}). ` +
         `${r.eventsUnattributed} unattributed, ` +
         `${r.eventsExcluded} excluded as national/festival. ` +
         'Full lists in the console.';
 
-      // Surfaced on the page, not just the console: when place_id attributes
-      // nothing, this is the fix, and it should not need a devtools window
-      // to find.
+      // Shown on the page too, since this is the fix when place_id attributes
+      // nothing.
       const top = r.unclaimedPlaces.slice(0, 3)
-        .map((p) => `${p.name || 'place ' + p.placeId} (${p.placeId}) — ${p.events}`)
+        .map((p) => `${p.name || 'place ' + p.placeId} (${p.placeId}, ${p.events} events)`)
         .join('; ');
       this.unclaimedPlaces = r.unclaimedPlaces.length ?
-        `${r.unclaimedPlaces.length} iNat places aren't on any hub. Setting ` +
-          `inatPlaceId on the matching hub would firm up the biggest: ${top}.` :
+        `${r.unclaimedPlaces.length} iNat places aren't on any hub. ` +
+          `Largest: ${top}. Set inatPlaceId on the matching hub.` :
         null;
 
       if (!dryRun) {
@@ -208,7 +194,7 @@ export class HubsPage implements OnInit {
       await this.toast(this.rebuildSummary);
     } catch (err) {
       console.error('[hubs] rebuildHubStats failed', err);
-      await this.toast('Rebuild failed — see console.');
+      await this.toast('Rebuild failed. See console.');
     } finally {
       this.rebuildRunning = false;
     }
@@ -234,9 +220,8 @@ export class HubsPage implements OnInit {
       // A period from a previous load may no longer exist after a refresh.
       if (!this.periods.includes(this.period)) this.period = ALL_TIME;
     } catch (err) {
-      // A rules rejection or an offline read both land here. Say so rather
-      // than rendering an empty list, which reads as "no hubs have any
-      // activity" — a very different and wrong message.
+      // Rules rejection or offline read. Show an error, since an empty list
+      // would suggest no hub has any activity.
       console.error('[hubs] failed to load hub stats', err);
       this.loadFailed = true;
       this.stats = [];
@@ -258,11 +243,7 @@ export class HubsPage implements OnInit {
     this.excludedEvents = this.stats[0]?.excludedEvents ?? 0;
   }
 
-  /**
-   * Periods offered by the segment: every year any hub has data for, newest
-   * first, plus all-time. Derived rather than hardcoded so a new season needs
-   * no code change.
-   */
+  /** Periods for the segment: all-time, then every year with data, newest first. */
   private derivePeriods(): Period[] {
     const years = new Set<string>();
     for (const hub of this.stats) {
@@ -293,11 +274,7 @@ export class HubsPage implements OnInit {
     };
   }
 
-  /**
-   * The ranked rows. Hubs with no activity in the selected period are dropped
-   * rather than shown as empty bars — a list of zeroes buries the hubs that
-   * did something.
-   */
+  /** The ranked rows. Hubs with no activity in the selected period are dropped. */
   private buildRows(): HubRow[] {
     const term = this.searchTerm.trim().toLowerCase();
 
@@ -309,16 +286,14 @@ export class HubsPage implements OnInit {
         b.totals.observations - a.totals.observations ||
         a.hub.hubName.localeCompare(b.hub.hubName));
 
-    // Rank is position within the FILTERED set, so a search showing three
-    // hubs numbers them 1-3 rather than leaking their all-time positions.
+    // Rank within the filtered set, so a search showing three hubs numbers
+    // them 1-3.
     return rows.map(({ hub, totals }, index) => ({
       hubId: hub.hubId,
       hubName: hub.hubName,
       totals,
       rank: index + 1,
-      // One species each way, not a table of five. Both come from the
-      // SELECTED period's bundle, so switching to 2025 changes the creatures
-      // along with the numbers.
+      // Both species come from the selected period's totals.
       top: totals.topSpecies?.commonName?.trim() ?
         {
           name: totals.topSpecies.commonName.trim(),
@@ -336,19 +311,13 @@ export class HubsPage implements OnInit {
   }
 
   /**
-   * The headline figure is observations, deliberately NOT species.
-   *
-   * Species counts are distinct-taxa unions computed per hub, so adding them
-   * up double-counts every species found at more than one hub. Observations
-   * are additive; species are not. Same reason the year buckets are computed
-   * server-side rather than summed from the all-time figures here.
+   * The headline figure is observations. Species counts are per-hub
+   * distinct-taxa unions, so summing them double-counts species found at
+   * several hubs. Year buckets are computed server-side for the same reason.
    */
   /**
-   * Hide a photo that fails to load rather than leaving a broken-image glyph.
-   *
-   * iNat photo URLs do 404 — a photo can be deleted or made private after we
-   * cached its address — and a broken icon inside a circle looks like a bug
-   * in the page rather than a missing picture.
+   * Hide a photo that fails to load. iNat photos can 404 once deleted or made
+   * private after we cached the URL.
    *
    * @param {Event} event - the img error event
    */

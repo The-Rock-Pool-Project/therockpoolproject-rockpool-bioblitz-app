@@ -3,12 +3,7 @@
 </ion-app>
 
 <!--
-  Deliberately OUTSIDE <ion-app>.
-
-  ion-app carries `transform: translateX(-50%)` (app.component.scss) to centre
-  the column on desktop, and a transformed ancestor becomes the containing
-  block for `position: fixed` descendants. Inside it, the banner was being
-  positioned against ion-app rather than the viewport and then clipped by its
-  `overflow: hidden` — which cut off the action buttons on narrow screens.
+  Keep outside <ion-app>. Its transform makes it the containing block for
+  `position: fixed`, so inside it the banner gets clipped by `overflow: hidden`.
 -->
 <app-pwa-install-banner></app-pwa-install-banner>

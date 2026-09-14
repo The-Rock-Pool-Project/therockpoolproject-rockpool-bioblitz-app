@@ -45,61 +45,34 @@
 }
 
 body {
-    // Tidal Blue, matching the manifest's background_color and the boot
-    // screen in index.html. Any gap in the launch sequence — native splash,
-    // bootstrap, first paint — is then the same colour instead of flashing
-    // grey. Ionic paints its own backgrounds over this once running.
+    // Tidal Blue, matching the manifest and the boot screen so the launch
+    // sequence never flashes grey.
     background-color: #2176ff;
 
-    // Desktop only: scatter the brand's circles through the gutters either
-    // side of the app column, which is otherwise a bleak flat blue.
-    //
-    // ion-app is capped at 600px and centred (app.component.scss), so
-    // everything outside it is this background — painting here is guaranteed
-    // to sit behind the app with no z-index or layout involvement.
-    //
-    // Gradients rather than elements: no markup, no JS, nothing to tear down,
-    // and no animation cost while someone is using the app. Colours are the
-    // same set used by the boot screen (index.html) and the share card
-    // (services/share/share-image.ts) so the three read as one system.
-    //
-    // Below 1024px they simply don't paint, so mobile and small laptops are
-    // untouched. 1024px gives ~210px of gutter each side; tried 900px first
-    // and the circles were sliced by the column edge, which read as sloppy
-    // rather than as a deliberate bleed.
+    // Desktop only: brand circles in the gutters beside the 600px app column.
+    // Below 1024px they would be sliced by the column edge.
     @media (min-width: 1024px) {
-        // These mirror the boot screen's bubbles in src/index.html exactly, so
-        // the launch screen and the app behind it are the same composition —
-        // the circles appear to stay put as the splash fades away.
-        //
-        // Translated from that markup: the boot screen positions each bubble
-        // by its top/left/right/bottom EDGE, while a radial-gradient is
-        // positioned by its CENTRE, so every value here is the boot screen's
-        // offset shifted by that circle's radius. Keep the two in step — the
-        // mapping is `centre = edge offset ± radius`.
-        //
-        // background-attachment: fixed so the percentages resolve against the
-        // viewport, matching the fixed overlay the boot screen uses.
-        //
-        // Circles nearer the middle (b3, b4) fall behind the app column on
-        // narrower desktops. That is fine — they are decoration, and the
-        // column simply covers them.
+        // Mirrors the boot screen bubbles in index.html so the circles stay put
+        // as the splash fades. The boot screen positions by edge and gradients
+        // by centre, so `centre = edge offset ± radius`. Keep the two in step.
+        // `fixed` makes percentages resolve against the viewport, like the
+        // boot screen's fixed overlay.
         background-image:
-            // b1 — 200px #00A6FB, top -60 / right -50
+            // b1: 200px #00A6FB, top -60 / right -50
             radial-gradient(circle at calc(100% - 50px) 40px, #00A6FB 0 100px, transparent 101px),
-            // b2 — 140px #FFC0BF, bottom -46 / left -40
+            // b2: 140px #FFC0BF, bottom -46 / left -40
             radial-gradient(circle at 30px calc(100% - 24px), #FFC0BF 0 70px, transparent 71px),
-            // b3 — 72px #FDBD19, top 22% / left 12%
+            // b3: 72px #FDBD19, top 22% / left 12%
             radial-gradient(circle at calc(12% + 36px) calc(22% + 36px), #FDBD19 0 36px, transparent 37px),
-            // b4 — 40px #FFC0BF, top 32% / left 24%
+            // b4: 40px #FFC0BF, top 32% / left 24%
             radial-gradient(circle at calc(24% + 20px) calc(32% + 20px), #FFC0BF 0 20px, transparent 21px),
-            // b5 — 120px #4D56F5, top 30% / right -30
+            // b5: 120px #4D56F5, top 30% / right -30
             radial-gradient(circle at calc(100% - 30px) calc(30% + 60px), #4D56F5 0 60px, transparent 61px),
-            // b6 — 48px #FDBD19, top 44% / right 14%
+            // b6: 48px #FDBD19, top 44% / right 14%
             radial-gradient(circle at calc(86% - 24px) calc(44% + 24px), #FDBD19 0 24px, transparent 25px),
-            // b7 — 90px #F79824, bottom 16% / right 22%
+            // b7: 90px #F79824, bottom 16% / right 22%
             radial-gradient(circle at calc(78% - 45px) calc(84% - 45px), #F79824 0 45px, transparent 46px),
-            // b8 — 60px #00A6FB, bottom 24% / left 18%
+            // b8: 60px #00A6FB, bottom 24% / left 18%
             radial-gradient(circle at calc(18% + 30px) calc(76% - 30px), #00A6FB 0 30px, transparent 31px);
         background-repeat: no-repeat;
         background-attachment: fixed;
@@ -329,21 +302,15 @@ p.error {
         }
     }
 
-    // Same block as the main event-list header, but shorter and without the
-    // logo — for interior pages that just need a title and a way back.
+    // Shorter header without the logo, for interior pages.
     &--condensed {
         min-height: 0;
         padding: 14px 20px;
     }
 
-    // Back arrow and title on one line, with the title centred on the block
-    // rather than on the space left over beside the arrow.
-    //
-    // The arrow is taken out of the flow and pinned left; if it sat in the
-    // flex row it would push the centre point right by half its width. Plain
-    // elements are used rather than ion-toolbar/ion-title so the centring is
-    // ours to control — Ionic's toolbar applies its own positioning to a
-    // title and is awkward to override.
+    // Back arrow and centred title on one line. The arrow is absolutely
+    // positioned so it doesn't shift the centre. Plain elements because
+    // ion-toolbar's title positioning is hard to override.
     &__bar {
         position: relative;
         display: flex;
@@ -363,15 +330,8 @@ p.error {
         left: 0;
     }
 
-    // Static brand circles around the edges of a blue header. Colours are the
-    // event-info bubble palette. Markup: five `header__circle` spans, one per
-    // modifier, placed before the header's content so the content paints on
-    // top.
-    //
-    // Positions are tuned for the condensed header, whose single-line title
-    // runs from y 24px to 48px and can span nearly the full width ("Stats and
-    // Achievements"). So the small dots sit in the band above the text, the
-    // big shapes bleed off the corners, and the pink peeks up from below.
+    // Brand circles on a blue header, tuned for the condensed header. Put the
+    // `header__circle` spans before the header content so it paints on top.
     &--circles {
         position: relative;
         overflow: hidden;
@@ -416,7 +376,7 @@ p.error {
             height: 34px;
             bottom: -14px;
             right: 62px;
-            // Solid, unlike event-info: translucent pink over this blue turns mauve.
+            // Solid: translucent pink over blue turns mauve.
             background: var(--rockpool-pink, #ffc0be);
         }
 
@@ -425,7 +385,7 @@ p.error {
             height: 20px;
             top: -4px;
             right: 96px;
-            // Solid for the same reason; translucent gold over blue turns olive.
+            // Solid: translucent gold over blue turns olive.
             background: var(--rockpool-gold, #fdbd19);
         }
     }

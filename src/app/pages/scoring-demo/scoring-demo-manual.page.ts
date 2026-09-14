@@ -176,9 +176,9 @@ export class ScoringDemoManualPage implements OnInit {
       case 'pruned-by-leaf':
         return `pruned by leaf: covered by ${r.coveringObsId} (${this.taxonLabel(r.coveringTaxonId)})`;
       case 'duplicate-taxon':
-        return `duplicate — first counted as ${r.firstObsId}`;
+        return `duplicate: first counted as ${r.firstObsId}`;
       case 'no-community-taxon':
-        return 'excluded from verified — no community taxon';
+        return 'excluded from verified: no community taxon';
     }
   }
 }

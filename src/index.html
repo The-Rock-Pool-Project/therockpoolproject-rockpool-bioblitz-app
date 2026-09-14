@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8" />
-  <title>The Rock Pool Project — BioBlitz</title>
+  <title>The Rock Pool Project: BioBlitz</title>
 
   <base href="/" />
 
@@ -23,17 +23,10 @@
   <meta name="apple-mobile-web-app-title" content="BioBlitz" />
 
   <!--
-    Link preview card. Shown when a shared link is unfurled by Facebook,
-    LinkedIn, WhatsApp, Slack or iMessage — distinct from the branded image a
-    share attaches to the post itself.
-
-    The image URL is absolute and points at production on purpose: crawlers
-    can't resolve a relative path, and this file is shared by all three build
-    configurations, so there is nowhere to vary it per environment. A staging
-    link previewing with the production card is harmless — same image.
-
-    These are static, so every link previews the same. Per-record cards would
-    need a prerender function keyed on the observation; out of scope.
+    Link preview card for unfurled links. The image URL is absolute and points
+    at production because crawlers can't resolve relative paths and this file
+    is shared by every build configuration. Static, so every link previews the
+    same.
   -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="The Rock Pool Project" />
@@ -50,10 +43,8 @@
   <meta name="twitter:image" content="https://bioblitz.therockpoolproject.co.uk/assets/og-card.png" />
 
   <!--
-    Boot screen styles, inlined on purpose: they must apply on first paint,
-    before any external stylesheet has loaded, or the splash itself flashes
-    unstyled. Colours are the brand palette, matching the manifest's
-    background_color and the share card in share-image.ts.
+    Boot screen styles are inlined so they apply on first paint, before any
+    stylesheet loads.
   -->
   <style>
     html, body { margin: 0; padding: 0; background: #2176ff; }
@@ -80,17 +71,8 @@
       position: absolute;
       border-radius: 50%;
     }
-    /* Scattered circles, some bleeding off the edges — the same motif as the
-       brand guidelines and the share card.
-
-       Static: they drifted originally, but the movement earned nothing during
-       a screen that is on for a second or two, and it cost frames exactly when
-       Angular is bootstrapping. Keeping them still also means they line up
-       precisely with the desktop background circles in global.scss, so they
-       appear to stay put as this screen fades away.
-
-       These positions are mirrored by `.header`'s background-image in
-       global.scss — change one, change the other. */
+    /* Static so they don't cost frames during bootstrap. Positions are
+       mirrored by the body background-image in global.scss; change both. */
     #boot-screen .b1 { width: 200px; height: 200px; background: #00A6FB; top: -60px;  right: -50px; }
     #boot-screen .b2 { width: 140px; height: 140px; background: #FFC0BF; bottom: -46px; left: -40px; }
     #boot-screen .b3 { width: 72px;  height: 72px;  background: #FDBD19; top: 22%;  left: 12%; }
@@ -99,8 +81,7 @@
     #boot-screen .b6 { width: 48px;  height: 48px;  background: #FDBD19; top: 44%;  right: 14%; }
     #boot-screen .b7 { width: 90px;  height: 90px;  background: #F79824; bottom: 16%; right: 22%; }
     #boot-screen .b8 { width: 60px;  height: 60px;  background: #00A6FB; bottom: 24%; left: 18%; }
-    /* The fade-out on dismissal is kept — it stops the splash cutting out
-       abruptly — but respect a reduced-motion preference. */
+    /* Respect reduced motion for the dismissal fade. */
     @media (prefers-reduced-motion: reduce) {
       #boot-screen { transition: none; }
     }
@@ -110,14 +91,10 @@
 
 <body>
   <!--
-    Shown until Angular has bootstrapped, then faded and removed by main.ts.
-    Deliberately a sibling of <app-root> rather than inside it: Angular wipes
-    app-root's contents the moment it boots, which is before Ionic has
-    painted, and would leave no chance to fade out.
-
-    The logo is inlined rather than referenced from assets/ because
-    ngsw-config.json treats /assets/** as a lazy asset group — it is not
-    prefetched, so a cold offline launch could otherwise render logo-less.
+    Removed by main.ts once the first route settles. Kept outside <app-root>
+    because Angular clears app-root on boot, before Ionic has painted.
+    The logo is inlined because ngsw-config.json lazy-loads /assets/**, so a
+    cold offline launch would have no logo.
   -->
   <div id="boot-screen" role="status" aria-label="Loading The Rock Pool Project">
     <span class="boot-bubble b1"></span>

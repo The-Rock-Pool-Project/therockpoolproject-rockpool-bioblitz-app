@@ -8,10 +8,8 @@ import { EventTabsPage } from './event-tabs.page';
 const redirectToLogin = () => redirectUnauthorizedTo(['/landing']);
 
 const isFake = environment.isFake;
-// Per-event team gating was lifted in May 2026 (commit f8671cc removed it
-// from /observations; the residual `teamGuard` short-circuited to true on
-// every other tab anyway). Tabs only need an auth check now — anyone
-// signed in can browse past events they didn't join.
+// Team gating was removed (commit f8671cc), so tabs only need an auth check
+// and signed-in users can browse events they didn't join.
 const tabGuards = isFake ? [] : [AuthGuard];
 const tabData = isFake ? {} : { authGuardPipe: redirectToLogin };
 

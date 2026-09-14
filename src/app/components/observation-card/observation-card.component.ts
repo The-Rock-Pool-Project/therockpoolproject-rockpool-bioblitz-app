@@ -28,7 +28,7 @@ export class ObservationCardComponent {
   /** Guards against a double tap kicking off two renders. */
   public isSharing = false;
 
-  /** Public iNat page for this record — the same URL a share links to. */
+  /** Public iNat page for this record, also used by shares. */
   get inatUrl(): string | null {
     return this.observation?.id ? inatObservationUrl(this.observation.id) : null;
   }
@@ -39,29 +39,20 @@ export class ObservationCardComponent {
   }
 
   /**
-   * Whether this record is the signed-in user's own.
-   *
-   * Deliberately not derived from `canShare`: that also depends on the
-   * `sharing.ownRecordsOnly` flag, so if sharing is ever widened to all
-   * records it would start calling everyone's records "yours".
+   * Whether this record is the signed-in user's own. Not derived from
+   * `canShare`, which also depends on the `sharing.ownRecordsOnly` flag.
    */
   get isOwnRecord(): boolean {
     return this.userService.isOwnObservation(this.observation?.userId);
   }
 
-  /**
-   * Share control shows only on the viewer's own records, and never in the
-   * guide or the verification queues where the card is doing another job.
-   */
+  /** Hidden in the guide and verification views. */
   get canShare(): boolean {
     if (this.isGuide || this.verify) return false;
     return this.shareService.canShareObservation(this.observation);
   }
 
-  /**
-   * The whole card is a link to iNaturalist, so the tap must be stopped dead
-   * here or sharing also navigates away.
-   */
+  /** The card is a link, so stop the event or sharing also navigates away. */
   public async share(ev: Event) {
     ev.preventDefault();
     ev.stopPropagation();
@@ -80,11 +71,8 @@ export class ObservationCardComponent {
   }
 
   /**
-   * Rarity points for this observation's taxon. Prefer the persisted
-   * `observation.score` (the value sync wrote, computed with the rank-aware
-   * parent walk for subspecies/variety/complex) so the card always matches
-   * the league-table number. Fall back to a live lookup only when the
-   * persisted value is missing (legacy obs docs).
+   * Rarity points. Prefers the persisted `observation.score` so the card
+   * matches the league table; live lookup is for legacy docs without one.
    */
   get score(): number {
     const persisted = this.observation?.score;

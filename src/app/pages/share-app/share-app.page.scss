@@ -15,8 +15,7 @@
         color: var(--rockpool-grey);
     }
 
-    // The quiet zone. QR readers need light margin around the pattern, so the
-    // card is white regardless of what sits behind it.
+    // Always white, as QR readers need a light quiet zone.
     &__card {
         background: #fff;
         border-radius: 20px;
@@ -28,8 +27,7 @@
         align-items: center;
     }
 
-    // Canvas is drawn at 640px and scaled down here, so it stays sharp on
-    // high-DPI screens.
+    // Canvas is drawn at 640px and scaled down here for high-DPI screens.
     &__qr {
         width: 100%;
         height: auto;

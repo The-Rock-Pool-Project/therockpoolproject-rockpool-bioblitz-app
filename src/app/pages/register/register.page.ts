@@ -83,7 +83,7 @@ export class RegisterPage implements OnInit {
       ]);
       if (result) this.applyPrefill(result);
     } catch {
-      // Silent fallback — registration must not be blocked by lookup errors.
+      // Ignore lookup errors so they never block registration.
     }
   }
 
@@ -112,9 +112,8 @@ export class RegisterPage implements OnInit {
       const uid = this.authService.getCurrentUserUid();
       if (!uid) throw new Error('You must be signed in to register.');
 
-      // userData was populated by the OAuth success page; ensure it's loaded
-      // AND matches the current auth uid. A stale cache from a previous
-      // account would otherwise be written into the members doc.
+      // Reload userData if missing or cached from another account, so a stale
+      // profile isn't written into the members doc.
       if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
       }

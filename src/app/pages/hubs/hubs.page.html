@@ -22,8 +22,7 @@
   </div>
 
   <ng-container *ngIf="!loading">
-    <!-- Distinct from the empty state below: this says the data could not be
-         read, not that there is nothing to show. -->
+    <!-- Load failure, kept separate from the empty state below. -->
     <div *ngIf="loadFailed" class="notice">
       <ion-icon name="cloud-offline-outline"></ion-icon>
       <p>Couldn’t load hub stats. Pull down to try again.</p>
@@ -37,7 +36,6 @@
     </div>
 
     <ng-container *ngIf="!loadFailed && rows.length">
-      <!-- Exactly one hero figure on the page. -->
       <div class="hero">
         <div class="hero__value">{{ totalObservations | number }}</div>
         <div class="hero__label">records{{ period === 'all' ? '' : ' in ' + period }}</div>
@@ -64,8 +62,7 @@
             mode="md"
           ></ion-searchbar>
 
-          <!-- Shows the icon of the view it switches TO, like a mail app's
-               density toggle. -->
+          <!-- Shows the icon of the view it switches to. -->
           <button
             type="button"
             class="view-toggle"
@@ -76,13 +73,9 @@
         </div>
       </div>
 
-      <!--
-        Compact view: one line per hub for scanning the whole ranking. Keeps
-        the gold rank disc so it reads as the same leaderboard as the cards.
-      -->
+      <!-- List view, one line per hub. -->
       <div class="hubs hubs--list" *ngIf="view === 'list'">
-        <!-- Column labels once, rather than "records" repeated on every line.
-             Hidden from screen readers, which get the unit per line instead. -->
+        <!-- Column labels. Hidden from screen readers, which get the unit on each line. -->
         <div class="hub-line hub-line--head" aria-hidden="true">
           <span class="hub-line__name">Hub</span>
           <span class="hub-line__figure">Records</span>
@@ -101,40 +94,14 @@
       </div>
 
       <!--
-        Cards, not a ranked table. This is a public page: the job is to let
-        someone find their hub and feel something about it, so each hub gets
-        one card carrying a name, a headline number and the creature it is
-        known for. The five-metric tile block and the five-row species table
-        that used to live behind an accordion were a report, and read like one.
-
-        The leader gets a larger, dark-ground feature card — the one place
-        Golden Shore is legible (7.55:1 on Midnight Tide, versus 2.16:1 on
-        white, measured 2026-09-10).
-      -->
-      <!--
-        Card per the Claude Design handoff (design_handoff_leaderboard_card,
-        "Tidal Blue"): solid brand blue, gold rank badge, records stat top
-        right, and the two creature lines in translucent panels.
-
-        DEVIATIONS, both deliberate:
-          - Species thumbnails are 44px, not the specified 26px. Asked for
-            directly, and 26px is small for a rock pool photo; 44 also
-            matches the rank badge, so the two circles rhyme.
-          - Body text uses the app's Chivo rather than the handoff's
-            Montserrat. Montserrat IS loaded (theme/variables.scss) but
-            nothing in the app uses it, and introducing a second body face on
-            one page is a bigger inconsistency than the spec intends.
-
-        KNOWN, deferred by agreement: small text on Tidal Blue does not meet
-        WCAG AA. Measured — "RECORDS" and the stats line at #D1F4FF are
-        3.55:1, the panel rows are 3.46:1, against 4.5 required. The name and
-        the big number pass only as large text. Dropping the ground to
-        #1B61D1 fixes all of it (5.72:1 / 4.54:1 / 4.93:1) and looks near
-        identical.
+        Cards per the Claude Design handoff (design_handoff_leaderboard_card,
+        "Tidal Blue"). Differs from the spec in using 44px thumbnails (spec
+        26px, on request) and Chivo body text (spec Montserrat).
+        Known issue: small text on Tidal Blue fails WCAG AA.
       -->
       <ul class="hubs" *ngIf="view === 'cards'">
         <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub">
-          <!-- Single decorative circle, bleeding off the top-right corner. -->
+          <!-- Decorative circle, bleeding off the top-right corner. -->
           <span class="hub__circle" aria-hidden="true"></span>
 
           <div class="hub__head">
@@ -195,12 +162,7 @@
         </li>
       </ul>
 
-      <!--
-        Still shown — hiding it would make partial totals look authoritative,
-        and hub leads notice a missing event before we do — but condensed to
-        one quiet line. The previous two-paragraph version read as an internal
-        caveat block on what is a public page.
-      -->
+      <!-- Shown so partial totals don't look complete. -->
       <p class="footnote" *ngIf="unattributedEvents || excludedEvents">
         <span *ngIf="unattributedEvents">
           {{ unattributedEvents | number }} events aren’t assigned to a hub yet.
@@ -212,20 +174,18 @@
     </ng-container>
 
     <!--
-      Admin-only rebuild. Visibility comes from AuthService.isAdmin() (an
-      admins/{iNatLogin} doc); rebuildHubStats re-checks server-side, so this
-      is convenience, not a security boundary. Deliberately outside the
-      "has rows" block: the empty state is precisely when it is needed.
+      Admin-only rebuild (AuthService.isAdmin(); rebuildHubStats re-checks
+      server-side). Outside the rows block because the empty state is when
+      it's most needed.
     -->
     <div class="admin-panel" *ngIf="isAdmin">
       <h3>Hub stats <span class="admin-panel__tag">admin</span></h3>
       <p class="admin-panel__note">
-        Attribution is partly inferred from event names, and from the home
-        hubs of the people who recorded. Run the dry run first and check the
-        console: the participant agreement rate says whether that last route
-        can be trusted, and anything still unattributed needs an
-        <code>aliases</code> entry on the hub or a manual
-        <code>eventHubs</code> override.
+        Attribution is partly inferred from event names and recorders’ home
+        hubs. Run Test first and check the participant agreement rate before
+        trusting home hubs. Anything unattributed needs an
+        <code>aliases</code> entry on the hub or an <code>eventHubs</code>
+        override.
       </p>
       <p class="admin-panel__summary" *ngIf="rebuildSummary">{{ rebuildSummary }}</p>
       <p class="admin-panel__note" *ngIf="participantCheck">{{ participantCheck }}</p>

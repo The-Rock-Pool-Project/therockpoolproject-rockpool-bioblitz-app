@@ -41,9 +41,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   private toastCtrl = inject(ToastController);
 
   // --- Admin sync panel -------------------------------------------------
-  // Only rendered for admins (admins/{iNatLogin} doc). The button is a
-  // convenience: forceEventSync re-checks admin status server-side, so
-  // nothing here is a security boundary.
+  // Only rendered for admins (admins/{iNatLogin} doc). forceEventSync
+  // re-checks admin status server-side.
   public isAdmin = false;
   public syncLastSyncAt?: Date;
   public syncStoredObs?: number;
@@ -57,9 +56,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public hasResults = false;
   public hasTeam = false;
   public team?: Team;
-  // Display names for team members, keyed by iNat login. Populated from the
-  // server-side `getEventAttendees` callable so we can show real first +
-  // last names instead of iNat handles. Misses fall back to the login.
+  // Team member display names, keyed by iNat login. Misses fall back to the
+  // login.
   public teamMemberNames = new Map<string, string>();
   public canLeaveTeam = false;
   public canJoin: boolean = true;
@@ -67,7 +65,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public start?: Date;
   public timerDisplay = '...';
 
-  // Children-count declared on join (Story 3.2 — funder head-count reporting).
+  // Children count declared on join (Story 3.2, funder head-count reporting).
   public childrenCount = 0;
 
   public rollingMessages: string[] = [
@@ -94,8 +92,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
       this.loadProfile(uid);
     }
 
-    // Fire-and-forget: the admin panel is supplementary, so a slow or failed
-    // lookup must not hold up the page for everyone else.
+    // Not awaited, so a slow admin lookup doesn't hold up the page.
     this.loadAdminSyncStatus();
     const email = this.authService.getCurrentUser()?.email ?? null;
     if (email && this.event?.slug) {
@@ -112,13 +109,9 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     if (startTime && endTime) {
       this.hasResults = startTime < now;
-      // Join stays open through whichever window is later: the live/iNat-d2
-      // end (endTime) or the admin-declared review window (obsEndTime =
-      // verifyEndsAt, else startTime + 4 days midnight fallback). The
-      // earlier `obsEndTime ?? endTime` collapsed to obsEndTime whenever
-      // it existed, so an event whose owner extended iNat's d2 (endTime
-      // future) could still be gated by a past start+4d fallback — hiding
-      // the join button while the timer was still counting down.
+      // Join stays open until the later of endTime (iNat d2) and obsEndTime
+      // (verifyEndsAt, else start + 4 days). `obsEndTime ?? endTime` hid the
+      // join button when an owner extended d2 past that fallback.
       const joinCutoff = new Date(Math.max(
         endTime.getTime(),
         obsEndTime?.getTime() ?? 0,
@@ -140,10 +133,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
           this.team = team || undefined;
           this.hasTeam = !!team;
           if (team?.members?.length && this.event?.slug) {
-            // Optimistic: assume the user can leave until stats prove
-            // otherwise. Avoids flicker between rapid team emissions (e.g.
-            // pending-write then server-confirm) that would otherwise hide
-            // the button until the stats listener catches up.
+            // Assume the user can leave until stats say otherwise, so the
+            // button doesn't flicker between rapid team emissions.
             this.canLeaveTeam = true;
             return this.statsService.getStatsForUserIds(team.members, this.event.slug);
           }
@@ -155,16 +146,12 @@ export class EventInfoPage implements OnInit, OnDestroy {
       )
       .subscribe((stats) => {
         const myStats = stats.find((s) => s.userId === uid);
-        // Allow leave when user has no recorded observations. Treat missing
-        // stats as zero (e.g. just-joined team before userStats listener has
-        // emitted) so the button shows immediately.
+        // Allow leaving with no recorded observations. Missing stats count as
+        // zero so the button shows straight after joining.
         this.canLeaveTeam = (myStats?.observationCount ?? 0) === 0;
 
-        // Map iNat login → iNat display name (the `user.name` field from
-        // the iNat profile, captured at sync time). Skip empties so the
-        // template's fallback to the login fires for users who haven't
-        // recorded yet (no userName populated) or who never set a name on
-        // iNat at all.
+        // iNat login → display name (`user.name`, captured at sync). Empty
+        // names are skipped so the template falls back to the login.
         const names = new Map<string, string>();
         for (const s of stats) {
           if (s.userId && s.userName) names.set(s.userId, s.userName);
@@ -193,7 +180,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
     return format(eventStart, 'HH:mm, do MMMM yyyy');
   }
 
-  /** Game start as a wall-clock time only — no date / year. e.g. "10:00". */
+  /** Game start as a time only, e.g. "10:00". */
   formatGameStart(): string {
     const start = this.eventService.startTime;
     if (!start) return '';
@@ -201,9 +188,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   /**
-   * Game duration as a short human-readable span ("90 mins", "1 hr 30 mins").
-   * Derived from the difference between game start and end so we never
-   * surface the explicit end time on the UI (per client request).
+   * Game duration as a short span ("90 mins", "1 hr 30 mins"). The end time
+   * itself isn't shown, at the client's request.
    */
   formatGameDuration(): string {
     const start = this.eventService.startTime;
@@ -247,12 +233,12 @@ export class EventInfoPage implements OnInit, OnDestroy {
       `${mins} mins`;
   }
 
-  /** Fetches the participant's iNaturalist profile for the welcome message. */
-  /** Public helper used by the template to resolve a member's display name. */
+  /** Resolves a member's display name for the template. */
   public memberDisplayName(login: string): string {
     return this.teamMemberNames.get(login) ?? login;
   }
 
+  /** Fetches the participant's iNaturalist profile for the welcome message. */
   private async loadProfile(uid: string): Promise<void> {
     try {
       if (!this.userService.userData) {
@@ -261,9 +247,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
       const token = this.userService.userData?.auth_token;
       if (!token) return;
       const inatUser = await this.inatAuthService.getiNatDetails(token);
-      // Prefer the real name the user set on iNat (`name` field); fall back
-      // to their `login` handle when they haven't filled it in. Matches the
-      // same convention used on observation cards + leaderboard rows.
+      // Prefer the iNat `name`, falling back to `login`, as on observation
+      // cards and leaderboard rows.
       const realName = typeof inatUser?.['name'] === 'string' && (inatUser['name'] as string).length > 0
         ? (inatUser['name'] as string)
         : null;
@@ -280,9 +265,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   }
 
   /**
-   * Tap on "Join the game" — open a dialog asking how many children the
-   * participant is bringing, then proceed to join. The dialog stays open
-   * until a valid 0-20 value is entered.
+   * "Join the game": ask how many children are coming, then join. The dialog
+   * stays open until a valid 0-20 value is entered.
    */
   async promptChildrenCount(): Promise<void> {
     if (this.isJoiningGame) return;
@@ -330,11 +314,10 @@ export class EventInfoPage implements OnInit, OnDestroy {
       const uid = this.authService.getCurrentUserUid();
       if (!uid) throw new Error('You must be logged in to join a game.');
 
-      // Refetch when cache is empty OR when the cached uid doesn't match
-      // the current auth uid (multi-account switch). Reading the stale
-      // userData feeds the previous user's email / inat_user_id into
-      // addToEvent, which then trips the Firestore rule
-      // `appendedExactly(..., userDataDoc().email)` and denies the write.
+      // Refetch if the cache is empty or belongs to another uid (account
+      // switch). Stale userData sends the previous user's email to
+      // addToEvent, and the rule `appendedExactly(..., userDataDoc().email)`
+      // denies the write.
       if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
       }
@@ -444,11 +427,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
     this.isAdmin = await this.authService.isAdmin();
     if (!this.isAdmin) return;
 
-    // Status is loaded separately and its failure is NOT allowed to hide the
-    // panel. Previously one catch covered both, so a denied status read looked
-    // identical to "you are not an admin" — the panel simply vanished with no
-    // way to tell which had happened. Forcing a sync does not depend on the
-    // readout, so the button stays usable either way.
+    // A status failure must not hide the panel, or a denied read looks the
+    // same as not being an admin. Force sync works without the readout.
     try {
       await this.refreshSyncStatus();
     } catch (err) {
@@ -457,7 +437,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Last sync time + how many observations we actually hold for this event. */
+  /** Last sync time and number of stored observations for this event. */
   private async refreshSyncStatus(): Promise<void> {
     const slug = this.event?.slug;
     if (!slug) return;
@@ -466,8 +446,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
     const lastSyncAt = stateSnap.data()?.['lastSyncAt'];
     this.syncLastSyncAt = lastSyncAt?.toDate ? lastSyncAt.toDate() : undefined;
 
-    // Count rather than fetch — an event can hold hundreds of observations and
-    // we only want the number.
+    // Count only; an event can hold hundreds of observations.
     const countSnap = await getCountFromServer(
       query(collection(this.firestore, 'observations'), where('eventId', '==', slug)),
     );
@@ -477,9 +456,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
   /**
    * Force a full re-sync of this event.
    *
-   * The scheduler abandons past events once they are more than five days old
-   * and have been fully synced once, so late uploads and late team joins
-   * strand observations with no way back. This is the way back.
+   * The scheduler stops syncing events over five days old that have had a
+   * full sync, so late uploads and team joins are only picked up this way.
    */
   public async forceSync(): Promise<void> {
     const slug = this.event?.slug;
@@ -505,7 +483,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
       );
     } catch (err) {
       console.error('[event-info] forceEventSync failed', err);
-      await this.showSyncToast('Sync failed — see console for details');
+      await this.showSyncToast('Sync failed. See console for details.');
     } finally {
       this.syncRunning = false;
     }

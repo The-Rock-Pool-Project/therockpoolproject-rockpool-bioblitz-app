@@ -88,9 +88,8 @@ export class EventService {
   }
 
   public get endTime(): Date | undefined {
-    // Prefer the admin-declared live end. iNat's d2 spans the whole
-    // observation window (live event + verification days), so it is only a
-    // fallback. Last resort: a fixed 90-minute window from the start.
+    // Prefer the admin-declared live end. iNat's d2 includes the verification
+    // days, so it's a fallback, then 90 minutes from the start.
     if (this.currentEvent?.liveEndsAt) {
       return new Date(this.currentEvent.liveEndsAt);
     }
@@ -125,9 +124,7 @@ export class EventService {
   ) {
     const ref = doc(this.firestore, `events/${event.slug}`);
 
-    // Membership append and the participants entry are written in a single
-    // transaction so there is never a partial-write state (e.g. member added
-    // but children count missing).
+    // One transaction so membership and the participants entry never diverge.
     const alreadyMember = await runTransaction(this.firestore, async (tx) => {
       const snap = await tx.get(ref);
       const participant = {
@@ -137,20 +134,15 @@ export class EventService {
       };
 
       if (snap.exists()) {
-        // firestore.rules require BOTH `members` and `inatIds` to grow by
-        // exactly one. If either arrayUnion collapses to a no-op the write
-        // is denied. Skip when EITHER identifier is already present — the
-        // remaining half is data drift (typically an iNat-side email change
-        // after a prior join) and needs an out-of-band repair, not another
-        // rejected write from the client.
+        // Rules require both `members` and `inatIds` to grow by exactly one,
+        // so skip if either is already present. A half match is data drift
+        // (e.g. an iNat email change) and needs a manual fix.
         const data = snap.data() as FbEvent;
         const emailKnown = data.members?.includes(userData.email);
         const inatKnown = data.inatIds?.includes(userData.inat_user_id);
         if (emailKnown || inatKnown) return true;
-        // `date` is intentionally omitted: firestore.rules enforces
-        // `unchanged('date')` and existing Webflow-era docs may carry a date
-        // string that differs from the iNat-derived `startsAt` for the same
-        // event. The doc keeps its original date; we only append membership.
+        // No `date`: rules enforce `unchanged('date')` and older Webflow docs
+        // may hold a date that differs from `startsAt`.
         tx.update(ref, {
           members: arrayUnion(userData.email),
           inatIds: arrayUnion(userData.inat_user_id),
@@ -169,10 +161,8 @@ export class EventService {
 
     if (alreadyMember) return;
 
-    // Only fire the "welcome to the event" MailerLite automation if the live
-    // event hasn't finished yet. Team joins are allowed through the whole
-    // verification window (see event-info.page.ts canJoin), but a
-    // confirmation email delivered days after the event ran reads as noise.
+    // Joins stay open through verification (see canJoin in event-info.page.ts),
+    // but only send the MailerLite welcome email before the live event ends.
     const eventEnd = this.endTime;
     if (!eventEnd || new Date() <= eventEnd) {
       this.fireJoinConfirmation(event).catch((err) =>
@@ -239,8 +229,7 @@ export class EventService {
     this.memberSub = docData(doc(this.firestore, `events/${eventId}`))
       .subscribe((event: any) => {
         if (event) {
-          // `members` can be absent on an events/{slug} doc (e.g. created by
-          // a non-membership writer), so guard before calling `.some`.
+          // `members` can be missing on an events/{slug} doc.
           const member = (event as FbEvent).members?.some((m) => m == email) ?? false;
           this.isMember.next(member);
         } else {

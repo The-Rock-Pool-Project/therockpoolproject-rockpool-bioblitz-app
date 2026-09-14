@@ -1,12 +1,8 @@
 .pwa-banner {
   position: fixed;
-  // index.html sets `viewport-fit=cover`, which extends the page behind the
-  // notch and the home indicator. Opting into that obliges us to inset by the
-  // safe area — without it this banner sat UNDER the home indicator and under
-  // Safari's bottom toolbar on iPhone, and the buttons (bottom-right, the
-  // worst spot) could not be tapped at all. That is the "can't click install"
-  // report. Insets are applied on all four sides so landscape notches are
-  // handled too.
+  // `viewport-fit=cover` (index.html) extends the page under the notch and
+  // home indicator. Without safe-area insets the buttons can't be tapped on
+  // iPhone.
   left: calc(12px + env(safe-area-inset-left, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));

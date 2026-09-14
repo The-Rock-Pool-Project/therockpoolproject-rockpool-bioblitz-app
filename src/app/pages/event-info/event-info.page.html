@@ -126,7 +126,7 @@
       <div class="registered-block">
         <p class="registered-block__heading">You're registered! 🎉</p>
         <p>You're all set for this event.</p>
-        <p>Before taking part, you can either create a team or join an existing one. You can sort this out now or when you arrive at the event.</p>
+        <p>Before taking part, create or join a team. You can do this now or when you arrive.</p>
       </div>
 
       <ion-button
@@ -140,15 +140,11 @@
     </ng-container>
   </ng-template>
 
-  <!--
-    Admin-only sync panel. Visibility is decided by AuthService.isAdmin()
-    (an admins/{iNatLogin} doc); the forceEventSync callable re-checks that
-    server-side, so this is convenience, not a security boundary.
-  -->
+  <!-- Admin-only sync panel. forceEventSync re-checks admin status server-side. -->
   <div class="admin-sync" *ngIf="isAdmin">
     <h3 class="subheading">Event sync <span class="admin-sync__tag">admin</span></h3>
     <p class="admin-sync__row" *ngIf="syncStatusError">
-      <span>Sync status unavailable — see console</span>
+      <span>Sync status unavailable. See console.</span>
     </p>
     <ng-container *ngIf="!syncStatusError">
       <p class="admin-sync__row">

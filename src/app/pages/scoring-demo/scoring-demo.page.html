@@ -11,11 +11,10 @@
   <section class="intro">
     <h2>Scoring Engine Sign-Off</h2>
     <p>
-      This page runs the production <code>scoreObservations()</code> engine against
-      fixed scenarios from the scoring specification and R reference. Every
-      scenario below is computed live — no mocks, no stored results. Once the
-      client confirms the outputs match expected, this engine + dataset version
-      is tagged for release.
+      Runs the production <code>scoreObservations()</code> engine against fixed
+      scenarios from the scoring specification and R reference. All results are
+      computed live. Once the client confirms the outputs, this engine and
+      dataset version is tagged for release.
     </p>
     <ion-button routerLink="manual" color="primary" fill="outline">
       Open manual builder
@@ -40,9 +39,9 @@
     <h3>Preset scenarios</h3>
     <p class="muted">
       Each preset uses real iNaturalist taxa and live points from
-      <code>rarity_scores2.1</code>. Parent "crab" observations are the species'
-      genus (derived from iNat ancestry), which is what a participant would
-      record when they know it's a crab but can't ID the species.
+      <code>rarity_scores2.1</code>. Parent "crab" observations use the species'
+      genus (from iNat ancestry), as a participant would record a crab they
+      can't identify.
     </p>
 
     <div *ngIf="presetMissing.length > 0" class="fail">
@@ -130,7 +129,7 @@
         <h5>Prune trace</h5>
         <ul>
           <li *ngFor="let p of pr.result.perTeam.get('team1')?.pruned || []">
-            <code>{{ p.obsId }}</code> ({{ p.branch }}) — {{ describeReason(p.reason) }}
+            <code>{{ p.obsId }}</code> ({{ p.branch }}): {{ describeReason(p.reason) }}
           </li>
           <li *ngIf="!(pr.result.perTeam.get('team1')?.pruned?.length)" class="muted">No observations pruned.</li>
         </ul>

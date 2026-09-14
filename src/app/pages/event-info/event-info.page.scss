@@ -1,6 +1,5 @@
-// Header now lives inside ion-content so it scrolls with the rest of the
-// page. Pad the top by the iOS safe-area inset so the toolbar sits clear
-// of the status bar / notch; falls back to 0 elsewhere.
+// Header sits inside ion-content so it scrolls with the page. The safe-area
+// padding keeps the toolbar clear of the iOS status bar / notch.
 :host ::ng-deep .scroll-header {
     padding-top: calc(10px + env(safe-area-inset-top, 0px));
 }
@@ -23,11 +22,9 @@
 
 .event-description {
     margin: 0 0 20px;
-    // iNat returns the project description as plain text with `\n\n`
-    // separating paragraphs. `pre-wrap` preserves those line breaks visually
-    // without needing to munge the content. Any HTML iNat does emit (rare
-    // — admins occasionally paste rich markup) still renders through the
-    // `[innerHTML]` binding on the template.
+    // iNat descriptions are plain text with `\n\n` between paragraphs, so
+    // pre-wrap keeps the breaks. Occasional pasted HTML still renders via
+    // `[innerHTML]`.
     white-space: pre-wrap;
 }
 
@@ -283,8 +280,7 @@
     .bubble { animation: none; }
 }
 
-// Admin-only sync panel. Visually set apart from participant content so it
-// reads as an operational tool rather than part of the event page.
+// Admin-only sync panel, styled apart from participant content.
 .admin-sync {
     margin-top: 28px;
     padding: 16px;

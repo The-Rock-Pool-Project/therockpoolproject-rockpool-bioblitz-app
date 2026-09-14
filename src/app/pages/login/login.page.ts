@@ -39,7 +39,7 @@ export class LoginPage {
       this.router.navigate(['/home']);
     }).catch((err) => {
       loader.dismiss();
-      this.loginError = 'There was an issue logging you in with those details.  Please try again. ' + err.message;
+      this.loginError = 'Could not log you in with those details. Please try again. ' + err.message;
     })
   }
 }

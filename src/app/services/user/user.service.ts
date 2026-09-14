@@ -27,12 +27,8 @@ export class UserService {
   constructor() {
     this.authService.loggedIn.subscribe((status) => {
       if (!status) {
-        // Multi-account switch bug: without clearing, the next signed-in
-        // user reads the previous user's cached data (email / inat id /
-        // tokens) until the async getDetails below resolves. Downstream
-        // writes then carry the wrong inat_user_id and trip Firestore
-        // rule checks such as `inatUsers[0] == userDataDoc().inat_user_id`
-        // during team create.
+        // Clear on sign-out, or the next account briefly sees this user's
+        // data and writes the wrong inat_user_id (fails rules on team create).
         this._userData = null;
         this._userId = '';
         this._loginLookup = null;
@@ -41,11 +37,8 @@ export class UserService {
       }
       this._userId = this.authService.getCurrentUserUid();
       if (!this._userId) return;
-      // Fire-and-forget the cache warm. Swallow rejections so a
-      // transient permission-denied (token mid-refresh, deleted account,
-      // etc.) doesn't bubble out as an unhandled rejection and trip the
-      // global Sentry error handler. We still emit a Sentry breadcrumb
-      // so the diagnostic signal is preserved on any captured event.
+      // Fire-and-forget. Catch so a transient permission-denied doesn't
+      // reach the global Sentry handler as an unhandled rejection.
       this.getDetails(this._userId).catch((err) => {
         const code = (err as { code?: string })?.code ?? 'unknown';
         Sentry.addBreadcrumb({
@@ -72,8 +65,7 @@ export class UserService {
       inat_user_id: inatId,
       email: email
     }
-    // Only write `login` when we actually have one — an undefined value is
-    // rejected by Firestore, and the field is optional by design.
+    // Firestore rejects undefined values.
     if (login) data.login = login;
     return setDoc(doc(this.firestore, 'userData', userId), data);
   }
@@ -112,24 +104,16 @@ export class UserService {
   }
 
   /**
-   * The signed-in user's iNat login handle, or null if not yet resolved.
-   * Synchronous so templates can gate on it without awaiting — observation
-   * cards use it to decide whether a record is the viewer's own, and a list
-   * of cards must not fire a request per row.
+   * The signed-in user's iNat login, or null if not yet resolved. Synchronous
+   * so observation lists don't fire a request per row.
    */
   public get inatLogin(): string | null {
     return this._userData?.login ?? null;
   }
 
   /**
-   * Whether a record was made by the signed-in user.
-   *
-   * Observations key their recorder by iNat login, so this compares against
-   * the cached `login`. Case-insensitive: iNat treats logins that way, and a
-   * mismatch here would wrongly attribute someone's record.
-   *
-   * False until the login has resolved, so callers show the neutral state
-   * rather than briefly claiming someone else's record as yours.
+   * Whether a record was made by the signed-in user. Compares iNat logins
+   * case-insensitively, as iNat does. False until the login has resolved.
    */
   public isOwnObservation(recorderLogin: string | null | undefined): boolean {
     const login = this.inatLogin;
@@ -138,12 +122,9 @@ export class UserService {
   }
 
   /**
-   * Resolve the iNat login for user docs created before it was stored, then
-   * persist it so the lookup happens at most once per user. New sign-ins get
-   * the login from `setTokens` and never reach the network here.
-   *
-   * Concurrent callers share one in-flight request — several observation
-   * lists rendering at once must not each hit iNaturalist.
+   * Resolve and persist the iNat login for user docs created before it was
+   * stored (new sign-ins get it from `setTokens`). Concurrent callers share
+   * one in-flight request.
    */
   public ensureInatLogin(): Promise<string | null> {
     if (this._userData?.login) return Promise.resolve(this._userData.login);
@@ -158,8 +139,7 @@ export class UserService {
         const login = details?.login ?? null;
         if (!login) return null;
         if (this._userData) this._userData.login = login;
-        // Best-effort persist. A failure here only costs one extra lookup
-        // next session, so it must not break sharing for this one.
+        // Best-effort. A failure only costs another lookup next session.
         await this.setDetails({ login }, uid).catch((err) => {
           console.warn('[UserService] could not persist iNat login', err);
         });
@@ -198,10 +178,8 @@ export class UserService {
       throw err;
     }
 
-    // firestore.rules disallow update on userStats. Only write if the doc
-    // doesn't exist; a stale doc (e.g. from a prior team join that wasn't
-    // cleaned up) would otherwise trigger a permissions error and hang the
-    // join flow.
+    // Rules disallow updates on userStats, so only create. Writing over a
+    // stale doc would fail permissions and hang the join flow.
     const statsRef = doc(this.firestore, 'userStats', `${event}_${userId}`);
     const statsSnap = await getDoc(statsRef);
     if (!statsSnap.exists()) {

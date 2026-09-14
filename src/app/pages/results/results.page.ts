@@ -23,10 +23,8 @@ export class ResultsPage implements OnInit, OnDestroy {
   private eventService = inject(EventService);
 
   /**
-   * Whether the event ended before now. Drives the empty-state copy on the
-   * Teams / Bioblitzers leaderboards — historic events that ran on the
-   * previous Rock Pool Project app never had their team data imported, so
-   * the "scores will appear soon" copy is misleading for them.
+   * True if the event has ended. Historic events ran on the old app and have
+   * no imported team data, so they get different empty-state copy.
    */
   get isHistoric(): boolean {
     const end = this.eventService.endTime;
@@ -78,10 +76,8 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.statsService.getTeamStats(this.event.slug)
       .pipe(takeUntil(this.destroy$))
       .subscribe(async (data) => {
-        // Re-fetch teams when stats reference any teamId we don't know about
-        // yet. `this.teams` is loaded once in ngOnInit, so a team created
-        // after the page mounted would otherwise look like an orphan and get
-        // dropped below.
+        // `this.teams` loads once, so re-fetch if stats reference a newer team.
+        // Otherwise it gets dropped as an orphan below.
         if (this.event?.slug) {
           const unknown = data.some(s => !this.teams.find(t => t.id === s.teamId));
           if (unknown) {
@@ -89,10 +85,9 @@ export class ResultsPage implements OnInit, OnDestroy {
           }
         }
 
-        // Drop orphan teamStats whose team doc has been deleted — they would
-        // otherwise show as "Unknown Team" rows. Then dedupe to keep the
-        // highest-scoring entry per teamId, in case addTeam was attempted
-        // more than once and left duplicate teamStats with the same teamId.
+        // Skip teamStats whose team doc was deleted (they'd show as "Unknown Team").
+        // Keep the highest-scoring entry per teamId, as a retried addTeam can
+        // leave duplicates.
         const byTeam = new Map<string, TeamStats>();
         for (const stat of data) {
           const team = this.teams.find(t => t.id === stat.teamId);
@@ -136,9 +131,7 @@ export class ResultsPage implements OnInit, OnDestroy {
     this.attendeesError = null;
     try {
       const result = await this.eventService.getEventAttendees(this.event.slug);
-      // Group attendees by team alphabetically, then by display name within
-      // each team. Teamless attendees ("No team" / null teamName) go to the
-      // bottom so the named teams read cleanly at the top.
+      // Sort by team, then display name. Teamless attendees go last.
       const nameCompare = (a: string, b: string) =>
         a.localeCompare(b, undefined, { sensitivity: 'base' });
       this.attendees = [...result.attendees].sort((a, b) => {
@@ -160,10 +153,9 @@ export class ResultsPage implements OnInit, OnDestroy {
     }
   }
 
-  // Competition ranking (1,1,3): rows with identical actualScore +
-  // potentialScore share a rank and the next non-tied row skips ahead. A row
-  // is marked `joint: true` when it shares its rank with the row above or
-  // below, so the UI can suffix it with "(joint)".
+  // Competition ranking (1,1,3): rows with equal actualScore and potentialScore
+  // share a rank. `joint` is set when a row ties with a neighbour so the UI can
+  // show "(joint)".
   private attachRanks<T extends { actualScore: number; potentialScore: number }>(
     items: T[],
   ): Ranked<T>[] {

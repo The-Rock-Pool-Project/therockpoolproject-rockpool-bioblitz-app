@@ -2,19 +2,11 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 /**
- * Convert HTTP(S) URLs in plain text to clickable anchor tags. Used for iNat
- * project descriptions which arrive as plain text from the iNat API — the
- * R-Shiny reference app does the same via its `linkify_desc` helper.
+ * Convert URLs in plain text (iNat project descriptions) to anchor tags.
  *
- * Behaviour:
- *   - Escapes HTML entities so untrusted input can't inject markup.
- *   - Replaces every `https?://...` and `www....` run with an anchor tag,
- *     `target="_blank" rel="noopener noreferrer"`.
- *   - Trims a single trailing punctuation char (`.`, `,`, `)`, `]`, `;`, `:`)
- *     from the URL so prose like `"foo: https://example.com."` produces a
- *     clean link.
- *   - Returns a `SafeHtml` so the consuming template's `[innerHTML]` binding
- *     doesn't sanitise the tags back to text.
+ * Input is HTML-escaped first so it can't inject markup. Trailing punctuation
+ * is kept outside the link. Returns `SafeHtml` so `[innerHTML]` doesn't
+ * sanitise the tags back to text.
  */
 @Pipe({
   name: 'linkify',

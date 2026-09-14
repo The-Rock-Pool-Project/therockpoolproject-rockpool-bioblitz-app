@@ -8,16 +8,12 @@
     p {
         font-size: 0.8em;
         margin: 0;
-        // Logo block keeps its own white background, so the "Powered by"
-        // caption needs an explicit dark colour or it inherits the page
-        // text-colour (which goes pale in dark mode and reads as faint).
+        // The logo card stays white in dark mode, so the caption needs a dark colour.
         color: var(--ion-color-dark);
     }
 }
 
-// Permanent white card behind both logos so dark-mode users still see them
-// against a light backdrop — the brand marks are dark-on-transparent and
-// vanish on a dark page background otherwise.
+// Always white, as the dark-on-transparent logos vanish on a dark background.
 .logo-card {
     background: #ffffff;
     border-radius: 16px;

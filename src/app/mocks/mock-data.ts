@@ -21,7 +21,7 @@ export const MOCK_EVENT: AppEvent = {
   title: 'Lyme Regis Rockpool BioBlitz',
   location: 'Lyme Regis',
   inatProjectId: '220230',
-  description: '<p>Join us for a rockpool BioBlitz at Lyme Regis! Work with your team to discover and record as many marine species as you can.</p><p>No experience needed — bring suitable footwear and a sense of adventure. <strong>Happy rock pooling!</strong></p>',
+  description: '<p>Join us for a rockpool BioBlitz at Lyme Regis! Work with your team to discover and record as many marine species as you can.</p><p>No experience needed. Bring suitable footwear and a sense of adventure. <strong>Happy rock pooling!</strong></p>',
   startsAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
   endsAt: new Date(Date.now() + 80 * 60 * 1000).toISOString(),
   isBioblitz: true,
@@ -198,30 +198,17 @@ export const MOCK_CREATURE_STATS: CreatureStats[] = [
 // ---------------------------------------------------------------------------
 
 /**
- * Fixture for the hubs page under `environment.isFake`.
+ * Hubs page fixture for `environment.isFake`, shaped to stress the layout:
  *
- * Deliberately shaped to exercise the cases that break the layout, so the
- * design can be judged locally rather than only against a populated
- * Firestore:
+ *   - "Lee-on-the-Solent Big Rock Pool Challenge Hub" wraps at 375px.
+ *   - Firestone Bay (37 records vs 4,820) tests the bar's 2% minimum width.
+ *   - Rankings change by year, so the period filter reorders the list.
+ *   - Mount Batten and Firestone Bay have no 2024 data.
+ *   - Both footnotes appear (unattributed and excluded events).
  *
- *   - "Lee-on-the-Solent Big Rock Pool Challenge Hub" is the real iNat place
- *     name and wraps to two lines at 375px — the value column must still align.
- *   - Firestone Bay has 37 records against a leader on 4,820, which lands
- *     under the bar's 2% minimum width; without the floor it renders as
- *     nothing at all.
- *   - The ranking CHANGES by year (Ovingdean leads 2025, Castle Beach
- *     all-time), so the period filter visibly does something.
- *   - Mount Batten and Firestone Bay have no 2024, so they drop out of that
- *     period entirely rather than showing as empty rows.
- *   - One species has an empty commonName, exercising the "Unnamed taxon"
- *     fallback.
- *   - Both footnote lines appear: unattributed events AND excluded ones.
- *
- * NOTE the species figures do NOT sum across years, and that is correct, not
- * a mistake in the fixture. A species recorded in 2025 and again in 2026 is
- * one species for the hub, so the all-time figure is a distinct-taxa union
- * and is always LESS than the sum of the yearly counts. Anyone "fixing" these
- * numbers to add up would be encoding the exact bug the rollup avoids.
+ * Species figures intentionally don't sum across years: all-time is a
+ * distinct-taxa union, so it is always less than the yearly total. Don't
+ * "fix" them to add up.
  */
 
 /** Whole-corpus figures, repeated on every hub doc by the rebuild. */
@@ -229,14 +216,11 @@ const MOCK_UNATTRIBUTED_EVENTS = 39;
 const MOCK_EXCLUDED_EVENTS = 8;
 
 /**
- * Real iNat taxon ids and photo URLs, fetched 2026-09-11, so the mock cards
- * show actual rock pool species rather than placeholder blocks. `square` is
- * what the real pipeline stores; the page upsizes to `small` at render.
+ * Real iNat taxon ids and photo URLs (fetched 2026-09-11). `square` matches
+ * what the pipeline stores; the page upsizes to `small`.
  *
- * Candy Stripe Flatworm and Hermit Crab sit on static.inaturalist.org — the
- * all-rights-reserved host that sends no CORS header. That matters for the
- * share canvas, NOT here: an <img> tag needs no CORS, only canvas readback
- * does. Both are in the fixture deliberately so that stays visibly true.
+ * Candy Stripe Flatworm uses static.inaturalist.org, which sends no CORS
+ * header. That only affects canvas readback, so <img> tags still work.
  */
 const MOCK_SPECIES: Record<string, { id: number; photo: string | null }> = {
   'Snakelocks Anemone': { id: 118895, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/21918473/square.jpeg' },
@@ -252,7 +236,7 @@ const MOCK_SPECIES: Record<string, { id: number; photo: string | null }> = {
   'Sea Hare': { id: 775804, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/60594657/square.jpg' },
   'Butterfish': { id: 1303739, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/29909093/square.jpg' },
   'Common Limpet': { id: 125343, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/3237245/square.JPG' },
-  // Deliberately photoless, to exercise the dot/sparkle fallback on a card.
+  // No photo, to test the card's fallback.
   'Hermit Crab': { id: 47398, photo: null },
   'Velvet Swimming Crab': { id: 210219, photo: 'https://inaturalist-open-data.s3.amazonaws.com/photos/179506331/square.jpg' },
 };
@@ -274,9 +258,7 @@ interface MockHubSeed {
   byYear: Record<string, MockPeriod>;
 }
 
-// Rarity scores are per-observation, as in the real scoring dataset: the
-// everyday rock pool residents score 1-2, the finds people tell each other
-// about score 9-15.
+// Per-observation rarity scores: common species 1-2, rare finds 9-15.
 const MOCK_HUB_SEEDS: MockHubSeed[] = [
   {
     hubId: 'castle-beach',
@@ -289,7 +271,7 @@ const MOCK_HUB_SEEDS: MockHubSeed[] = [
     },
   },
   {
-    // The real iNat place name. Long on purpose — this is the wrap test.
+    // Real iNat place name, used as the wrap test.
     hubId: 'lee-on-the-solent',
     hubName: 'Lee-on-the-Solent Big Rock Pool Challenge Hub',
     all: { figures: [24, 3110, 268, 96, 15220], top: ['Shore Crab', 166], rarest: ['Spiny Starfish', 12] },
@@ -302,8 +284,7 @@ const MOCK_HUB_SEEDS: MockHubSeed[] = [
   {
     hubId: 'ovingdean',
     hubName: 'Ovingdean',
-    // Leads 2025 despite sitting third all-time, so switching period visibly
-    // reorders the cards.
+    // Leads 2025 but third all-time, so switching period reorders the cards.
     all: { figures: [22, 2740, 241, 88, 13980], top: ['Beadlet Anemone', 201], rarest: ['Candy Stripe Flatworm', 13] },
     byYear: {
       '2026': { figures: [10, 840, 158, 39, 4180], top: ['Beadlet Anemone', 64], rarest: ['Candy Stripe Flatworm', 13] },
@@ -361,7 +342,7 @@ const MOCK_HUB_SEEDS: MockHubSeed[] = [
     },
   },
   {
-    // No 2024 — drops out of that period entirely.
+    // No 2024 data, so absent from that period.
     hubId: 'mount-batten',
     hubName: 'Mount Batten',
     all: { figures: [11, 410, 96, 28, 2610], top: ['Beadlet Anemone', 41], rarest: ['Montagu\'s Blenny', 9] },
@@ -371,9 +352,7 @@ const MOCK_HUB_SEEDS: MockHubSeed[] = [
     },
   },
   {
-    // The smallest hub, and the only one whose rarest find is an everyday
-    // species — a hub with 37 records has not turned up anything unusual, and
-    // the card should say so plainly rather than dressing it up.
+    // Smallest hub, with an everyday species as its rarest find.
     hubId: 'firestone-bay',
     hubName: 'Firestone Bay',
     all: { figures: [2, 37, 18, 6, 240], top: ['Shore Crab', 9], rarest: ['Hermit Crab', 3] },

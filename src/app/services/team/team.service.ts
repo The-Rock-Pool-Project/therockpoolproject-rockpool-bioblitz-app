@@ -29,9 +29,8 @@ export class TeamService {
 
   constructor() { }
 
-  // Team docs are keyed by `${eventId}_${code}` so the 4-digit join code can
-  // collide across events without the second event silently overwriting the
-  // first event's team doc. All read/write paths build the id through here.
+  // Keyed by `${eventId}_${code}` because 4-digit join codes can repeat across
+  // events. Always build the id through here.
   private teamDocId(eventId: string, code: string): string {
     return `teams/${eventId}_${code}`;
   }
@@ -75,9 +74,8 @@ export class TeamService {
 
   public async addUserToTeam(uid: string, inatId: number, code: string, eventId: string) {
     const teamDoc = doc(this.firestore, this.teamDocId(eventId, code));
-    // Pre-flight: arrayUnion is a no-op if the value already exists, but the
-    // firestore.rules require an exact append (size +1). Skip the write when
-    // the user is already a member so we don't trip a permissions error.
+    // Rules require members to grow by exactly one, so a no-op arrayUnion for
+    // an existing member would be denied.
     const snap = await getDoc(teamDoc);
     if (snap.exists()) {
       const data: any = snap.data();
@@ -108,8 +106,7 @@ export class TeamService {
         this.teamSub = docData(doc(this.firestore, this.teamDocId(eventId, currentTeamCode)))
           .subscribe((data: any) => {
             if (data) {
-              // Doc id is prefixed with eventId for cross-event collision
-              // safety; expose the bare 4-digit code as `code` for the UI.
+              // Expose the bare code, without the eventId prefix.
               this.currentTeam.next({ ...data, code: currentTeamCode } as Team);
             } else {
               this.currentTeam.next(null);
@@ -141,17 +138,12 @@ export class TeamService {
   async removeUserFromTeam(uid: string, code: string, eventId: string) {
     const teamRef = doc(this.firestore, this.teamDocId(eventId, code));
     const userRef = doc(this.firestore, `users/${uid}`);
-    // inat_user_id lives on userData/{uid}, not users/{uid}. The Firestore
-    // rules for teams.update require an exact arrayRemove (size -1) of both
-    // members[uid] and inatUsers[inat_user_id], so we need the live id from
-    // the same place the rule reads it from (userDataDoc()).
+    // Rules require removing exactly one entry from both members and
+    // inatUsers, using the inat_user_id stored on userData/{uid}.
     const userDataRef = doc(this.firestore, `userData/${uid}`);
 
-    // Team-doc cleanup is best-effort: a failure here (stale code pointing at
-    // a non-existent doc, rule denial, etc.) must NOT block clearing the
-    // user-side membership pointer below, otherwise the user appears stuck in
-    // a team they've already left. The onTeamMembersChanged Cloud Function
-    // sweeps any orphan team docs once their members array empties.
+    // Best-effort, so a failure can't leave the user stuck in a team they've
+    // left. onTeamMembersChanged sweeps orphaned team docs.
     try {
       const userDataSnap = await getDoc(userDataRef);
       const inatId = userDataSnap.exists() ? (userDataSnap.data() as any).inat_user_id : undefined;
@@ -190,13 +182,9 @@ export class TeamService {
       console.warn('[removeUserFromTeam] userStats delete failed', { uid, eventId, err });
     }
 
-    // Reverse what `EventService.addToEvent` wrote on the event doc — email
-    // from `members`, inat id from `inatIds`, and the `participants[uid]`
-    // map entry. firestore.rules:163-187 already permit this exact shape
-    // (the `removedExactly` branch + `participantsUnchangedOrOwn`). Source
-    // email/inatId from userData/{uid} so the rule's `userDataDoc()` check
-    // sees identical values. Best-effort: failure here doesn't unwind the
-    // team/user cleanup above.
+    // Undo `EventService.addToEvent` (members, inatIds, participants[uid]).
+    // Values come from userData/{uid} to match the rules' `userDataDoc()`
+    // check. Best-effort.
     try {
       const userDataSnap = await getDoc(doc(this.firestore, `userData/${uid}`));
       const email = userDataSnap.exists() ? (userDataSnap.data() as any).email : undefined;
@@ -206,9 +194,7 @@ export class TeamService {
         const snap = await tx.get(eventRef);
         if (!snap.exists()) return;
         const data: any = snap.data();
-        // Firestore Update's value type accepts FieldValue sentinels
-        // (arrayRemove / deleteField). `any` here avoids the TS2345 we'd
-        // otherwise hit on tx.update's narrow generic.
+        // `any` avoids TS2345 on tx.update with FieldValue sentinels.
         const updates: Record<string, any> = {};
         if (typeof email === 'string' && Array.isArray(data.members) && data.members.includes(email)) {
           updates['members'] = arrayRemove(email);

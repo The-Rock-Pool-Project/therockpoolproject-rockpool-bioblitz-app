@@ -92,15 +92,9 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/scoring-demo/scoring-demo.module').then(m => m.ScoringDemoPageModule)
   },
   {
-    // Catch-all — MUST stay last, as Angular matches routes in order.
-    //
-    // Without it an unmatched URL renders nothing at all: Firebase Hosting
-    // rewrites every path to index.html, the app boots, matches no route and
-    // draws a blank page. Shared and bookmarked links are exactly where stale
-    // or malformed paths turn up, so silence is the wrong failure mode.
-    //
-    // Redirecting to '' sends people somewhere sensible in both states — the
-    // event list when signed in, the landing page when not.
+    // Catch-all. Must stay last, as routes match in order. Hosting rewrites
+    // every path to index.html, so without this a stale link shows a blank
+    // page.
     path: '**',
     redirectTo: '',
   }

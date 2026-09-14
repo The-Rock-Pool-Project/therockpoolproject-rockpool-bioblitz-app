@@ -105,9 +105,8 @@ export class TeamsPage implements OnInit, OnDestroy {
     });
     await modal.present();
     await modal.onDidDismiss();
-    // Re-trigger team load so currentTeam + stats listener get a fresh
-    // snapshot. The in-modal loadUserTeam fires before the Firestore listen
-    // channel may have synced the just-written team/userStats docs.
+    // Reload here because the in-modal loadUserTeam can run before Firestore
+    // has synced the new team/userStats docs.
     if (this.event?.slug && this.currentUserId) {
       await this.teamService.loadUserTeam(this.currentUserId, this.event.slug);
     }

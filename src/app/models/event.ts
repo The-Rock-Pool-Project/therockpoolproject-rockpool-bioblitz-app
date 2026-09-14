@@ -13,8 +13,8 @@ export interface EventParticipant {
 /**
  * Per-event Firestore membership doc at `events/{slug}`.
  * Written by `EventService.addToEvent`. Read by `getFBEvent` / `isUserAMember`.
- * Schema is enforced by firestore.rules — keep `date`, `members`, `inatIds`
- * and the optional `participants` map only.
+ * firestore.rules enforces the schema: only `date`, `members`, `inatIds` and
+ * the optional `participants` map.
  */
 export interface FbEvent {
   date: Timestamp;

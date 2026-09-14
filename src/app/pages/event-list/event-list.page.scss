@@ -1,9 +1,7 @@
 @use "../../../theme/mixins.scss";
 
-// The blue header lives inside ion-content (rather than ion-header) so it
-// scrolls with the rest of the page. Pad the top by the iOS safe-area inset
-// so the toolbar sits clear of the status bar / notch on devices that need
-// it; on browsers without the inset the env() falls back to 0.
+// Header sits inside ion-content so it scrolls with the page. The safe-area
+// padding keeps the toolbar clear of the iOS status bar / notch.
 .scroll-header {
     padding-top: calc(10px + env(safe-area-inset-top, 0px));
 }

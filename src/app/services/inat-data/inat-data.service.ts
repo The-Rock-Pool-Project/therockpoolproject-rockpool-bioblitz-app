@@ -37,10 +37,8 @@ export class InatDataService {
 
 
   /**
-   * Wraps an iNaturalist HTTP request with a light retry-with-backoff:
-   * retries 429 and 5xx up to twice with exponential backoff + jitter.
-   * Other errors (including 401, handled separately) are rethrown untouched.
-   * Each retry attempt is recorded as a Sentry breadcrumb.
+   * Retries 429 and 5xx up to twice with exponential backoff and jitter.
+   * Other errors are rethrown (callers handle 401 themselves).
    */
   private withInatRetry<T>(obs$: Observable<T>): Observable<T> {
     return obs$.pipe(

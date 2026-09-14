@@ -22,7 +22,7 @@
       </ion-row>
       <ion-row>
         <ion-col>
-          <p>Only points from the records verified by the iNaturalist community will count towards the final result.</p>
+          <p>Only records verified by the iNaturalist community count towards the final result.</p>
         </ion-col>
       </ion-row>
     </ion-grid>
@@ -68,10 +68,10 @@
         </ion-row>
       </ion-grid>
       <p class="results-empty" *ngIf="teamStats.length === 0 && !isHistoric">
-        Team scores will be shown here soon as species are recorded during the BioBlitz.
+        Team scores will appear here as species are recorded during the BioBlitz.
       </p>
       <p class="results-empty" *ngIf="teamStats.length === 0 && isHistoric">
-        This event ran on a previous version of the Rock Pool Project app, so team data isn't available here. We may migrate team scores over in the future.
+        This event ran on an earlier version of the app, so team data isn't available yet.
       </p>
       </div>
     </ng-container>
@@ -96,10 +96,10 @@
 
         </ion-grid>
         <p class="results-empty" *ngIf="userStats.length === 0 && !isHistoric">
-          Team scores will be shown here soon as species are recorded during the BioBlitz.
+          Team scores will appear here as species are recorded during the BioBlitz.
         </p>
         <p class="results-empty" *ngIf="userStats.length === 0 && isHistoric">
-          This event ran on a previous version of the Rock Pool Project app, so team data isn't available here. We may migrate team scores over in the future.
+          This event ran on an earlier version of the app, so team data isn't available yet.
         </p>
         </div>
       </ng-container>

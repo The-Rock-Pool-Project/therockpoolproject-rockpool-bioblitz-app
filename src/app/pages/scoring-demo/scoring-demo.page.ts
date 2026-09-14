@@ -31,9 +31,7 @@ interface ResolvedTaxon {
   points: number;
 }
 
-// Real-world rocky-shore species used by presets. Each resolved against the
-// live rarity_scores2.1 dataset at runtime. Parents derived from species
-// ancestry by trimming the last ancestor segment (= the species' genus ID).
+// Rocky-shore species used by presets, resolved against rarity_scores2.1 at runtime.
 const PRESET_SPECIES = {
   shoreCrab: { query: 'Carcinus maenas', label: 'Shore crab' },
   velvetSwimCrab: { query: 'Necora puber', label: 'Velvet swimming crab' },
@@ -57,9 +55,8 @@ function resolveSpecies(
   };
 }
 
-// Given a species, derive its immediate parent (genus) using the last segment
-// of the species' iNat ancestry string. Parent points come from the dataset if
-// present; else null (engine will apply fallbackUnknown at score time).
+// Parent (genus) is the last segment of the species' ancestry. If the parent
+// isn't in the dataset, the engine applies fallbackUnknown at score time.
 function parentOf(
   species: ResolvedTaxon,
   service: RarityDatasetService
@@ -139,7 +136,7 @@ function buildPresets(
       id: 'scenario-2',
       title: `${shoreCrab.commonName || shoreCrab.name} + ${velvet.commonName || velvet.name}`,
       specRef: '12-scoring-system.html:120',
-      description: 'Two different crab species. Neither is an ancestor of the other — both count.',
+      description: 'Two different crab species. Neither is an ancestor of the other, so both count.',
       dataset,
       observations: [
         obs('o1', 'userA', 'team1', shoreCrab, shoreCrab, ts(1)),
@@ -162,7 +159,7 @@ function buildPresets(
       id: 'scenario-4',
       title: `${crabGenus.name} + Bladderwrack + Limpet`,
       specRef: '12-scoring-system.html:136',
-      description: 'All three are on distinct branches — none is an ancestor of another — all count.',
+      description: 'All three are on separate branches, so all count.',
       dataset,
       observations: [
         obs('o1', 'userA', 'team1', crabGenus, crabGenus, ts(1)),
@@ -218,7 +215,7 @@ function buildPresets(
       id: 'verified-excludes-null',
       title: 'Verified branch excludes obs without Community Taxon',
       specRef: 'league tab module.R:158 (com_nodes) + spec §Verification',
-      description: 'Obs without community_taxon_id contribute to total but not verified. Second obs has community — contributes to both.',
+      description: 'Obs without community_taxon_id count towards total but not verified. The second obs has a community taxon, so it counts towards both.',
       dataset,
       observations: [
         obs('o1', 'userA', 'team1', shoreCrab, null, ts(1)),
@@ -282,9 +279,9 @@ export class ScoringDemoPage implements OnInit {
       case 'pruned-by-leaf':
         return `pruned by leaf: covered by ${r.coveringObsId} (${this.taxonName(r.coveringTaxonId)})`;
       case 'duplicate-taxon':
-        return `duplicate — first counted as ${r.firstObsId}`;
+        return `duplicate: first counted as ${r.firstObsId}`;
       case 'no-community-taxon':
-        return 'excluded from verified — no community taxon';
+        return 'excluded from verified: no community taxon';
     }
   }
 }

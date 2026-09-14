@@ -79,13 +79,8 @@
         }
     }
 
-    // Round icon button sitting in the row, immediately left of the score.
-    // Uses the theme's primary rather than the mock's sampled blue so it
-    // tracks the app if the palette changes.
     &__share {
-        // Matches app-points-circle's :host size exactly so the two discs in
-        // the row read as a pair — keep these in step if that component's
-        // size changes (points-circle.component.scss).
+        // Same size as app-points-circle's :host; keep in step.
         width: 42px;
         height: 42px;
         flex-shrink: 0;
@@ -98,14 +93,11 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        // The card itself is a link; make it obvious this part isn't.
         cursor: pointer;
 
         svg {
             display: block;
-            // The share glyph carries two nodes on the right against one on
-            // the left, so it renders ~1px right of centre and reads
-            // right-heavy on top of that. Nudge left to balance it optically.
+            // Optical centring: the glyph is heavier on the right.
             transform: translateX(-2px);
         }
 
@@ -131,8 +123,7 @@
         color: var(--rockpool-grey);
         line-height: 1;
 
-        // "by you" — a touch heavier and darker so your own finds stand out
-        // when scanning a list of everyone's records.
+        // "by you": heavier so your own finds stand out.
         &.is-you {
             font-weight: 600;
             color: var(--ion-color-dark);

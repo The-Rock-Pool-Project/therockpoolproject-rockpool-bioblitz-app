@@ -32,18 +32,17 @@ export class ObservationsPage implements OnInit, OnDestroy {
 
   event: AppEvent | undefined;
 
-  // Filter state.
   filterTeam = 'all';
   groupByTeam = false;
   sortBy: SortBy = 'time';
 
-  // Displayed list — a single group when ungrouped, one per team when grouped.
+  // One group when ungrouped, one per team when grouped.
   groups: ObservationGroup[] = [];
 
   // Teams for the "Filter by team" dropdown options.
   teams: any[] = [];
 
-  // Header stats — distinct species count + summed team scores.
+  // Header stats: distinct species count and summed team scores.
   speciesCount = 0;
   potentialScore = 0;
   verifiedScore = 0;
@@ -54,10 +53,7 @@ export class ObservationsPage implements OnInit, OnDestroy {
   private statsSub?: Subscription;
 
   async ngOnInit() {
-    // Resolve the viewer's iNat login so the cards know which records are
-    // theirs. Fire-and-forget: user docs created since sharing shipped
-    // already carry it, and the share control simply stays hidden until it
-    // lands rather than blocking the list.
+    // Not awaited. Cards hide the share control until the viewer's iNat login resolves.
     this.userService.ensureInatLogin();
 
     const slug = this.route.snapshot.paramMap.get('event');
@@ -67,9 +63,7 @@ export class ObservationsPage implements OnInit, OnDestroy {
     if (!this.event?.slug) return;
 
     const teams = await this.teamService.getTeams(this.event.slug);
-    // Sort alphabetically by team name (case-insensitive) so the filter
-    // dropdown is predictable. Use a locale-aware comparator so accented
-    // characters sort sensibly.
+    // Case-insensitive, locale-aware sort for the filter dropdown.
     this.teams = [...teams].sort((a, b) =>
       (a?.teamName ?? '').localeCompare(b?.teamName ?? '', undefined, { sensitivity: 'base' }),
     );
@@ -85,10 +79,8 @@ export class ObservationsPage implements OnInit, OnDestroy {
         this.rebuild();
       });
 
-    // Sum potential + verified across teams — same source as the Results
-    // page leaderboard, so the bubble values match what the league table
-    // shows. teamStats are written by the sync function's
-    // `recalculateStatsForEvent`.
+    // Uses the same teamStats as the Results leaderboard so totals match.
+    // Written by the sync function's `recalculateStatsForEvent`.
     this.statsSub = this.statsService
       .getTeamStats(this.event.slug)
       .subscribe((stats) => {
@@ -158,9 +150,8 @@ export class ObservationsPage implements OnInit, OnDestroy {
   }
 
   /**
-   * Open the iNaturalist observations page for this event's project in a new
-   * tab. Scoped to the project when we have an `inatProjectId`; falls back
-   * to the global observations page otherwise.
+   * Opens iNaturalist observations for this event's project in a new tab, or
+   * all observations if there's no `inatProjectId`.
    */
   openInaturalist() {
     const projectId = this.event?.inatProjectId;
@@ -171,8 +162,8 @@ export class ObservationsPage implements OnInit, OnDestroy {
   }
 
   /**
-   * Milliseconds for an observation's timestamp — tolerant of Firestore
-   * Timestamps, `{ seconds }` shapes, and plain Date / ISO values.
+   * Observation timestamp in ms. Handles Firestore Timestamps, `{ seconds }`
+   * objects, Dates and ISO strings.
    */
   private obsTime(o: any): number {
     const t = o?.timestamp;

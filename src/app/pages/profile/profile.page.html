@@ -1,7 +1,6 @@
 
 <ion-content [fullscreen]="true">
-  <!-- Same block as the main event-list header, condensed and without the
-       logo. Back button on the toolbar row, title centred beneath it. -->
+  <!-- Condensed event-list header without the logo. -->
   <div class="header header--blue header--condensed round-box">
     <div class="header__bar">
       <ion-back-button class="header__back" color="light" text="" icon="arrow-back" defaultHref="/home"></ion-back-button>
@@ -12,8 +11,7 @@
     <ion-row>
       <ion-col>
         <ion-list>
-          <!-- Internal, so routerLink rather than the openLink() the outbound
-               items below use. RouterModule comes via ProfilePageRoutingModule. -->
+          <!-- Internal route, so routerLink. RouterModule comes via ProfilePageRoutingModule. -->
           <ion-item lines="none" detail="true" routerLink="/share-app">
             <p>Share app with friends</p>
           </ion-item>
