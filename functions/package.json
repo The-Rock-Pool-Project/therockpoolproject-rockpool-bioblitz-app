@@ -15,7 +15,8 @@
     "test:mailerlite": "mocha --node-option=import=tsx test/mailerlite.test.ts --timeout 10000",
     "test:inat-client": "mocha --node-option=import=tsx test/inat-client.test.ts --timeout 20000",
     "test:load": "mocha --node-option=import=tsx test/load-sync.test.ts --timeout 60000",
-    "test": "mocha --node-option=import=tsx test/mailerlite.test.ts test/inat-client.test.ts --timeout 20000"
+    "test:badges": "mocha --node-option=import=tsx test/badges.test.ts --timeout 20000",
+    "test": "mocha --node-option=import=tsx test/mailerlite.test.ts test/inat-client.test.ts test/badges.test.ts --timeout 20000"
   },
   "engines": {
     "node": "20"

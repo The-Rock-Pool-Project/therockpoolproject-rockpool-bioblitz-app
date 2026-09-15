@@ -101,8 +101,19 @@
       -->
       <ul class="hubs" *ngIf="view === 'cards'">
         <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub">
-          <!-- Decorative circle, bleeding off the top-right corner. -->
-          <span class="hub__circle" aria-hidden="true"></span>
+          <!-- Decorative circles. Size, position, opacity and COUNT are all
+               generated per hub (utils/decorative-circles) so a list of cards
+               does not look stamped from one template; they stay inside the
+               card's top quarter and paint behind the content. -->
+          <span
+            *ngFor="let circle of row.circles"
+            class="hub__circle"
+            aria-hidden="true"
+            [style.width.px]="circle.size"
+            [style.height.px]="circle.size"
+            [style.top]="circle.top"
+            [style.left]="circle.left"
+            [style.opacity]="circle.opacity"></span>
 
           <div class="hub__head">
             <p class="hub__rank">{{ row.rank }}</p>

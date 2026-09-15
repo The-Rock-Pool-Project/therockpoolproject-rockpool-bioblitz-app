@@ -229,16 +229,22 @@
     margin-top: 14px;
   }
 
-  // One circle bleeding off the top-right, per spec.
+  // Everything that is not a circle sits above them. Same pattern as
+  // `.header--circles` in global.scss — without it an absolutely positioned
+  // circle outranks the static content beside it and paints over the text.
+  > :not(.hub__circle) {
+    position: relative;
+    z-index: 1;
+  }
+
+  // Size, position and opacity arrive as inline styles from the component.
+  // The -50% translate makes `left` refer to the circle's CENTRE, so a value
+  // near 0% or 100% bleeds it off that edge instead of tucking it inside.
   &__circle {
     position: absolute;
-    top: -30px;
-    right: -30px;
-    width: 110px;
-    height: 110px;
     border-radius: 50%;
     background: var(--ion-color-secondary, #00a6fb);
-    opacity: 0.55;
+    transform: translateX(-50%);
     pointer-events: none;
   }
 
@@ -417,7 +423,10 @@
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 8px;
-    background: var(--hub-card);
+    // Explicit, not a token: --hub-card went when the cards became solid
+    // blue, and this chip sits on the white page ground rather than on a
+    // card, so it never belonged to that token in the first place.
+    background: #e3edff;
     color: var(--ion-color-primary, #2176ff);
     font-size: 10px;
     text-transform: uppercase;

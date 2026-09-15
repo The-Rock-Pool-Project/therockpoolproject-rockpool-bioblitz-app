@@ -143,6 +143,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // A participant's earned badge tiers, and the append-only state they are
+    // computed from. Both written server-side only.
+    //
+    // Owner-read, not authed-read: unlike hub stats these are personal, and
+    // nothing in the app needs to see anyone else's.
+    match /userBadges/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /userBadgeState/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
     // Per-hub rollups behind the hubs tab. One doc per hub, so the whole page
     // is ~10 reads and every filter is applied client-side.
     match /hubStats/{hubId} {

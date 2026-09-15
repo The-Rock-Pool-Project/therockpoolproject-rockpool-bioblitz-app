@@ -1,0 +1,54 @@
+<!--
+  Layers, back to front: track, progress arc, disc, inner ring, glyph.
+  Geometry is fixed in a 76-unit viewBox so one set of numbers serves every
+  rendered size.
+-->
+<svg
+  class="mark"
+  [attr.width]="size"
+  [attr.height]="size"
+  viewBox="0 0 76 76"
+  aria-hidden="true"
+  focusable="false">
+
+  <!-- Empty part of the ring. The only grey in the mark: an unearned badge
+       keeps its full-colour glyph, it is the TRACK that is grey. -->
+  <circle
+    *ngIf="showArc"
+    cx="38" cy="38" r="34.5"
+    fill="none"
+    [attr.stroke]="trackColour"
+    stroke-width="3" />
+
+  <circle
+    *ngIf="showProgress"
+    cx="38" cy="38" r="34.5"
+    fill="none"
+    [attr.stroke]="arcColour"
+    stroke-width="3"
+    stroke-linecap="round"
+    [attr.stroke-dasharray]="dashArray"
+    transform="rotate(-90 38 38)" />
+
+  <!-- Grouped so the disc, inner ring and glyph scale together when the arc
+       is hidden and the disc grows to fill the reserved band. -->
+  <g [attr.transform]="contentTransform">
+    <circle cx="38" cy="38" r="29" [attr.fill]="discFill" />
+
+    <circle
+      *ngIf="hasInnerRing"
+      cx="38" cy="38" r="24"
+      fill="none"
+      [attr.stroke]="ink"
+      stroke-width="2.5" />
+
+    <path
+      [attr.d]="glyph"
+      [attr.transform]="glyphTransform"
+      fill="none"
+      [attr.stroke]="ink"
+      stroke-width="3.2"
+      stroke-linecap="round"
+      stroke-linejoin="round" />
+  </g>
+</svg>

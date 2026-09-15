@@ -1,4 +1,5 @@
 import { FirebaseObservation } from '../models/firebase-observation.model';
+import { BadgeValues } from '../models/badges';
 import { TeamStats, UserStats, CreatureStats } from '../models/stats.model';
 import { AppEvent } from '../models/event-domain';
 
@@ -402,3 +403,38 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed) => ({
   unattributedEvents: MOCK_UNATTRIBUTED_EVENTS,
   excludedEvents: MOCK_EXCLUDED_EVENTS,
 }));
+
+// ---------------------------------------------------------------------------
+// Achievement badges (story 8.1)
+// ---------------------------------------------------------------------------
+
+/**
+ * Which participant to show under `npm start`.
+ *
+ * Flip to 'new' to get the brand-new participant: every value zero, every
+ * badge shown in colour with no arc, "0 of N", "Bronze next". That is the
+ * state the design works hardest to solve and the one every first-time visitor
+ * sees, so it is worth looking at as often as the established one.
+ */
+const BADGE_FIXTURES = {
+  /** Brand-new participant: nothing recorded, nothing earned. */
+  new: { records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 },
+  /**
+   * The established sample from the design handoff, chosen because it produces
+   * one of every state on a single screen: two golds (records, crabs), two
+   * silvers (species, events), one bronze (hubs) and one unearned (rare).
+   */
+  established: {
+    records: 214,   // gold at 200
+    species: 64,    // silver at 60, gold at 150
+    events: 9,      // silver at 8, gold at 20
+    hubs: 3,        // bronze at 2, silver at 4
+    crabs: 7,       // gold at 7 — the project record
+    rare: 0,        // unearned; bronze at 1
+  },
+} satisfies Record<string, BadgeValues>;
+
+/** Flip this one word to switch fixture. */
+const MOCK_BADGE_STATE: keyof typeof BADGE_FIXTURES = 'established';
+
+export const MOCK_BADGE_VALUES: BadgeValues = BADGE_FIXTURES[MOCK_BADGE_STATE];

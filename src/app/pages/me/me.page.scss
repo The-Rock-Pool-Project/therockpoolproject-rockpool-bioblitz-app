@@ -1,9 +1,302 @@
-.editable {
+// Achievements tab, per the Claude Design handoff (2026-09-14).
+//
+// Every colour here resolves to a brand token. Four of the design's values —
+// the Ocean Spark and Golden Shore tints and shade — had no token until this
+// work and were added to theme/variables.scss; they are published brand values,
+// not new colours.
+
+:host {
+  --ach-ink: var(--ion-color-dark, #191d2d);
+  --ach-muted: var(--rockpool-grey, #535c7d);
+  --ach-border: var(--rockpool-w3, #e4e6f6);
+  --ach-ground: var(--rockpool-w2, #f7f8fF);
+}
+
+ion-content {
+  --background: var(--ach-ground);
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.notice {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--ach-muted);
+
+  ion-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+// --- Hero ------------------------------------------------------------------
+//
+// Deliberately identical to .hero on the hubs page (pages/hubs/hubs.page.scss).
+// Kept as a copy rather than shared: two pages is not yet a pattern, and
+// hoisting it into global.scss before a third page wants it would be guessing
+// at the abstraction. If a third arrives, move it then.
+
+.hero {
+  padding: 20px 16px 4px;
+  text-align: center;
+
+  &__value {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--ach-ink);
+    // Proportional figures suit a large standalone number.
+    font-variant-numeric: proportional-nums;
+  }
+
+  &__label {
+    font-size: 15px;
+    color: var(--ach-muted);
+    margin-top: 2px;
+  }
+
+  &__sub {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--ach-muted);
+  }
+}
+
+// --- Next up ---------------------------------------------------------------
+
+.next {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 16px 0;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+
+  &__circle {
+    position: absolute;
+    top: -34px;
+    right: -30px;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: var(--ion-color-secondary, #00a6fb);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  // A white well behind the mark, so an unearned badge's pale disc still has
+  // something to sit on against the blue.
+  &__well {
     position: relative;
-    ion-button {
-        position: absolute;
-        right: 0;
-        top: 0;
-        z-index: 2;
+    display: flex;
+    padding: 4px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  &__body {
+    position: relative;
+    min-width: 0;
+  }
+
+  &__eyebrow {
+    margin: 0;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+
+  &__title {
+    margin: 3px 0 0;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  &__line {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  &__track {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    overflow: hidden;
+  }
+
+  &__fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--rockpool-gold-tint, #fdbd19);
+    transition: width 220ms ease-out;
+  }
+}
+
+// --- Badge grid ------------------------------------------------------------
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 16px 10px;
+
+  h3 {
+    margin: 0;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--ach-ink);
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--ach-muted);
+  }
+}
+
+.badges {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+// Styled like a hub card (pages/hubs/hubs.page.scss): solid Tidal Blue, a
+// single Ocean Spark circle off the corner, white text. The layout is
+// unchanged — only the ground and the palette on it.
+//
+// The mark gets ground="blue", which inverts it: an earned disc becomes white
+// with a blue glyph, because a Tidal Blue disc on a Tidal Blue card is
+// invisible.
+.badge {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px 14px;
+  border-radius: 16px;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+  text-align: center;
+
+  // Everything that is not a circle sits above them. Same pattern as
+  // `.header--circles` in global.scss. Without it the circles paint OVER the
+  // badge mark, because an absolutely positioned element outranks static
+  // content in the same stacking context and app-badge-mark is static.
+  > :not(.badge__circle) {
+    position: relative;
+    z-index: 1;
+  }
+
+  // Size, position and opacity arrive as inline styles from the component.
+  // The -50% translate makes `left` refer to the circle's CENTRE, so a value
+  // near 0% or 100% bleeds it off that edge instead of tucking it inside.
+  &__circle {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--ion-color-secondary, #00a6fb);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  &__name {
+    margin: 0;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 14px;
+    // Balances a two-word name over two lines rather than leaving one word
+    // stranded; harmless where unsupported.
+    text-wrap: balance;
+  }
+
+  &__progress {
+    margin: 0;
+    font-size: 12px;
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+
+  &__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  &__pips {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  &__pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    // An empty pip on blue: a white wash, not the grey token, which would
+    // read as a dark hole here.
+    background: rgba(255, 255, 255, 0.35);
+
+    &--on {
+      background: #fff;
     }
+
+    &--gold {
+      background: var(--rockpool-gold-tint, #fdbd19);
+    }
+  }
+
+  &__tier {
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+
+    // Golden Shore TINT here, not the shade. The shade exists because Golden
+    // Shore fails on white; on this blue ground that reverses — the tint is
+    // the legible one.
+    &--gold {
+      color: var(--rockpool-gold-tint, #fdbd19);
+    }
+  }
+}
+
+.footnote {
+  // ion-tabs sizes the router outlet above the tab bar, so no safe-area inset
+  // is needed here — only room to breathe.
+  margin: 0;
+  padding: 16px 16px 28px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ach-muted);
+  text-align: center;
 }

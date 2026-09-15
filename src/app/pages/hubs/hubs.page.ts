@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-circles';
 import { ToastController } from '@ionic/angular';
 import { HubStats, HubTotals } from 'src/app/models/hub-stats';
 import { AuthService } from 'src/app/services/auth/auth.service';
@@ -11,6 +12,8 @@ interface HubRow {
   totals: HubTotals;
   /** 1-based position under the current filter. */
   rank: number;
+  /** Decorative background circles, stable per hub. */
+  circles: DecorativeCircle[];
   /** Most-recorded species for the selected period, or null. */
   top: { name: string; photo: string | null } | null;
   /** Rarest find for the selected period, or null. */
@@ -293,6 +296,8 @@ export class HubsPage implements OnInit {
       hubName: hub.hubName,
       totals,
       rank: index + 1,
+      // Full-width cards, so a larger anchor than the badge grid uses.
+      circles: decorativeCircles(hub.hubId, { anchor: [80, 170], satellite: [24, 64] }),
       // Both species come from the selected period's totals.
       top: totals.topSpecies?.commonName?.trim() ?
         {

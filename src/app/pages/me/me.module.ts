@@ -6,6 +6,7 @@ import { IonicModule } from '@ionic/angular';
 
 import { MePageRoutingModule } from './me-routing.module';
 
+import { BadgeMarkModule } from 'src/app/components/badge-mark/badge-mark.module';
 import { MePage } from './me.page';
 
 @NgModule({
@@ -13,9 +14,9 @@ import { MePage } from './me.page';
     CommonModule,
     FormsModule,
     IonicModule,
-    FormsModule,
     ReactiveFormsModule,
-    MePageRoutingModule
+    MePageRoutingModule,
+    BadgeMarkModule,
   ],
   declarations: [MePage]
 })

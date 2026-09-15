@@ -20,6 +20,7 @@ import {
   resetMetrics,
 } from "./services/inat-client";
 import { refreshHubStatsForEvent } from "./hubStats";
+import { refreshBadgesForEvent } from "./badges";
 
 // Constants
 const EVENT_DURATION_MS = 90 * 60 * 1000;
@@ -1099,6 +1100,11 @@ async function syncSingleEvent(
   // with no attribution yet — rebuildHubStats is what creates those. It
   // swallows its own errors: a stats rollup must never fail a sync.
   await refreshHubStatsForEvent(db, slug);
+
+  // Raise any badge tiers this sync has earned. Same contract as the hub
+  // rollup above: scoped to the users who recorded at this event, and it
+  // swallows its own errors so a rollup can never fail the sync.
+  await refreshBadgesForEvent(db, slug);
 
   // Advance the cursor to the highest observation id seen.
   const maxId = observations.reduce(

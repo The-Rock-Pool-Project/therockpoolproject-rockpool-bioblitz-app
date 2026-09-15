@@ -27,6 +27,7 @@ import { InatDataService } from './services/inat-data/inat-data.service';
 import { InatAuthService } from './services/inat-auth/inat-auth.service';
 import { StatsService } from './services/stats/stats.service';
 import { HubStatsService } from './services/hub-stats/hub-stats.service';
+import { BadgeService } from './services/badges/badge.service';
 import { OfflineQueueService } from './services/offline-queue/offline-queue.service';
 
 import {
@@ -38,6 +39,7 @@ import {
   MockInatAuthService,
   MockStatsService,
   MockHubStatsService,
+  MockBadgeService,
   MockOfflineQueueService,
 } from './mocks';
 
@@ -70,6 +72,7 @@ const mockProviders = environment.isFake
       { provide: InatAuthService, useClass: MockInatAuthService },
       { provide: StatsService, useClass: MockStatsService },
       { provide: HubStatsService, useClass: MockHubStatsService },
+      { provide: BadgeService, useClass: MockBadgeService },
       { provide: OfflineQueueService, useClass: MockOfflineQueueService },
     ]
   : [];

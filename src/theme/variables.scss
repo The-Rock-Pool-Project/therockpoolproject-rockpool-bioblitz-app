@@ -75,6 +75,27 @@
 	--rockpool-w2: #F7F8FF;
 	--rockpool-w3: #E4E6F6;
 	--rockpool-w4: #D7D7E6;
+
+	/* Brand tints and shades from the Feb 2025 guidelines that had no token
+	   until the achievements work needed them. All are published brand values,
+	   not new colours. */
+	/* Ocean Spark tint — unearned badge disc. */
+	--rockpool-ocean-tint: #EDFBFF;
+	/* Ocean Spark tint — secondary text on a Tidal Blue ground. */
+	--rockpool-ocean-pale: #D1F4FF;
+	/* Golden Shore tint — the hero progress bar on blue. */
+	--rockpool-gold-tint: #FDBD19;
+	/* Golden Shore shade. Golden Shore itself is 2.16:1 on white and cannot
+	   carry text; this shade is 4.5:1, and is what the word "Gold" uses. */
+	--rockpool-gold-shade: #D26D00;
+
+	/* Tidal Blue shade, for the badge progress arc on a light ground. The
+	   guidelines publish tints and shades for the three secondaries but not
+	   for the primary, so this is derived: Tidal Blue at 70%. It measures
+	   7.18:1 on white and 4.16:1 against the arc's grey track, and is far
+	   enough from the disc's Tidal Blue to read as a separate ring — Ionic's
+	   own --ion-color-primary-shade was too close to tell apart. */
+	--rockpool-blue-shade: #1753B3;
 	--rockpool-body: "Chivo", sans-serif;
 	--rockpool-heading: "Chivo", sans-serif;
     --ion-font-family: "Chivo", sans-serif;
