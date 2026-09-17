@@ -109,6 +109,24 @@ export const BADGES: BadgeDefinition[] = [
 /** The raw per-participant measurements the badges are computed from. */
 export type BadgeValues = Record<BadgeKey, number>;
 
+/**
+ * What the `rebuildUserBadges` callable reports back.
+ *
+ * Mirrors the return of `rebuildAllUserBadges` in functions/src/badges.ts.
+ * `tierSpread` and `sample` exist for the dry run: awards are never revoked,
+ * so the spread is the only chance to see that a threshold is wrong before
+ * it is permanent.
+ */
+export interface RebuildUserBadgesResult {
+  dryRun: boolean;
+  participants: number;
+  observations: number;
+  /** Participants whose awards changed. Always 0 on a dry run. */
+  awarded: number;
+  tierSpread: Record<string, { bronze: number; silver: number; gold: number }>;
+  sample: Array<{ userId: string } & BadgeValues>;
+}
+
 /** One badge, resolved against a participant's values. */
 export interface BadgeProgress extends BadgeDefinition {
   value: number;

@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { Firestore, doc, getDoc } from '@angular/fire/firestore';
 import { Auth } from '@angular/fire/auth';
-import { BadgeValues } from 'src/app/models/badges';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { BadgeValues, RebuildUserBadgesResult } from 'src/app/models/badges';
 
 /** Everything zero — a participant with no records yet, and the safe default. */
 const NO_VALUES: BadgeValues = {
@@ -20,6 +21,7 @@ const NO_VALUES: BadgeValues = {
 export class BadgeService {
   private firestore: Firestore = inject(Firestore);
   private auth: Auth = inject(Auth);
+  private functions: Functions = inject(Functions);
   private cached: BadgeValues | null = null;
 
   async getBadgeValues(): Promise<BadgeValues> {
@@ -56,6 +58,31 @@ export class BadgeService {
       hubs: d.hubs?.length ?? 0,
     };
     return this.cached;
+  }
+
+  /**
+   * Rebuild EVERY participant's badges from the full observation history
+   * (admin only, enforced server-side).
+   *
+   * Not a per-user refresh, despite the button being on this page: one run
+   * populates the whole user base. It exists only because there is history
+   * predating the feature — from here on `refreshBadgesForEvent` keeps
+   * everyone current on each sync tick, with no admin involved.
+   *
+   * Kept out of MePage for the same reason as HubStatsService.rebuild: under
+   * `environment.isFake` this service is mocked, and injecting Functions in
+   * the page would start real Firebase against the empty dev config.
+   *
+   * @param {boolean} dryRun - report without writing
+   * @return {Promise<RebuildUserBadgesResult>} the callable's report
+   */
+  async rebuildAll(dryRun: boolean): Promise<RebuildUserBadgesResult> {
+    const call = httpsCallable<{ dryRun: boolean }, RebuildUserBadgesResult>(
+      this.functions,
+      'rebuildUserBadges',
+    );
+    const res = await call({ dryRun });
+    return res.data;
   }
 
   /** Drop the cache so a pull-to-refresh actually refetches. */

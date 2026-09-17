@@ -16,10 +16,38 @@
     width: 100%;
     height: 100%;
     font-weight: 500;
+    // Long scores would otherwise wrap or push the disc out of shape.
+    line-height: 1;
+    white-space: nowrap;
+    // Even steps between sizes, and a column of scores that lines up.
+    font-variant-numeric: tabular-nums;
     &.disabled {
         font-weight: normal;
         font-size: mixins.rem(14);
         background: var(--rockpool-w3);
         color: var(--ion-color-dark);
+    }
+
+    // Set by sizeClass, from the length of the rendered score. Declared AFTER
+    // .disabled and with the same specificity (two classes) so the grey
+    // potential disc shrinks too — it carries the larger of the two numbers,
+    // so it overflows first.
+    // Sizes measured against the CHORD, not the diameter: the text sits across
+    // the widest part of the disc, but its corners are ~0.35em above and below
+    // the centre line, where the circle has already narrowed. That is why a
+    // 39px-wide "1316" spilled out of a 42px disc.
+    &.d3 {
+        font-size: mixins.rem(14);
+    }
+    &.d4 {
+        font-size: mixins.rem(13);
+    }
+    &.d5 {
+        font-size: mixins.rem(11);
+    }
+    // Six or more. Past this a score would need seven figures, which the
+    // scoring engine cannot reach.
+    &.d6 {
+        font-size: mixins.rem(10);
     }
 }

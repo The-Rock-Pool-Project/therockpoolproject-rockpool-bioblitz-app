@@ -1,5 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { ToastController } from '@ionic/angular';
 import {
+  BADGES,
   BadgeProgress,
   BadgeSummary,
   BadgeValues,
@@ -8,6 +10,7 @@ import {
   pickNextUp,
   summariseBadges,
 } from 'src/app/models/badges';
+import { AuthService } from 'src/app/services/auth/auth.service';
 import { BadgeService } from 'src/app/services/badges/badge.service';
 import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-circles';
 
@@ -15,6 +18,14 @@ import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-ci
 interface HeadlineStat {
   label: string;
   value: number;
+}
+
+/** One row of the dry run's tier spread, ready to render. */
+interface SpreadRow {
+  name: string;
+  bronze: number;
+  silver: number;
+  gold: number;
 }
 
 /**
@@ -37,6 +48,19 @@ interface HeadlineStat {
 })
 export class MePage implements OnInit {
   private badgeService = inject(BadgeService);
+  private authService = inject(AuthService);
+  private toastCtrl = inject(ToastController);
+
+  // --- Admin rebuild panel ----------------------------------------------
+  // A one-off backfill for history predating the feature, not a per-user
+  // refresh: one run writes state for EVERY participant it finds. Ordinary
+  // participants never press anything — refreshBadgesForEvent updates them on
+  // each sync tick. rebuildUserBadges re-checks admin status server-side.
+  public isAdmin = false;
+  public rebuildRunning = false;
+  public rebuildSummary: string | null = null;
+  /** Per-badge tier counts from the last run; the thing to read before writing. */
+  public tierSpread: SpreadRow[] = [];
 
   public loading = true;
   public loadFailed = false;
@@ -51,6 +75,77 @@ export class MePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.load();
+    await this.checkAdmin();
+  }
+
+  private async checkAdmin(): Promise<void> {
+    try {
+      this.isAdmin = await this.authService.isAdmin();
+    } catch (err) {
+      // Its own catch, separate from the badge load: "not an admin" and "the
+      // check failed" otherwise look identical, which cost real debugging
+      // time on the hubs page.
+      console.warn('[me] admin check failed', err);
+      this.isAdmin = false;
+    }
+  }
+
+  /**
+   * Backfill every participant's badges from the full observation history.
+   *
+   * Dry run first, always. Awards are never revoked by design, so an
+   * over-award has no way back — the tier spread is the only chance to see a
+   * mis-set threshold before it is permanent.
+   *
+   * @param {boolean} dryRun - report without writing
+   */
+  async rebuild(dryRun: boolean): Promise<void> {
+    if (this.rebuildRunning) return;
+    this.rebuildRunning = true;
+    this.rebuildSummary = null;
+    this.tierSpread = [];
+    try {
+      const r = await this.badgeService.rebuildAll(dryRun);
+
+      console.info('[me] rebuildUserBadges result', r);
+      console.table(r.tierSpread);
+      // The busiest participants, for checking records and species against
+      // what iNat reports for them in the umbrella project.
+      console.table(r.sample);
+
+      // `key` here is the server's badge `id` — the two lists are keyed the
+      // same ('records', 'species', …); only the client carries the name.
+      this.tierSpread = BADGES.map((b) => ({
+        name: b.name,
+        bronze: r.tierSpread[b.key]?.bronze ?? 0,
+        silver: r.tierSpread[b.key]?.silver ?? 0,
+        gold: r.tierSpread[b.key]?.gold ?? 0,
+      }));
+
+      this.rebuildSummary =
+        `${dryRun ? 'Dry run: ' : ''}` +
+        `${r.participants} participants from ` +
+        `${r.observations.toLocaleString()} observations. ` +
+        (dryRun ?
+          'Nothing written. Check the spread below, then Rebuild.' :
+          `${r.awarded} had new tiers awarded.`);
+
+      if (!dryRun) {
+        this.badgeService.invalidate();
+        await this.load();
+      }
+      await this.toast(this.rebuildSummary);
+    } catch (err) {
+      console.error('[me] rebuildUserBadges failed', err);
+      await this.toast('Rebuild failed. See console.');
+    } finally {
+      this.rebuildRunning = false;
+    }
+  }
+
+  private async toast(message: string): Promise<void> {
+    const t = await this.toastCtrl.create({ message, duration: 5000, position: 'top' });
+    await t.present();
   }
 
   async doRefresh(event: CustomEvent): Promise<void> {

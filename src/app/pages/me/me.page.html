@@ -125,6 +125,52 @@
       </ul>
 
       <p class="footnote">{{ footnote }}</p>
+
+      <!-- One-off backfill. Not a per-user refresh: one run writes badges for
+           every participant in the history. Ordinary participants see nothing
+           here and need to do nothing — each sync updates them. -->
+      <div class="admin-panel" *ngIf="isAdmin">
+        <h3>Badge backfill <span class="admin-panel__tag">admin</span></h3>
+        <p class="admin-panel__note">
+          Rebuilds every participant’s badges from the whole observation
+          history. Needed once, for activity predating this feature; after
+          that each event sync keeps everyone current on its own.
+          Run Test first — awards are never taken away, so an over-award
+          can’t be undone.
+        </p>
+        <p class="admin-panel__summary" *ngIf="rebuildSummary">{{ rebuildSummary }}</p>
+
+        <!-- The whole reason the dry run exists: how many people each
+             threshold would reach. A tier almost nobody hits, or one nearly
+             everybody hits, is a badly set bar — and after the real run it is
+             too late to say so. -->
+        <table class="admin-panel__spread" *ngIf="tierSpread.length">
+          <thead>
+            <tr><th>Badge</th><th>Bronze</th><th>Silver</th><th>Gold</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of tierSpread">
+              <th scope="row">{{ row.name }}</th>
+              <td>{{ row.bronze }}</td>
+              <td>{{ row.silver }}</td>
+              <td>{{ row.gold }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <ion-button
+          expand="block" shape="round" fill="outline" color="primary"
+          [disabled]="rebuildRunning" (click)="rebuild(true)">
+          <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
+          Test
+        </ion-button>
+        <ion-button
+          expand="block" shape="round" color="primary"
+          [disabled]="rebuildRunning" (click)="rebuild(false)">
+          <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
+          Rebuild all badges
+        </ion-button>
+      </div>
     </ng-container>
   </ng-container>
 </ion-content>

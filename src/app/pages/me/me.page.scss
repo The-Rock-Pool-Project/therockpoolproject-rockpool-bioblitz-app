@@ -300,3 +300,79 @@ ion-content {
   color: var(--ach-muted);
   text-align: center;
 }
+
+// --- Admin backfill panel --------------------------------------------------
+//
+// Same treatment as .admin-panel on the hubs page: a dashed border marks it
+// as a tool rather than part of the product. Only admins ever see it, and it
+// should be needed exactly once.
+
+.admin-panel {
+  margin: 8px 16px 24px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed #c9d3e8;
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--ach-ink);
+  }
+
+  &__tag {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #e3edff;
+    color: var(--ion-color-primary, #2176ff);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+  }
+
+  &__note,
+  &__summary {
+    margin: 0 0 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ach-muted);
+  }
+
+  &__summary {
+    color: var(--ach-ink);
+    font-weight: 600;
+  }
+
+  // Six rows of four small numbers. Tabular figures so the columns line up,
+  // which is the only way a spread is readable at a glance.
+  &__spread {
+    width: 100%;
+    margin: 0 0 12px;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+      padding: 4px 2px;
+      text-align: right;
+      color: var(--ach-muted);
+      font-weight: 400;
+    }
+
+    thead th {
+      border-bottom: 1px solid var(--ach-border);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    // The badge name.
+    th:first-child,
+    tbody th {
+      text-align: left;
+      color: var(--ach-ink);
+    }
+  }
+}

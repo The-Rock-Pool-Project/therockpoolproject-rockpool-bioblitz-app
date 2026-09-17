@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BadgeValues } from '../models/badges';
+import { BadgeValues, RebuildUserBadgesResult } from '../models/badges';
 import { MOCK_BADGE_VALUES } from './mock-data';
 
 /**
@@ -13,6 +13,18 @@ import { MOCK_BADGE_VALUES } from './mock-data';
 export class MockBadgeService {
   async getBadgeValues(): Promise<BadgeValues> {
     return { ...MOCK_BADGE_VALUES };
+  }
+
+  async rebuildAll(dryRun: boolean): Promise<RebuildUserBadgesResult> {
+    // Empty report so the admin panel renders and runs without Firebase.
+    return {
+      dryRun,
+      participants: 0,
+      observations: 0,
+      awarded: 0,
+      tierSpread: {},
+      sample: [],
+    };
   }
 
   invalidate(): void {

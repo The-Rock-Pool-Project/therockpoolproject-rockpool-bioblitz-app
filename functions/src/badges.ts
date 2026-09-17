@@ -225,18 +225,26 @@ export function foldObservations(
  *
  * @param {FirebaseFirestore.Firestore} db Firestore instance
  * @param {string} eventSlug the event that just synced
+ * @param {FirebaseFirestore.DocumentData[]} [observations] the event's records,
+ *   when the caller has already loaded them. recalculateStatsForEvent reads
+ *   exactly this set immediately before, so the sync path passes them in
+ *   rather than paying for a second identical read every minute. Omitted by
+ *   the backfill, which has no pre-read set.
  * @return {Promise<void>} resolves when done or skipped
  */
 export async function refreshBadgesForEvent(
   db: FirebaseFirestore.Firestore,
   eventSlug: string,
+  observations?: FirebaseFirestore.DocumentData[],
 ): Promise<void> {
   try {
-    const [obsSnap, attribution] = await Promise.all([
-      db.collection("observations").where("eventId", "==", eventSlug).get(),
+    const [obsData, attribution] = await Promise.all([
+      observations ??
+        db.collection("observations").where("eventId", "==", eventSlug).get()
+          .then((snap) => snap.docs.map((d) => d.data())),
       db.collection("eventHubs").doc(eventSlug).get(),
     ]);
-    if (obsSnap.empty) return;
+    if (!obsData.length) return;
 
     // An event excluded from hub stats (national/festival) still counts toward
     // a participant's records and species — it just belongs to no hub, so it
@@ -246,7 +254,7 @@ export async function refreshBadgesForEvent(
       undefined :
       (data?.hubId as string | undefined);
 
-    const contributions = foldObservations(obsSnap.docs.map((d) => d.data()));
+    const contributions = foldObservations(obsData);
     const union = admin.firestore.FieldValue.arrayUnion;
     const batch = db.batch();
 
@@ -319,11 +327,25 @@ async function awardForUsers(
  * raised, so a rebuild cannot take a badge away from anyone.
  *
  * @param {FirebaseFirestore.Firestore} db Firestore instance
- * @return {Promise<object>} summary counts
+ * @param {object} opts pass `{dryRun: true}` to compute and report without
+ *   writing anything. Worth using first: a state rebuild is repeatable, but
+ *   the awards it triggers are permanent, so an over-award cannot be undone.
+ * @return {Promise<object>} summary counts, the tier spread per badge, and the
+ *   busiest participants for checking against iNat by eye
  */
 export async function rebuildAllUserBadges(
   db: FirebaseFirestore.Firestore,
-): Promise<{ participants: number; observations: number; awarded: number }> {
+  opts: { dryRun?: boolean } = {},
+): Promise<{
+  dryRun: boolean;
+  participants: number;
+  observations: number;
+  awarded: number;
+  /** How many participants would sit at each tier, per badge. */
+  tierSpread: Record<string, { bronze: number; silver: number; gold: number }>;
+  /** The busiest participants, for eyeballing against iNat. */
+  sample: Array<{ userId: string } & BadgeValues>;
+}> {
   const [obsSnap, hubsSnap] = await Promise.all([
     db.collection("observations").get(),
     db.collection("eventHubs").get(),
@@ -375,6 +397,50 @@ export async function rebuildAllUserBadges(
     }
   });
 
+  // Reduce to the six measurements per participant, which is what both the
+  // tier spread and the sample are built from.
+  const valuesByUser = new Map<string, BadgeValues>();
+  for (const [userId, u] of byUser) {
+    valuesByUser.set(userId, valuesFromState({
+      recordsByEvent: u.recordsByEvent,
+      species: [...u.species],
+      crabSpecies: [...u.crabSpecies],
+      rareSpecies: [...u.rareSpecies],
+      hubs: [...u.hubs],
+    }));
+  }
+
+  const tierSpread: Record<string, { bronze: number; silver: number; gold: number }> = {};
+  for (const badge of BADGES) {
+    const counts = { bronze: 0, silver: 0, gold: 0 };
+    for (const values of valuesByUser.values()) {
+      const tier = tierFor(values[badge.metric], badge.tiers);
+      if (tier >= 1) counts.bronze++;
+      if (tier >= 2) counts.silver++;
+      if (tier >= 3) counts.gold++;
+    }
+    tierSpread[badge.id] = counts;
+  }
+
+  const sample = [...valuesByUser.entries()]
+    .sort((a, b) => b[1].records - a[1].records)
+    .slice(0, 10)
+    .map(([userId, v]) => ({ userId, ...v }));
+
+  // A dry run stops here. It matters more than it does for hub stats: awards
+  // are never revoked, so an over-award cannot be undone — there is no way
+  // back from having shown someone Gold.
+  if (opts.dryRun) {
+    return {
+      dryRun: true,
+      participants: valuesByUser.size,
+      observations: obsSnap.size,
+      awarded: 0,
+      tierSpread,
+      sample,
+    };
+  }
+
   // Firestore caps a batch at 500 operations.
   const ids = [...byUser.keys()];
   for (let i = 0; i < ids.length; i += 400) {
@@ -399,7 +465,14 @@ export async function rebuildAllUserBadges(
     awarded += await awardForUsers(db, ids.slice(i, i + 200));
   }
 
-  return { participants: ids.length, observations: obsSnap.size, awarded };
+  return {
+    dryRun: false,
+    participants: ids.length,
+    observations: obsSnap.size,
+    awarded,
+    tierSpread,
+    sample,
+  };
 }
 
 /**
@@ -407,10 +480,17 @@ export async function rebuildAllUserBadges(
  *
  * Same admin gate as rebuildHubStats and forceEventSync: an `admins/{uid}`
  * doc must exist. The client check only hides UI; this is the real boundary.
+ *
+ * Pass `{ dryRun: true }` to see what WOULD be awarded without writing. Do
+ * that first: awards are permanent by design, so a bad run cannot be undone.
+ *
+ * Note this populates EVERY participant, not the admin who called it — one run
+ * backfills the whole user base. Ongoing updates need no trigger at all;
+ * refreshBadgesForEvent handles them on each sync.
  */
 export const rebuildUserBadges = onCall(
   { region: "europe-west2", timeoutSeconds: 540, memory: "1GiB" },
-  async (request: CallableRequest<unknown>) => {
+  async (request: CallableRequest<{ dryRun?: boolean } | undefined>) => {
     if (!request.auth) {
       throw new HttpsError("failed-precondition", "Authentication required");
     }
@@ -422,9 +502,15 @@ export const rebuildUserBadges = onCall(
       throw new HttpsError("permission-denied", "Admin access required");
     }
 
-    logger.info("[rebuildUserBadges] starting", { uid });
-    const result = await rebuildAllUserBadges(db);
-    logger.info("[rebuildUserBadges] complete", { uid, ...result });
+    const dryRun = !!request.data?.dryRun;
+    logger.info("[rebuildUserBadges] starting", { uid, dryRun });
+    const result = await rebuildAllUserBadges(db, { dryRun });
+    logger.info("[rebuildUserBadges] complete", {
+      uid, dryRun,
+      participants: result.participants,
+      observations: result.observations,
+      awarded: result.awarded,
+    });
     return result;
   },
 );

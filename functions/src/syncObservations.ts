@@ -761,7 +761,7 @@ async function processEventObservations(
 async function recalculateStatsForEvent(
   db: FirebaseFirestore.Firestore,
   eventId: string
-): Promise<void> {
+): Promise<FirebaseFirestore.DocumentData[]> {
   console.log(`[syncObservations] Recalculating stats for event ${eventId}`);
 
   // Fetch all observations for this event
@@ -1009,6 +1009,9 @@ async function recalculateStatsForEvent(
   await batch.commit();
 
   console.log(`[syncObservations] Stats recalculated for event ${eventId}`);
+
+  // Handed to refreshBadgesForEvent so it does not re-read the same set.
+  return allObsSnap.docs.map((d) => d.data());
 }
 
 /**
@@ -1093,7 +1096,11 @@ async function syncSingleEvent(
     await processEventObservations(db, event, observations, { fullSync: false, deletedIds, allowTeamless: opts.allowTeamless });
   }
 
-  await recalculateStatsForEvent(db, slug);
+  // The returned observations are handed to the badge rollup below rather
+  // than letting it re-query. The scheduler runs every minute, so on a live
+  // event with thousands of records that second identical read was thousands
+  // of wasted reads per minute for as long as the event stayed live.
+  const eventObservations = await recalculateStatsForEvent(db, slug);
 
   // Roll the fresh per-event stats up into this event's hub so the hubs tab
   // stays live during an event. Scoped to one hub, and a no-op for events
@@ -1104,7 +1111,7 @@ async function syncSingleEvent(
   // Raise any badge tiers this sync has earned. Same contract as the hub
   // rollup above: scoped to the users who recorded at this event, and it
   // swallows its own errors so a rollup can never fail the sync.
-  await refreshBadgesForEvent(db, slug);
+  await refreshBadgesForEvent(db, slug, eventObservations);
 
   // Advance the cursor to the highest observation id seen.
   const maxId = observations.reduce(
