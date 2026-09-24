@@ -82,10 +82,11 @@ export class HubsPage implements OnInit {
   public isAdmin = false;
   public rebuildRunning = false;
   public rebuildSummary: string | null = null;
-  /** Backtest readout for the participant-majority route. */
-  public participantCheck: string | null = null;
-  /** Worklist for hubs/*.inatPlaceId, from the dry run. */
-  public unclaimedPlaces: string | null = null;
+  /**
+   * What to fix next, one line per kind of gap. Each unattributed event is
+   * missing something specific, and the fix differs: see UnattributedReason.
+   */
+  public rebuildWorklist: string[] = [];
 
   public loading = true;
   public loadFailed = false;
@@ -103,7 +104,6 @@ export class HubsPage implements OnInit {
   public totalEvents = 0;
   public totalParticipants = 0;
   public unattributedEvents = 0;
-  public excludedEvents = 0;
 
   async ngOnInit(): Promise<void> {
     await this.load();
@@ -124,8 +124,8 @@ export class HubsPage implements OnInit {
   /**
    * Rebuild hub attribution and rollups.
    *
-   * Run a dry run first. Attribution is partly inferred from event slugs, and
-   * the unattributed list shows which hubs need an `aliases` entry.
+   * One rule (story 7.2): an event counts for a hub when its iNat place is
+   * the hub's inatPlaceId. Run Test first; the worklist says what to set.
    *
    * @param {boolean} dryRun - report without writing
    */
@@ -133,62 +133,47 @@ export class HubsPage implements OnInit {
     if (this.rebuildRunning) return;
     this.rebuildRunning = true;
     this.rebuildSummary = null;
-    this.participantCheck = null;
-    this.unclaimedPlaces = null;
+    this.rebuildWorklist = [];
     try {
       const r = await this.hubStatsService.rebuild(dryRun);
 
-      // Full lists (~219 rows) go to the console; they're only needed during
-      // hub setup.
+      // Full lists go to the console; they're only needed during hub setup.
       console.info('[hubs] rebuildHubStats result', r);
       console.table(r.attribution);
-      console.info('[hubs] unattributed events', r.unattributed);
-      console.info('[hubs] excluded (national/festival)', r.excluded);
-      // Worklist for hubs/*.inatPlaceId when place_id attribution comes up empty.
-      console.info('[hubs] iNat places no hub claims (set these as inatPlaceId):');
+      console.info('[hubs] no place on the iNat project', r.unattributed.noPlace);
+      console.info('[hubs] iNat places no hub claims (set as inatPlaceId, unless a pilot):');
       console.table(r.unclaimedPlaces);
-      console.info('[hubs] participant-majority backtest', r.participantCheck);
-      console.table(r.participantCheck.disagreements);
-      console.table(r.participantCheck.attributedByParticipants);
-      console.table(r.participantCheck.multiHubSuppressed);
+      console.info('[hubs] places claimed by more than one hub:');
+      console.table(r.conflicts);
 
-      // Agreement rate on events where place_id already decided the hub: the
-      // measured precision of the participant route.
-      const pc = r.participantCheck;
-      this.participantCheck = pc.agreementRate === null ?
-        'Participant check: nothing to test. No event had both a firm ' +
-          'attribution and a confident participant majority.' :
-        `Participant check: matches place_id/slug on ` +
-          `${Math.round(pc.agreementRate * 100)}% of ${pc.testable} testable events ` +
-          `(${pc.disagreements.length} disagreed). ` +
-          `${pc.attributedByParticipants.length} attributed this way, ` +
-          `${pc.multiHubSuppressed.length} national/festival votes ignored.`;
-
-      const sources = Object.entries(r.bySource)
-        .filter(([, n]) => n > 0)
-        .map(([k, n]) => `${n} by ${k}`)
-        .join(', ');
-      // Count hubs that received events; r.hubs is the number of hub documents.
+      // r.hubs is the number of hub documents; count those that got events.
       const hubsWithEvents = new Set(r.attribution.map((a) => a.hubId)).size;
-      const totalEvents =
-        r.eventsAttributed + r.eventsUnattributed + r.eventsExcluded;
+      const totalEvents = r.eventsAttributed + r.eventsUnattributed;
       this.rebuildSummary =
         `${dryRun ? 'Dry run: ' : ''}` +
         `${r.eventsAttributed} of ${totalEvents} events attributed ` +
-        `to ${hubsWithEvents} of ${r.hubs} hubs (${sources}). ` +
-        `${r.eventsUnattributed} unattributed, ` +
-        `${r.eventsExcluded} excluded as national/festival. ` +
+        `to ${hubsWithEvents} of ${r.hubs} hubs. ` +
+        `${r.staleRemoved} old attributions ${dryRun ? 'would be' : ''} removed. ` +
         'Full lists in the console.';
 
-      // Shown on the page too, since this is the fix when place_id attributes
-      // nothing.
       const top = r.unclaimedPlaces.slice(0, 3)
         .map((p) => `${p.name || 'place ' + p.placeId} (${p.placeId}, ${p.events} events)`)
         .join('; ');
-      this.unclaimedPlaces = r.unclaimedPlaces.length ?
-        `${r.unclaimedPlaces.length} iNat places aren't on any hub. ` +
-          `Largest: ${top}. Set inatPlaceId on the matching hub.` :
-        null;
+      this.rebuildWorklist = [
+        r.conflicts.length ?
+          `${r.conflicts.length} iNat places are set on more than one hub, so ` +
+            'their events count for neither. Fix these first.' :
+          '',
+        r.unclaimedPlaces.length ?
+          `${r.unattributed.unclaimedPlace.length} events are at iNat places ` +
+            `no hub has. Largest: ${top}. Set inatPlaceId on the hub, ` +
+            'unless it is a pilot.' :
+          '',
+        r.unattributed.noPlace.length ?
+          `${r.unattributed.noPlace.length} events have no place on their ` +
+            'iNat project. Set one in iNat to count them.' :
+          '',
+      ].filter((line) => line.length > 0);
 
       if (!dryRun) {
         this.hubStatsService.invalidate();
@@ -243,7 +228,6 @@ export class HubsPage implements OnInit {
     this.totalParticipants = this.rows.reduce((sum, r) => sum + r.totals.participants, 0);
     // Whole-corpus figures, written identically onto every hub doc.
     this.unattributedEvents = this.stats[0]?.unattributedEvents ?? 0;
-    this.excludedEvents = this.stats[0]?.excludedEvents ?? 0;
   }
 
   /** Periods for the segment: all-time, then every year with data, newest first. */

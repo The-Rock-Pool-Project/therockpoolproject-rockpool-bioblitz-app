@@ -214,7 +214,6 @@ export const MOCK_CREATURE_STATS: CreatureStats[] = [
 
 /** Whole-corpus figures, repeated on every hub doc by the rebuild. */
 const MOCK_UNATTRIBUTED_EVENTS = 39;
-const MOCK_EXCLUDED_EVENTS = 8;
 
 /**
  * Real iNat taxon ids and photo URLs (fetched 2026-09-11). `square` matches
@@ -401,7 +400,6 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed) => ({
     Object.entries(seed.byYear).map(([year, p]) => [year, mockTotals(p)]),
   ),
   unattributedEvents: MOCK_UNATTRIBUTED_EVENTS,
-  excludedEvents: MOCK_EXCLUDED_EVENTS,
 }));
 
 // ---------------------------------------------------------------------------

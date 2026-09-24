@@ -34,7 +34,6 @@ export class HubStatsService {
             },
             byYear: data.byYear ?? {},
             unattributedEvents: data.unattributedEvents ?? 0,
-            excludedEvents: data.excludedEvents ?? 0,
           } as HubStats;
         });
         this.cached = stats;

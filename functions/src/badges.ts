@@ -246,13 +246,10 @@ export async function refreshBadgesForEvent(
     ]);
     if (!obsData.length) return;
 
-    // An event excluded from hub stats (national/festival) still counts toward
-    // a participant's records and species — it just belongs to no hub, so it
-    // contributes nothing to Wanderer.
-    const data = attribution.data();
-    const hubId = data?.excludedFromStats === true ?
-      undefined :
-      (data?.hubId as string | undefined);
+    // An event with no eventHubs doc still counts toward a participant's
+    // records and species — it just belongs to no hub, so it contributes
+    // nothing to Wanderer.
+    const hubId = attribution.data()?.hubId as string | undefined;
 
     const contributions = foldObservations(obsData);
     const union = admin.firestore.FieldValue.arrayUnion;
@@ -354,7 +351,7 @@ export async function rebuildAllUserBadges(
   const hubByEvent = new Map<string, string>();
   hubsSnap.forEach((doc) => {
     const d = doc.data();
-    if (d.excludedFromStats !== true && typeof d.hubId === "string") {
+    if (typeof d.hubId === "string") {
       hubByEvent.set(doc.id, d.hubId);
     }
   });

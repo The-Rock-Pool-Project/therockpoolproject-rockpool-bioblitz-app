@@ -57,36 +57,23 @@ export interface HubStats {
    * on every hub doc so the page can show that totals are partial.
    */
   unattributedEvents: number;
-  /**
-   * National bioblitz and community festival events, which count toward no
-   * hub by policy. Shown separately from `unattributedEvents`.
-   */
-  excludedEvents: number;
 }
 
 /** What the `rebuildHubStats` callable returns. Server shape: functions/src/hubStats.ts. */
+/** Why an event counts toward no hub. Each has its own fix; see the server. */
+export type UnattributedReason = 'noPlace' | 'unclaimedPlace' | 'conflict';
+
 export interface RebuildHubStatsResult {
   dryRun: boolean;
   hubs: number;
   eventsAttributed: number;
   eventsUnattributed: number;
-  eventsExcluded: number;
-  excluded: string[];
+  attribution: Array<{ slug: string; hubId: string }>;
+  unattributed: Record<UnattributedReason, string[]>;
+  /** Places no hub carries, most events first: the inatPlaceId worklist. */
   unclaimedPlaces: Array<{ placeId: number; name: string; events: number }>;
-  bySource: Record<string, number>;
-  attribution: Array<{ slug: string; hubId: string; source: string }>;
-  unattributed: string[];
-  participantCheck: {
-    testable: number;
-    agreed: number;
-    agreementRate: number | null;
-    disagreements: Array<{
-      slug: string; resolvedHubId: string; resolvedSource: string;
-      participantHubId: string; share: number; declaring: number;
-    }>;
-    attributedByParticipants: Array<{
-      slug: string; hubId: string; share: number; margin: number; declaring: number;
-    }>;
-    multiHubSuppressed: Array<{ slug: string; wouldHaveBeen: string; share: number }>;
-  };
+  /** Places carried by more than one hub — a config error. */
+  conflicts: Array<{ placeId: number; hubIds: string[]; events: number }>;
+  /** eventHubs docs removed (or that would be, on a dry run). */
+  staleRemoved: number;
 }

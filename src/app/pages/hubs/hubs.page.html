@@ -174,13 +174,9 @@
       </ul>
 
       <!-- Shown so partial totals don't look complete. -->
-      <p class="footnote" *ngIf="unattributedEvents || excludedEvents">
-        <span *ngIf="unattributedEvents">
-          {{ unattributedEvents | number }} events aren’t assigned to a hub yet.
-        </span>
-        <span *ngIf="excludedEvents">
-          National BioBlitz and festival events aren’t counted towards any hub.
-        </span>
+      <p class="footnote" *ngIf="unattributedEvents">
+        {{ unattributedEvents | number }} events aren’t linked to a hub
+        location, so they aren’t counted here.
       </p>
     </ng-container>
 
@@ -192,15 +188,12 @@
     <div class="admin-panel" *ngIf="isAdmin">
       <h3>Hub stats <span class="admin-panel__tag">admin</span></h3>
       <p class="admin-panel__note">
-        Attribution is partly inferred from event names and recorders’ home
-        hubs. Run Test first and check the participant agreement rate before
-        trusting home hubs. Anything unattributed needs an
-        <code>aliases</code> entry on the hub or an <code>eventHubs</code>
-        override.
+        An event counts for a hub when its iNat project’s place is the hub’s
+        <code>inatPlaceId</code>. Nothing else is inferred. Run Test first:
+        it lists what to set, and fixes to events are made in iNat.
       </p>
       <p class="admin-panel__summary" *ngIf="rebuildSummary">{{ rebuildSummary }}</p>
-      <p class="admin-panel__note" *ngIf="participantCheck">{{ participantCheck }}</p>
-      <p class="admin-panel__note" *ngIf="unclaimedPlaces">{{ unclaimedPlaces }}</p>
+      <p class="admin-panel__note" *ngFor="let line of rebuildWorklist">{{ line }}</p>
       <ion-button
         expand="block" shape="round" fill="outline" color="primary"
         [disabled]="rebuildRunning" (click)="rebuild(true)">

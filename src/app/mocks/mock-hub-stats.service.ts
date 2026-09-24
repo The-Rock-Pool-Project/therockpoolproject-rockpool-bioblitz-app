@@ -26,20 +26,11 @@ export class MockHubStatsService {
       hubs: MOCK_HUB_STATS.length,
       eventsAttributed: 0,
       eventsUnattributed: 0,
-      eventsExcluded: 0,
-      excluded: [],
-      unclaimedPlaces: [],
-      bySource: {},
       attribution: [],
-      unattributed: [],
-      participantCheck: {
-        testable: 0,
-        agreed: 0,
-        agreementRate: null,
-        disagreements: [],
-        attributedByParticipants: [],
-        multiHubSuppressed: [],
-      },
+      unattributed: { noPlace: [], unclaimedPlace: [], conflict: [] },
+      unclaimedPlaces: [],
+      conflicts: [],
+      staleRemoved: 0,
     };
   }
 

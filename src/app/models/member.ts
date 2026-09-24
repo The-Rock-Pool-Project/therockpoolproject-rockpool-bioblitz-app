@@ -45,10 +45,4 @@ export interface Hub {
    * events to hubs (functions/src/onEventJoin.ts, functions/src/hubStats.ts).
    */
   inatPlaceId?: number;
-  /**
-   * Alternative names for attributing events with no place id. Hubs are
-   * named after beaches ("Castle Beach") but slugs use the town
-   * ("brpc-falmouth-oct-2025"). See functions/src/hubStats.ts.
-   */
-  aliases?: string[];
 }

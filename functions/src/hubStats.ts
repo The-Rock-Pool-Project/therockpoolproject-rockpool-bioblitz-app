@@ -4,7 +4,7 @@ import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 import { inatFetch } from "./services/inat-client";
-import { fetchPlaceNames, parseEventMeta } from "./events";
+import { fetchPlaceNames } from "./events";
 
 const INAT_API = "https://api.inaturalist.org/v1";
 const UMBRELLA_PROJECT_ID = 220230;
@@ -12,30 +12,19 @@ const UMBRELLA_PROJECT_ID = 220230;
 const EVENT_HUBS_COLLECTION = "eventHubs";
 const HUB_STATS_COLLECTION = "hubStats";
 
-/** How an event's hub was decided. Kept so the guesses stay auditable. */
-type HubSource = "manual" | "declared" | "placeId" | "slug" | "participants";
+/** Firestore caps a batch at 500 operations; stay clear of the edge. */
+const BATCH_LIMIT = 450;
 
-interface HubDoc {
+export interface HubDoc {
   id: string;
   name: string;
   inatPlaceId?: number;
-  /**
-   * Optional extra names for slug matching, e.g. `['Falmouth']` on the Castle
-   * Beach hub. Hub places are beach-named ("Castle Beach Big Rock Pool
-   * Challenge Hub") but event slugs use the town ("brpc-falmouth-oct-2025"),
-   * so without aliases the fallback recovers almost nothing — measured
-   * 2026-09-10: 4 of 84 unattributed events. Adding a couple of aliases per
-   * hub is a far smaller job than hand-writing eventHubs overrides.
-   */
-  aliases?: string[];
 }
 
-interface UmbrellaEvent {
+export interface UmbrellaEvent {
   slug: string;
   title: string;
   placeId?: number;
-  /** Hub doc id declared in the project's [rockpool] block (`hub: cornwall`). */
-  declaredHub?: string;
   /** ISO date of the observation window start (iNat d1), for year bucketing. */
   startsAt?: string;
 }
@@ -65,260 +54,72 @@ interface HubAccumulator {
 }
 
 /**
- * Normalise a name or slug for token comparison: lowercase, split on anything
- * that is not a letter or digit. "Beadnell Haven Big Rock Pool Challenge Hub"
- * and "brpc-pilot-beadnell-august-2025" both become comparable token lists.
+ * Why an event could not be attributed. Each has its own fix, which is why
+ * the dry run reports them separately rather than as one list:
  *
- * @param {string} value - raw name, title or slug
- * @return {string[]} lowercase alphanumeric tokens
+ *   noPlace         the event's iNat project has no place — set one in iNat
+ *   unclaimedPlace  no hub carries the place — add it to the hub, unless the
+ *                   hub is a pilot, which deliberately has none (story 7.2,
+ *                   decision 5)
+ *   conflict        two hubs carry the same place — a config error
  */
-function tokenise(value: string): string[] {
-  return value.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 0);
-}
+export type UnattributedReason = "noPlace" | "unclaimedPlace" | "conflict";
 
-/**
- * Tokens that carry no location information and so must never drive a match.
- * Measured against the live umbrella on 2026-09-10: every hub place is named
- * "<Place> Big Rock Pool Challenge Hub", and event slugs are prefixed
- * "brpc-", "private-event-" or "trpp-". Without this list, "brpc" alone would
- * match every hub against every event.
- */
-const MATCH_STOPWORDS = new Set([
-  "big", "rock", "pool", "challenge", "hub", "bioblitz", "brpc", "trpp",
-  "private", "event", "events", "beach", "bay", "coast", "the", "and",
-  "project", "national", "pilot", "testing", "test", "day", "gb", "uk",
-]);
-
-/**
- * Shortest token that may carry a location on its own.
- *
- * Four-letter tokens are where false positives live: "east" from "East Sands"
- * matches "east-beach-hopeman", which is a different place entirely. Five
- * still admits "menai", "sands" and "kilve", which are distinctive.
- */
-const MIN_MATCH_TOKEN = 5;
-
-/**
- * Distinctive location tokens for a hub, from its name and any aliases.
- *
- * @param {HubDoc} hub - the hub
- * @return {string[]} tokens usable for matching
- */
-function matchTokens(hub: HubDoc): string[] {
-  const names = [hub.name, ...(hub.aliases ?? [])];
-  const tokens = names.flatMap(tokenise)
-    .filter((t) => t.length >= MIN_MATCH_TOKEN && !MATCH_STOPWORDS.has(t));
-  return [...new Set(tokens)];
-}
-
-/**
- * Thresholds for inferring an event's hub from who recorded at it.
- *
- * The premise: most people at an event are locals, a minority are visitors,
- * so the modal home hub of its recorders is usually the host. That premise is
- * sound for a hub's regular monthly events and WRONG for national events and
- * festivals, which draw from everywhere. These three gates exist to catch the
- * second case, and the dry run's backtest is how their values get checked
- * against reality rather than assumed.
- */
-
-/**
- * Below this many recorders WITH a declared home hub, the modal hub is noise:
- * two people from Falmouth is not evidence about a venue.
- */
-const MIN_HUB_DECLARING_PARTICIPANTS = 4;
-
-/** The leader must hold an outright majority of those who declared a hub. */
-const MIN_PARTICIPANT_SHARE = 0.5;
-
-/**
- * ...and must beat the runner-up by this margin. A genuinely local event is
- * lopsided (80/10); a national one is spread (35/25/20), and the spread is
- * the signal that no single hub hosted it. The margin catches events the bare
- * majority test would wave through.
- */
-const MIN_PARTICIPANT_MARGIN = 0.25;
-
-/**
- * Events that do not count toward any hub: the national bioblitzes and the
- * community festivals.
- *
- * WHY EXCLUDED rather than attributed. A hub that created its own child
- * project for the national bioblitz ("National BioBlitz event Shore Road
- * Whitley Lake") banks those records; a hub whose members took part but
- * logged into the shared `brpc-national-bioblitz-2026` project banks
- * nothing. The difference is administrative behaviour, not activity, and the
- * hubs page ranks hubs against each other — so it would show as a lead one
- * hub did not earn.
- *
- * Measured 2026-09-10 against live iNat counts:
- *
- *     brpc-national-bioblitz-2026        3801 obs   counts toward no hub
- *     brpc-national-bioblitz-2025        2365 obs   counts toward no hub
- *     community-bioblitz-festival         619 obs   counts toward no hub
- *     community-bioblitz-festival-2026    586 obs   counts toward no hub
- *     cbf-night / cbf-daytime             354 obs   counts toward no hub
- *     ...Shore Road Whitley Lake          162 obs   WOULD count (NE hub)
- *     ...Baiter, Poole Harbour            116 obs   WOULD count
- *
- * So 6,166 records already count toward nobody and 278 would count toward
- * two hubs. Excluding the last two costs little and makes the treatment
- * uniform: the national bioblitz contributes to no hub, full stop.
- *
- * The attribution is still RESOLVED and stored — we know Whitley Lake is the
- * North East hub's — it is just flagged `excludedFromStats` so the rollup
- * skips it. Keeping the knowledge separate from the policy means reversing
- * the policy later is a one-line change, and the page can distinguish
- * "not assigned to a hub" from "deliberately not counted".
- */
-const MULTI_HUB_NAME = /\bnational\b|\bfestival\b|\bcbf\b/i;
-
-/**
- * Whether an event is national/festival-wide and so excluded from hub stats.
- *
- * @param {UmbrellaEvent} event - the event
- * @return {boolean} true when it must not count toward any hub
- */
-export function looksMultiHub(event: UmbrellaEvent): boolean {
-  return MULTI_HUB_NAME.test(event.slug) || MULTI_HUB_NAME.test(event.title);
-}
-
-/** What the participant tally says, kept whole so the dry run can show it. */
-interface ParticipantVerdict {
-  /** Modal hub, or null when nobody who recorded declared a hub. */
-  hubId: string | null;
-  /** Recorders at this event whose member doc names a hub. */
-  declaring: number;
-  /** The modal hub's share of `declaring`, 0-1. */
-  share: number;
-  /** Lead over the runner-up, 0-1. 1 when there is no runner-up. */
-  margin: number;
-  /** Whether it clears all three gates. */
-  confident: boolean;
-}
-
-/**
- * Infer an event's hub from the home hubs of the people who recorded at it.
- *
- * Note this does NOT change what a hub's stats mean. The story fixed that a
- * hub's figures are the activity that happened AT it, visitors included; this
- * only uses members' home hubs as evidence about WHERE an event was, which is
- * a different question answered with the same field.
- *
- * @param {Map<string, number>} tally - recorder counts keyed by home hub id
- * @return {ParticipantVerdict} the modal hub and how strongly it is held
- */
-export function inferHubFromParticipants(tally: Map<string, number>): ParticipantVerdict {
-  const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const declaring = ranked.reduce((sum, [, n]) => sum + n, 0);
-
-  if (declaring === 0) {
-    return { hubId: null, declaring: 0, share: 0, margin: 0, confident: false };
-  }
-
-  const [leaderId, leaderCount] = ranked[0];
-  const runnerUp = ranked[1]?.[1] ?? 0;
-  const share = leaderCount / declaring;
-  const margin = (leaderCount - runnerUp) / declaring;
-
-  return {
-    hubId: leaderId,
-    declaring,
-    share,
-    margin,
-    confident:
-      declaring >= MIN_HUB_DECLARING_PARTICIPANTS &&
-      share >= MIN_PARTICIPANT_SHARE &&
-      margin >= MIN_PARTICIPANT_MARGIN,
-  };
-}
+export type Resolution =
+  | { hubId: string }
+  | { hubId: null; reason: UnattributedReason };
 
 /**
  * Decide which hub an event belongs to.
  *
- * Three passes, because measurement against the live umbrella on 2026-09-10
- * found 219 events, 158 with an iNat place_id and NONE declaring a hub:
+ * ONE RULE (story 7.2): an event belongs to a hub when its iNat project's
+ * place is that hub's `inatPlaceId`. Nothing is inferred. An event with no
+ * place, or a place no hub carries, counts toward no hub, and the fix is made
+ * in iNat — there is no override here, so iNat stays the single source of
+ * truth.
  *
- *   1. A `hub:` in the project's [rockpool] block. Unused today, but it is an
- *      admin's explicit statement, so it must win over anything inferred —
- *      and it is how a mis-attributed event gets corrected from iNat.
- *   2. place_id -> hubs/{id}.inatPlaceId. Mirrors findHubByPlaceId in
- *      onEventJoin.ts, and is the reliable automatic route. Note that having
- *      a place_id is NOT the same as resolving: of the 21 distinct place ids
- *      in the umbrella, 10 are named "<Place> Big Rock Pool Challenge Hub"
- *      and cover ~135 events, while the rest are ordinary iNat places
- *      (Cornwall, Falmouth Coast, United Kingdom) that no hub will claim.
- *      Those fall through to pass 3 rather than being treated as resolved.
- *   3. Distinctive tokens of the hub's name or `aliases` appearing in the
- *      event slug or title. Events with no place_id are named for their
- *      location ("brpc-ovingdean-july-2025", "brpc-falmouth-oct-2025"), but
- *      in the SHORT form, so a whole-name containment test fails on almost
- *      all of them — hence tokens rather than the full name. Even so,
- *      measured 2026-09-10 this pass alone recovers only 4 of 84, because
- *      the town in the slug is not the beach in the hub name. `aliases` on
- *      the hub doc is what closes that gap; run the dry run to see what is
- *      still missing and add aliases until the list is short enough to
- *      finish by hand.
+ * National and festival events follow the same rule as any other. A hub leg
+ * of the national that carries the hub's place counts for that hub.
  *
- *   4. The modal home hub of the people who recorded at the event, when it
- *      is held strongly enough (see inferHubFromParticipants) AND the event's
- *      name does not mark it as national or festival-wide (see
- *      MULTI_HUB_NAME). Last, because
- *      it is the only route that is statistical rather than referential —
- *      the other three point at a hub, this one votes for one. The dry run
- *      backtests it against the place_id attributions so the agreement rate
- *      is a measured number rather than an assumption.
+ * Story 7.1 had four more routes (a declared hub, a manual override, name
+ * matching with aliases, and the modal home hub of the recorders), plus a
+ * name-based national exclusion. All were removed on the client's direction;
+ * see planning/story 7.2.md for the reasons.
  *
- * Returns null when nothing matches, and also when two hubs match equally
- * well: a coin-flip between hubs is worse than an honest gap, because the
- * gap is counted and shown on the page while a wrong guess is invisible.
+ * Two hubs carrying the same place is a config error and resolves to neither.
+ * Picking one would be invisible on the page; a gap is counted and shown.
  *
- * @param {UmbrellaEvent} event - event to attribute
+ * @param {object} event - the event, of which only the place is read
  * @param {HubDoc[]} hubs - all hub docs
- * @param {ParticipantVerdict} [participants] - who recorded at the event
- * @return {{hubId: string, source: HubSource} | null} the resolved hub, or null
+ * @return {Resolution} the hub, or why there is none
  */
 export function resolveHubForEvent(
-  event: UmbrellaEvent,
+  event: Pick<UmbrellaEvent, "placeId">,
   hubs: HubDoc[],
-  participants?: ParticipantVerdict,
-): { hubId: string; source: HubSource } | null {
-  if (event.declaredHub && hubs.some((h) => h.id === event.declaredHub)) {
-    return { hubId: event.declaredHub, source: "declared" };
-  }
+): Resolution {
+  if (!event.placeId) return { hubId: null, reason: "noPlace" };
+  const claimants = hubs.filter((h) => h.inatPlaceId === event.placeId);
+  if (claimants.length === 1) return { hubId: claimants[0].id };
+  return {
+    hubId: null,
+    reason: claimants.length === 0 ? "unclaimedPlace" : "conflict",
+  };
+}
 
-  if (event.placeId) {
-    const byPlace = hubs.find((h) => h.inatPlaceId === event.placeId);
-    if (byPlace) return { hubId: byPlace.id, source: "placeId" };
-  }
-
-  const haystack = new Set([...tokenise(event.slug), ...tokenise(event.title)]);
-  let best: { hubId: string; hits: number } | null = null;
-  let tied = false;
-
-  for (const hub of hubs) {
-    const hits = matchTokens(hub).filter((t) => haystack.has(t)).length;
-    if (hits === 0) continue;
-    if (!best || hits > best.hits) {
-      best = { hubId: hub.id, hits };
-      tied = false;
-    } else if (hits === best.hits) {
-      tied = true;
-    }
-  }
-
-  if (best && !tied) return { hubId: best.hubId, source: "slug" };
-
-  // Still guarded here as well as at the exclusion above: if the exclusion
-  // policy is ever relaxed, a national event must STILL not be claimed by
-  // whichever hub happened to send the most people.
-  if (participants?.confident && participants.hubId &&
-      !looksMultiHub(event) &&
-      hubs.some((h) => h.id === participants.hubId)) {
-    return { hubId: participants.hubId, source: "participants" };
-  }
-
-  return null;
+/**
+ * Read a hub's place id, tolerating how it will actually be entered.
+ *
+ * `inatPlaceId` is set by hand in the Firebase console, where it is easy to
+ * save "12345" as a string. A strict comparison against the numeric place id
+ * from iNat would then never match, and the hub would silently get nothing.
+ *
+ * @param {unknown} value - the stored field
+ * @return {number | undefined} the place id, or undefined when unusable
+ */
+export function toPlaceId(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
 /**
@@ -341,7 +142,6 @@ async function fetchUmbrellaEvents(): Promise<UmbrellaEvent[]> {
           slug: string;
           title: string;
           place_id?: number;
-          description?: string;
           rule_preferences?: Array<{ field: string; value: string | number | boolean }>;
         };
       }>;
@@ -358,7 +158,6 @@ async function fetchUmbrellaEvents(): Promise<UmbrellaEvent[]> {
       slug: p.slug,
       title: p.title,
       placeId: p.place_id,
-      declaredHub: parseEventMeta(p.description || undefined).meta.hub,
       startsAt: typeof d1 === "string" ? d1 : undefined,
     });
   }
@@ -469,6 +268,23 @@ function serialiseTotals(acc: HubAccumulator) {
 }
 
 /**
+ * A hub's totals and per-year buckets, ready to store. Pure, so the rebuild
+ * planner can use it without touching Firestore.
+ *
+ * @param {HubAccumulator} totals - all-time accumulator
+ * @param {Map<string, HubAccumulator>} [years] - per-year accumulators
+ * @return {object} the stored totals and byYear
+ */
+function serialiseHub(totals: HubAccumulator, years?: Map<string, HubAccumulator>) {
+  const byYear: Record<string, ReturnType<typeof serialiseTotals>> = {};
+  for (const [year, acc] of years ?? []) byYear[year] = serialiseTotals(acc);
+  // No root-level species list: each period's bundle carries its own
+  // highlights, so a second all-time copy here could only drift out of step
+  // with them.
+  return { totals: serialiseTotals(totals), byYear };
+}
+
+/**
  * Build the `hubStats/{hubId}` document body for one hub.
  *
  * `unattributedEvents` is deliberately NOT set here — it is a whole-corpus
@@ -476,26 +292,14 @@ function serialiseTotals(acc: HubAccumulator) {
  * leave the existing value alone.
  *
  * @param {HubDoc} hub - the hub being written
- * @param {HubAccumulator} totals - all-time accumulator
- * @param {Map<string, HubAccumulator>} [years] - per-year accumulators
+ * @param {object} stats - output of serialiseHub
  * @return {object} document body, without unattributedEvents
  */
-function buildHubPayload(
-  hub: HubDoc,
-  totals: HubAccumulator,
-  years?: Map<string, HubAccumulator>,
-) {
-  const byYear: Record<string, ReturnType<typeof serialiseTotals>> = {};
-  for (const [year, acc] of years ?? []) byYear[year] = serialiseTotals(acc);
-
+function buildHubPayload(hub: HubDoc, stats: ReturnType<typeof serialiseHub>) {
   return {
     hubId: hub.id,
     hubName: hub.name,
-    totals: serialiseTotals(totals),
-    byYear,
-    // No root-level species list: each period's bundle carries its own
-    // highlights, so a second all-time copy here could only drift out of
-    // step with them.
+    ...stats,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 }
@@ -551,9 +355,6 @@ export async function refreshHubStatsForEvent(
     const attribution = await db.collection(EVENT_HUBS_COLLECTION).doc(eventSlug).get();
     const hubId = attribution.data()?.hubId as string | undefined;
     if (!hubId) return;
-    // A national event may carry a hubId for the record while counting
-    // toward nobody; syncing it must not pull it into that hub's totals.
-    if (attribution.data()?.excludedFromStats === true) return;
 
     const [hubSnap, siblings] = await Promise.all([
       db.collection("hubs").doc(hubId).get(),
@@ -563,7 +364,6 @@ export async function refreshHubStatsForEvent(
 
     const eventYear = new Map<string, string | undefined>();
     siblings.forEach((doc) => {
-      if (doc.data().excludedFromStats === true) return;
       eventYear.set(doc.id, (doc.data().year as string | null) ?? undefined);
     });
     const slugs = [...eventYear.keys()];
@@ -601,7 +401,7 @@ export async function refreshHubStatsForEvent(
     // merge:true so the whole-corpus `unattributedEvents` written by the last
     // full rebuild survives.
     await db.collection(HUB_STATS_COLLECTION).doc(hubId).set(
-      buildHubPayload(hub, totals, years),
+      buildHubPayload(hub, serialiseHub(totals, years)),
       { merge: true },
     );
     logger.info("[hubStats] refreshed hub after event sync", { hubId, eventSlug });
@@ -610,273 +410,103 @@ export async function refreshHubStatsForEvent(
   }
 }
 
-/**
- * Rebuild every hub's stats from scratch.
- *
- * Aggregates the per-event stats that already exist (`userStats`,
- * `taxonomyStats`) rather than re-reading observations — those collections
- * are already the expensive work, done once per sync.
- *
- * Reads each stats collection ONCE and groups in memory instead of querying
- * per event. With ~219 events that is a few thousand small reads in a single
- * pass, rather than several hundred round trips.
- *
- * Idempotent: safe to run repeatedly, and existing manual attributions are
- * preserved.
- *
- * In `dryRun` mode it resolves and reports but writes nothing. Attribution is
- * partly inferred from event slugs, so being able to READ the mapping before
- * committing to it is the difference between a checkable backfill and a
- * guess — run it dry first, read `attribution` and `unattributed`, then run
- * it for real.
- *
- * @param {FirebaseFirestore.Firestore} db - Firestore instance
- * @param {object} [opts] - options
- * @param {boolean} [opts.dryRun] - resolve and report without writing
- * @return {Promise<object>} summary counts, plus the full mapping
- */
-export async function rebuildAllHubStats(
-  db: FirebaseFirestore.Firestore,
-  opts: { dryRun?: boolean } = {},
-): Promise<{
+/** What a rebuild reports. The same shape for a dry run and a real one. */
+export interface RebuildHubStatsResult {
   dryRun: boolean;
   hubs: number;
   eventsAttributed: number;
   eventsUnattributed: number;
-  /** National/festival events deliberately not counted toward any hub. */
-  eventsExcluded: number;
-  excluded: string[];
+  attribution: Array<{ slug: string; hubId: string }>;
+  /** Unattributed event slugs, grouped by what fixes them. */
+  unattributed: Record<UnattributedReason, string[]>;
   /**
-   * iNat places held by events that no hub claimed, worst first. Populated on
-   * a dry run only. Copy `placeId` onto the matching `hubs/{id}.inatPlaceId`
-   * to convert `events` of these from guesswork into a firm attribution.
+   * Places carried by events that no hub claims, most events first. The
+   * worklist for `hubs/{id}.inatPlaceId`. Names are fetched on a dry run only.
    */
   unclaimedPlaces: Array<{ placeId: number; name: string; events: number }>;
-  bySource: Record<string, number>;
-  attribution: Array<{ slug: string; hubId: string; source: HubSource }>;
-  unattributed: string[];
-  participantCheck: {
-    /** Events a referential route decided AND the participant vote was confident about. */
-    testable: number;
-    agreed: number;
-    /** Agreement rate 0-1, or null when nothing was testable. */
-    agreementRate: number | null;
-    disagreements: Array<{
-      slug: string; resolvedHubId: string; resolvedSource: HubSource;
-      participantHubId: string; share: number; declaring: number;
-    }>;
-    attributedByParticipants: Array<{
-      slug: string; hubId: string; share: number; margin: number; declaring: number;
-    }>;
-    /** Confident votes discarded because the event name says national/festival. */
-    multiHubSuppressed: Array<{ slug: string; wouldHaveBeen: string; share: number }>;
-  };
-}> {
-  // Everything up front: attribution now depends on userStats (to see who
-  // recorded at each event) and on members (to see where they are from), so
-  // the stats reads can no longer wait until after attribution.
-  const [hubsSnap, events, existingAttribution, membersSnap, userStatsSnap, taxonomyStatsSnap] =
-    await Promise.all([
-      db.collection("hubs").get(),
-      fetchUmbrellaEvents(),
-      db.collection(EVENT_HUBS_COLLECTION).get(),
-      db.collection("members").get(),
-      db.collection("userStats").get(),
-      db.collection("taxonomyStats").get(),
-    ]);
+  /** Places claimed by more than one hub. Each is a config error to fix. */
+  conflicts: Array<{ placeId: number; hubIds: string[]; events: number }>;
+  /**
+   * `eventHubs` docs that no longer match an attribution and are deleted (or
+   * would be, on a dry run): events that lost their hub, or left the umbrella.
+   */
+  staleRemoved: number;
+}
 
-  const hubs: HubDoc[] = hubsSnap.docs.map((d) => ({
-    id: d.id,
-    name: (d.data().name as string) ?? d.id,
-    inatPlaceId: d.data().inatPlaceId as number | undefined,
-  }));
+/** Everything a rebuild reads, already loaded. */
+export interface HubRebuildInput {
+  hubs: HubDoc[];
+  events: UmbrellaEvent[];
+  /** Slugs of the `eventHubs` docs that exist now. */
+  existingEventHubIds: string[];
+  userStats: FirebaseFirestore.DocumentData[];
+  taxonomyStats: FirebaseFirestore.DocumentData[];
+}
 
-  // A manual attribution is a human decision and always wins over anything
-  // we can infer.
-  const manual = new Map<string, string>();
-  existingAttribution.forEach((doc) => {
-    const data = doc.data();
-    if (data.source === "manual" && typeof data.hubId === "string") {
-      manual.set(doc.id, data.hubId);
-    }
-  });
+/** Everything a rebuild would write, and the report, before any I/O. */
+export interface HubRebuildPlan {
+  /** eventHubs docs to set whole. */
+  eventHubs: Array<{ slug: string; hubId: string; year: string | null }>;
+  /** eventHubs doc ids to delete. */
+  deletes: string[];
+  /** One entry per hub — including hubs with nothing, which read zero. */
+  hubStats: Array<{ hub: HubDoc; stats: ReturnType<typeof serialiseHub> }>;
+  unattributedEvents: number;
+  /** The report, less the place names that only a dry run fetches. */
+  report: Omit<RebuildHubStatsResult, "dryRun">;
+}
 
-  const hubIds = new Set(hubs.map((h) => h.id));
-
-  // Home hub per member. `members/{uid}.hub` is a required registration field
-  // holding a hubs/{id} doc id, and userStats.userId is that same uid, so the
-  // join is direct. Values pointing at hubs that no longer exist are dropped
-  // rather than tallied for a hub we cannot name.
-  const memberHub = new Map<string, string>();
-  membersSnap.forEach((doc) => {
-    const hub = doc.data().hub as string | undefined;
-    if (hub && hubIds.has(hub)) memberHub.set(doc.id, hub);
-  });
-
-  // Recorders per event, tallied by their home hub. Counts PEOPLE, not
-  // observations: one prolific visitor must not outvote four locals.
-  const participantTally = new Map<string, Map<string, number>>();
-  userStatsSnap.forEach((doc) => {
-    const d = doc.data();
-    const eventId = d.eventId as string;
-    const hub = memberHub.get(d.userId as string);
-    if (!eventId || !hub) return;
-    let tally = participantTally.get(eventId);
-    if (!tally) {
-      tally = new Map();
-      participantTally.set(eventId, tally);
-    }
-    tally.set(hub, (tally.get(hub) ?? 0) + 1);
-  });
+/**
+ * Decide everything a rebuild does, without touching Firestore or iNat.
+ *
+ * Kept pure so that every rule in story 7.2 — who is attributed, what is
+ * deleted, which hubs read zero — is testable in the ordinary `npm test` run.
+ * `rebuildAllHubStats` does the reads, calls this, and performs what it
+ * returns.
+ *
+ * @param {HubRebuildInput} input - everything the rebuild reads
+ * @return {HubRebuildPlan} the writes, deletes and report
+ */
+export function planHubRebuild(input: HubRebuildInput): HubRebuildPlan {
+  const { hubs, events } = input;
 
   const eventHub = new Map<string, string>();
   const eventYear = new Map<string, string>();
-  const bySource: Record<string, number> = {
-    manual: 0, declared: 0, placeId: 0, slug: 0, participants: 0,
+  const unattributed: Record<UnattributedReason, string[]> = {
+    noPlace: [], unclaimedPlace: [], conflict: [],
   };
-  const attribution: Array<{ slug: string; hubId: string; source: HubSource }> = [];
-  const unattributedSlugs: string[] = [];
-
-  const backtest = {
-    total: 0,
-    agreed: 0,
-    disagreements: [] as Array<{
-      slug: string; resolvedHubId: string; resolvedSource: HubSource;
-      participantHubId: string; share: number; declaring: number;
-    }>,
-  };
-  const participantAttributions: Array<{
-    slug: string; hubId: string; share: number; margin: number; declaring: number;
-  }> = [];
-  // Events where a confident participant vote was thrown away because the
-  // name marks them national/festival-wide. Reported so the rule is auditable
-  // rather than silent — if a real local event turns up here, its name is
-  // misleading and it wants a manual override.
-  const multiHubSuppressed: Array<{ slug: string; wouldHaveBeen: string; share: number }> = [];
-  // Place ids carried by events that did NOT resolve via place_id. This is
-  // the worklist for populating hubs/*.inatPlaceId: the dry run reports each
-  // one with its iNat name and how many events it would win, so "0 by
-  // placeId" becomes a list of rows to fill in rather than a mystery.
   const unclaimedPlaceEvents = new Map<number, number>();
-  // Deliberately not counted, as distinct from "could not be attributed".
-  const excludedSlugs: string[] = [];
+  const conflictPlaceEvents = new Map<number, number>();
 
-  const attributionBatch = db.batch();
   for (const event of events) {
     if (event.startsAt) {
       eventYear.set(event.slug, String(new Date(event.startsAt).getUTCFullYear()));
     }
 
-    const verdict = inferHubFromParticipants(participantTally.get(event.slug) ?? new Map());
-    const manualHub = manual.get(event.slug);
-    const resolved = manualHub ?
-      { hubId: manualHub, source: "manual" as HubSource } :
-      resolveHubForEvent(event, hubs, verdict);
-
-    // Backtest: where a referential route already decided the hub, check what
-    // the participant majority WOULD have said. Agreement over that set is a
-    // measured precision estimate for the participant route — the only honest
-    // basis for trusting it on events nothing else can attribute.
-    if (resolved && resolved.source !== "participants" && verdict.confident) {
-      backtest.total++;
-      if (verdict.hubId === resolved.hubId) {
-        backtest.agreed++;
-      } else {
-        backtest.disagreements.push({
-          slug: event.slug,
-          resolvedHubId: resolved.hubId,
-          resolvedSource: resolved.source,
-          participantHubId: verdict.hubId ?? "",
-          share: Math.round(verdict.share * 100) / 100,
-          declaring: verdict.declaring,
-        });
-      }
-    }
-
-    if (!resolved && verdict.confident && verdict.hubId && looksMultiHub(event)) {
-      multiHubSuppressed.push({
-        slug: event.slug,
-        wouldHaveBeen: verdict.hubId,
-        share: Math.round(verdict.share * 100) / 100,
-      });
-    }
-
-    if (event.placeId && resolved?.source !== "placeId") {
-      unclaimedPlaceEvents.set(
-        event.placeId,
-        (unclaimedPlaceEvents.get(event.placeId) ?? 0) + 1,
-      );
-    }
-
-    if (resolved?.source === "participants") {
-      participantAttributions.push({
-        slug: event.slug,
-        hubId: resolved.hubId,
-        share: Math.round(verdict.share * 100) / 100,
-        margin: Math.round(verdict.margin * 100) / 100,
-        declaring: verdict.declaring,
-      });
-    }
-
-    // National and festival events are resolved and stored if we can work
-    // out where they were, but never counted. See MULTI_HUB_NAME.
-    const excluded = looksMultiHub(event);
-    if (excluded) {
-      excludedSlugs.push(event.slug);
-      attributionBatch.set(
-        db.collection(EVENT_HUBS_COLLECTION).doc(event.slug),
-        {
-          hubId: resolved?.hubId ?? null,
-          source: resolved?.source ?? null,
-          excludedFromStats: true,
-          excludedReason: "national or festival event",
-          year: eventYear.get(event.slug) ?? null,
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-        { merge: true },
-      );
+    const resolved = resolveHubForEvent(event, hubs);
+    if (resolved.hubId !== null) {
+      eventHub.set(event.slug, resolved.hubId);
       continue;
     }
 
-    if (!resolved) {
-      unattributedSlugs.push(event.slug);
-      continue;
+    unattributed[resolved.reason].push(event.slug);
+    // placeId is always set for these two reasons; the guard is for the type.
+    if (event.placeId && resolved.reason === "unclaimedPlace") {
+      unclaimedPlaceEvents.set(event.placeId, (unclaimedPlaceEvents.get(event.placeId) ?? 0) + 1);
     }
-
-    eventHub.set(event.slug, resolved.hubId);
-    bySource[resolved.source]++;
-    attribution.push({ slug: event.slug, hubId: resolved.hubId, source: resolved.source });
-    attributionBatch.set(
-      db.collection(EVENT_HUBS_COLLECTION).doc(event.slug),
-      {
-        hubId: resolved.hubId,
-        source: resolved.source,
-        // Stored so refreshHubStatsForEvent can bucket by year without
-        // refetching the umbrella project on every sync tick.
-        year: eventYear.get(event.slug) ?? null,
-        // Explicit false, not omitted: these docs are written with merge, so
-        // a renamed event that no longer looks national must have its old
-        // exclusion cleared rather than inherited.
-        excludedFromStats: false,
-        excludedReason: null,
-        resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+    if (event.placeId && resolved.reason === "conflict") {
+      conflictPlaceEvents.set(event.placeId, (conflictPlaceEvents.get(event.placeId) ?? 0) + 1);
+    }
   }
-  if (!opts.dryRun) await attributionBatch.commit();
-
-  const blank = blankAccumulator;
 
   // Totals and per-year buckets are accumulated side by side so the client
   // can filter by period from a single document.
   const totals = new Map<string, HubAccumulator>();
   const byYear = new Map<string, Map<string, HubAccumulator>>();
-
   const accFor = (hubId: string, year?: string): HubAccumulator[] => {
     let total = totals.get(hubId);
     if (!total) {
-      total = blank();
+      total = blankAccumulator();
       totals.set(hubId, total);
     }
     if (!year) return [total];
@@ -888,7 +518,7 @@ export async function rebuildAllHubStats(
     }
     let yearAcc = years.get(year);
     if (!yearAcc) {
-      yearAcc = blank();
+      yearAcc = blankAccumulator();
       years.set(year, yearAcc);
     }
     return [total, yearAcc];
@@ -897,79 +527,168 @@ export async function rebuildAllHubStats(
   for (const [slug, hubId] of eventHub) {
     for (const acc of accFor(hubId, eventYear.get(slug))) acc.events++;
   }
-
-  userStatsSnap.forEach((doc) => {
-    const d = doc.data();
+  for (const d of input.userStats) {
     const hubId = eventHub.get(d.eventId as string);
-    if (!hubId) return;
-    for (const acc of accFor(hubId, eventYear.get(d.eventId as string))) {
-      addUserStats(acc, d);
-    }
-  });
-
-  taxonomyStatsSnap.forEach((doc) => {
-    const d = doc.data();
-    const hubId = eventHub.get(d.eventId as string);
-    if (!hubId) return;
-    for (const acc of accFor(hubId, eventYear.get(d.eventId as string))) {
-      addTaxonomyStats(acc, d);
-    }
-  });
-
-  const writeBatch = db.batch();
-  for (const hub of hubs) {
-    writeBatch.set(
-      db.collection(HUB_STATS_COLLECTION).doc(hub.id),
-      {
-        ...buildHubPayload(hub, totals.get(hub.id) ?? blank(), byYear.get(hub.id)),
-        // Surfaced on the page rather than hidden: attribution is partly
-        // inferred, so partial totals must not look authoritative.
-        unattributedEvents: unattributedSlugs.length,
-        // Kept separate from the above: "we could not work out which hub" and
-        // "this deliberately counts toward nobody" are different statements
-        // and the page says so.
-        excludedEvents: excludedSlugs.length,
-      },
-      { merge: true },
-    );
+    if (!hubId) continue;
+    for (const acc of accFor(hubId, eventYear.get(d.eventId as string))) addUserStats(acc, d);
   }
-  if (!opts.dryRun) await writeBatch.commit();
+  for (const d of input.taxonomyStats) {
+    const hubId = eventHub.get(d.eventId as string);
+    if (!hubId) continue;
+    for (const acc of accFor(hubId, eventYear.get(d.eventId as string))) addTaxonomyStats(acc, d);
+  }
 
-  // Names only on a dry run: this is a setup aid, and a scheduled rebuild
-  // should not make an extra iNat call for a field nobody reads.
+  // Any existing attribution that is not in the new one: an event that lost
+  // its hub, or one that has left the umbrella altogether.
+  const deletes = input.existingEventHubIds.filter((slug) => !eventHub.has(slug)).sort();
+
+  const eventsUnattributed =
+    unattributed.noPlace.length + unattributed.unclaimedPlace.length +
+    unattributed.conflict.length;
+
+  return {
+    eventHubs: [...eventHub.entries()]
+      .map(([slug, hubId]) => ({ slug, hubId, year: eventYear.get(slug) ?? null }))
+      .sort((a, b) => a.slug.localeCompare(b.slug)),
+    deletes,
+    hubStats: hubs.map((hub) => ({
+      hub,
+      stats: serialiseHub(totals.get(hub.id) ?? blankAccumulator(), byYear.get(hub.id)),
+    })),
+    unattributedEvents: eventsUnattributed,
+    report: {
+      hubs: hubs.length,
+      eventsAttributed: eventHub.size,
+      eventsUnattributed,
+      attribution: [...eventHub.entries()]
+        .map(([slug, hubId]) => ({ slug, hubId }))
+        .sort((a, b) => a.slug.localeCompare(b.slug)),
+      unattributed: {
+        noPlace: unattributed.noPlace.sort(),
+        unclaimedPlace: unattributed.unclaimedPlace.sort(),
+        conflict: unattributed.conflict.sort(),
+      },
+      unclaimedPlaces: [...unclaimedPlaceEvents.entries()]
+        .map(([placeId, n]) => ({ placeId, name: "", events: n }))
+        .sort((a, b) => b.events - a.events || a.placeId - b.placeId),
+      conflicts: [...conflictPlaceEvents.entries()]
+        .map(([placeId, n]) => ({
+          placeId,
+          hubIds: hubs.filter((h) => h.inatPlaceId === placeId).map((h) => h.id).sort(),
+          events: n,
+        }))
+        .sort((a, b) => a.placeId - b.placeId),
+      staleRemoved: deletes.length,
+    },
+  };
+}
+
+/**
+ * Commit writes in batches under Firestore's 500-operation cap. The umbrella
+ * holds ~219 events today and only grows.
+ *
+ * @param {FirebaseFirestore.Firestore} db - Firestore instance
+ * @param {Array<Function>} writes - queued writes, each adding to a batch
+ * @return {Promise<void>} resolves once every batch has committed
+ */
+async function commitInChunks(
+  db: FirebaseFirestore.Firestore,
+  writes: Array<(b: FirebaseFirestore.WriteBatch) => void>,
+): Promise<void> {
+  for (let i = 0; i < writes.length; i += BATCH_LIMIT) {
+    const batch = db.batch();
+    for (const write of writes.slice(i, i + BATCH_LIMIT)) write(batch);
+    await batch.commit();
+  }
+}
+
+/**
+ * Rebuild every hub's stats from scratch.
+ *
+ * Reads, then hands every decision to `planHubRebuild`, then writes. The
+ * stats come from the per-event rollups that already exist (`userStats`,
+ * `taxonomyStats`), each read once, rather than from observations.
+ *
+ * Every write is a WHOLE-document set, never a merge:
+ *
+ *   - `eventHubs`: so no field from an older attribution model survives.
+ *   - `hubStats`: Firestore merges nested maps key by key, so under
+ *     `merge: true` a hub that lost all its 2025 events would keep its old
+ *     `byYear['2025']`. A full rebuild owns the whole document.
+ *
+ * And any `eventHubs` doc the plan no longer contains is deleted. Without
+ * that, an event whose place is removed in iNat — the fix story 7.2 relies
+ * on — would keep crediting its old hub, both on the next per-sync refresh
+ * and in the Wanderer badge.
+ *
+ * Idempotent. In `dryRun` mode it reports and writes nothing.
+ *
+ * @param {FirebaseFirestore.Firestore} db - Firestore instance
+ * @param {object} [opts] - options
+ * @param {boolean} [opts.dryRun] - report without writing
+ * @return {Promise<RebuildHubStatsResult>} the report
+ */
+export async function rebuildAllHubStats(
+  db: FirebaseFirestore.Firestore,
+  opts: { dryRun?: boolean } = {},
+): Promise<RebuildHubStatsResult> {
+  const [hubsSnap, events, existingAttribution, userStatsSnap, taxonomyStatsSnap] =
+    await Promise.all([
+      db.collection("hubs").get(),
+      fetchUmbrellaEvents(),
+      db.collection(EVENT_HUBS_COLLECTION).get(),
+      db.collection("userStats").get(),
+      db.collection("taxonomyStats").get(),
+    ]);
+
+  const plan = planHubRebuild({
+    hubs: hubsSnap.docs.map((d) => ({
+      id: d.id,
+      name: (d.data().name as string) ?? d.id,
+      inatPlaceId: toPlaceId(d.data().inatPlaceId),
+    })),
+    events,
+    existingEventHubIds: existingAttribution.docs.map((d) => d.id),
+    userStats: userStatsSnap.docs.map((d) => d.data()),
+    taxonomyStats: taxonomyStatsSnap.docs.map((d) => d.data()),
+  });
+
+  if (!opts.dryRun) {
+    const writes: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
+    for (const { slug, hubId, year } of plan.eventHubs) {
+      writes.push((b) => b.set(db.collection(EVENT_HUBS_COLLECTION).doc(slug), {
+        hubId,
+        // Stored so refreshHubStatsForEvent can bucket by year without
+        // refetching the umbrella project on every sync tick.
+        year,
+        resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }));
+    }
+    for (const slug of plan.deletes) {
+      writes.push((b) => b.delete(db.collection(EVENT_HUBS_COLLECTION).doc(slug)));
+    }
+    for (const { hub, stats } of plan.hubStats) {
+      writes.push((b) => b.set(db.collection(HUB_STATS_COLLECTION).doc(hub.id), {
+        ...buildHubPayload(hub, stats),
+        // A whole-corpus figure, the same on every hub doc. Shown on the page
+        // so the totals are not mistaken for the whole project's activity.
+        unattributedEvents: plan.unattributedEvents,
+      }));
+    }
+    await commitInChunks(db, writes);
+  }
+
+  // Names only on a dry run: this is a setup aid, and a real rebuild should
+  // not make an extra iNat call for a field nobody reads.
   const placeNames = opts.dryRun ?
-    await fetchPlaceNames([...unclaimedPlaceEvents.keys()]) :
+    await fetchPlaceNames(plan.report.unclaimedPlaces.map((p) => p.placeId)) :
     new Map<number, string>();
-  const unclaimedPlaces = [...unclaimedPlaceEvents.entries()]
-    .map(([placeId, events]) => ({
-      placeId,
-      name: placeNames.get(placeId) ?? "",
-      events,
-    }))
-    .sort((a, b) => b.events - a.events || a.placeId - b.placeId);
 
   return {
     dryRun: !!opts.dryRun,
-    hubs: hubs.length,
-    eventsAttributed: eventHub.size,
-    eventsUnattributed: unattributedSlugs.length,
-    eventsExcluded: excludedSlugs.length,
-    excluded: excludedSlugs.sort(),
-    unclaimedPlaces,
-    bySource,
-    attribution: attribution.sort((a, b) => a.slug.localeCompare(b.slug)),
-    unattributed: unattributedSlugs.sort(),
-    participantCheck: {
-      testable: backtest.total,
-      agreed: backtest.agreed,
-      agreementRate: backtest.total > 0 ?
-        Math.round((backtest.agreed / backtest.total) * 100) / 100 :
-        null,
-      disagreements: backtest.disagreements.sort((a, b) => a.slug.localeCompare(b.slug)),
-      attributedByParticipants: participantAttributions.sort((a, b) =>
-        a.slug.localeCompare(b.slug)),
-      multiHubSuppressed: multiHubSuppressed.sort((a, b) => a.slug.localeCompare(b.slug)),
-    },
+    ...plan.report,
+    unclaimedPlaces: plan.report.unclaimedPlaces
+      .map((p) => ({ ...p, name: placeNames.get(p.placeId) ?? "" })),
   };
 }
 
@@ -1009,11 +728,10 @@ export const rebuildHubStats = onCall(
       dryRun,
       hubs: result.hubs,
       eventsAttributed: result.eventsAttributed,
-      eventsUnattributed: result.eventsUnattributed,
-      eventsExcluded: result.eventsExcluded,
-      bySource: result.bySource,
-      participantAgreement: result.participantCheck.agreementRate,
-      participantTestable: result.participantCheck.testable,
+      noPlace: result.unattributed.noPlace.length,
+      unclaimedPlace: result.unattributed.unclaimedPlace.length,
+      conflict: result.unattributed.conflict.length,
+      staleRemoved: result.staleRemoved,
     });
     return result;
   },
