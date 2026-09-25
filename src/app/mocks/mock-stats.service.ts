@@ -34,6 +34,10 @@ export class MockStatsService {
     return { teams: { 'mock-bioblitz-lyme-regis': 'tide-turners-abc' } };
   }
 
+  async getTotalVerifiedScore(_userId: string): Promise<number> {
+    return 1840;
+  }
+
   async getBestScoreForUser(_userId: string): Promise<number | null> {
     return 7;
   }

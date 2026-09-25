@@ -33,6 +33,13 @@
   color: var(--ion-color-dark, #191d2d);
   text-decoration: none;
 
+  // A tinted chip per measurement, with the icon in a deeper tone of the
+  // same hue — the idiom on the guidelines' own app screen (p34), where the
+  // circles carry the colour.
+  //
+  // Keyed by the MEASUREMENT, not the position, so reordering the row cannot
+  // reshuffle the colours. Every pairing measures 3.9:1 or better against
+  // its own chip, past the 3:1 a non-text graphic needs.
   &__bubble {
     display: flex;
     align-items: center;
@@ -41,12 +48,47 @@
     height: 36px;
     margin-bottom: 5px;
     border-radius: 50%;
-    background: rgba(33, 118, 255, 0.12);
-    color: var(--ion-color-primary, #2176ff);
+    background: rgba(33, 118, 255, 0.14);
+    color: var(--rockpool-blue-shade, #1753b3);
 
     svg {
       width: 19px;
       height: 19px;
+    }
+
+    // Tidal Blue — 5.71:1
+    &--records {
+      background: rgba(33, 118, 255, 0.14);
+      color: var(--rockpool-blue-shade, #1753b3);
+    }
+
+    // Ocean Spark — 4.18:1
+    &--species {
+      background: rgba(0, 166, 251, 0.16);
+      color: #0073ae;
+    }
+
+    // Golden Shore — 3.91:1
+    &--points {
+      background: rgba(247, 152, 36, 0.18);
+      color: var(--rockpool-gold-ink, #b35c00);
+    }
+
+    // Soft Rose Shell — 4.94:1. A heavier tint than the others: the rose is
+    // pale to begin with, so at 0.14 the chip was barely there.
+    &--events {
+      background: rgba(255, 192, 190, 0.35);
+      color: #b03a36;
+    }
+
+    // The violet already used by the header circles in global.scss — 5.88:1.
+    // Shared by hubs and people, which never appear in the same row: a hub
+    // page counts people, a profile counts hubs. Without this, people fell
+    // back to the base blue and sat beside records wearing the same chip.
+    &--hubs,
+    &--people {
+      background: rgba(77, 86, 245, 0.14);
+      color: #3a41c9;
     }
   }
 

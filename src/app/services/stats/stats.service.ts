@@ -103,6 +103,25 @@ export class StatsService {
     return userDoc.exists() ? userDoc.data() : null;
   }
 
+  /**
+   * Every verified point this participant has scored, across all events.
+   *
+   * `actualScore` is the research-grade figure, which is the basis story 7.3
+   * settled on for points everywhere. Summed on the client because there is
+   * one row per event the participant recorded at — tens, not thousands.
+   *
+   * @param {string} userId - the iNat login, which is also the uid
+   * @return {Promise<number>} total verified points
+   */
+  async getTotalVerifiedScore(userId: string): Promise<number> {
+    const snap = await getDocs(
+      query(collection(this.db, 'userStats'), where('userId', '==', userId))
+    );
+    return snap.docs.reduce(
+      (sum, d) => sum + ((d.data() as UserStats).actualScore ?? 0), 0
+    );
+  }
+
   async getBestScoreForUser(userId: string): Promise<number|null> {
     const snap = await getDocs(
       query(

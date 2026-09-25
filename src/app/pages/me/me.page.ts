@@ -10,15 +10,13 @@ import {
   pickNextUp,
   summariseBadges,
 } from 'src/app/models/badges';
+import { StatItem } from 'src/app/components/stat-bar/stat-bar.component';
+import { inatListUrl } from 'src/app/models/hub-stats';
 import { AuthService } from 'src/app/services/auth/auth.service';
+import { InatCountsService } from 'src/app/services/inat-counts/inat-counts.service';
+import { StatsService } from 'src/app/services/stats/stats.service';
 import { BadgeService } from 'src/app/services/badges/badge.service';
 import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-circles';
-
-/** One of the three headline numbers above the badge grid. */
-interface HeadlineStat {
-  label: string;
-  value: number;
-}
 
 /** One row of the dry run's tier spread, ready to render. */
 interface SpreadRow {
@@ -50,6 +48,8 @@ export class MePage implements OnInit {
   private badgeService = inject(BadgeService);
   private authService = inject(AuthService);
   private toastCtrl = inject(ToastController);
+  private inatCounts = inject(InatCountsService);
+  private statsService = inject(StatsService);
 
   // --- Admin rebuild panel ----------------------------------------------
   // A one-off backfill for history predating the feature, not a per-user
@@ -62,12 +62,22 @@ export class MePage implements OnInit {
   /** Per-badge tier counts from the last run; the thing to read before writing. */
   public tierSpread: SpreadRow[] = [];
 
+  /** The six measurements, kept so the headline row can fall back to them. */
+  private values: BadgeValues = {
+    records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
+  };
+
   public loading = true;
   public loadFailed = false;
 
   public badges: (BadgeProgress & { circles: DecorativeCircle[] })[] = [];
   public nextUp: NextUp | null = null;
-  public headlineStats: HeadlineStat[] = [];
+  public headlineStats: StatItem[] = [];
+  /**
+   * Whether records and species came from iNaturalist. False means we are
+   * showing our own figures instead, and neither links out.
+   */
+  public fromInat = false;
   public summary: BadgeSummary = {
     tiersEarned: 0, badgesStarted: 0, goldCount: 0,
     isNewParticipant: true, totalTiers: 0, badgeCount: 0,
@@ -150,6 +160,7 @@ export class MePage implements OnInit {
 
   async doRefresh(event: CustomEvent): Promise<void> {
     this.badgeService.invalidate();
+    this.inatCounts.invalidate();
     await this.load();
     (event.target as HTMLIonRefresherElement).complete();
   }
@@ -159,6 +170,7 @@ export class MePage implements OnInit {
     this.loadFailed = false;
     try {
       this.apply(await this.badgeService.getBadgeValues());
+      await this.loadHeadline();
     } catch (err) {
       // A rules rejection and an offline read both land here. Saying so beats
       // rendering an all-zero screen, which would read as "you have achieved
@@ -170,7 +182,57 @@ export class MePage implements OnInit {
     }
   }
 
+  /**
+   * The five headline figures.
+   *
+   * Records and species come from iNaturalist, filtered to this participant
+   * at research grade, so tapping one opens a list that agrees with it.
+   * Points, events and hubs are ours — iNat has no view of any of them.
+   *
+   * Never fails the page. A participant who renamed their iNat login gets a
+   * 422 back, and iNat can be unreachable; either way the row falls back to
+   * our own figures WITHOUT links, and the badges below still render, since
+   * they come from a document we already hold.
+   */
+  private async loadHeadline(): Promise<void> {
+    const values = this.values;
+    const uid = this.authService.getCurrentUserUid();
+
+    let points = 0;
+    try {
+      points = uid ? await this.statsService.getTotalVerifiedScore(uid) : 0;
+    } catch (err) {
+      console.warn('[me] could not total the verified score', err);
+    }
+
+    let records = values.records;
+    let species = values.species;
+    this.fromInat = false;
+    if (uid) {
+      try {
+        const counts = await this.inatCounts.countsForUser(uid);
+        records = counts.records;
+        species = counts.species;
+        this.fromInat = true;
+      } catch (err) {
+        console.warn('[me] iNaturalist counts unavailable, using our own', err);
+      }
+    }
+
+    const link = (species_?: boolean): string | undefined =>
+      this.fromInat && uid ? inatListUrl({ userId: uid, species: species_ }) : undefined;
+
+    this.headlineStats = [
+      { icon: 'records', value: records, label: 'records', href: link() },
+      { icon: 'species', value: species, label: 'species', href: link(true) },
+      { icon: 'points', value: points, label: 'rarity points' },
+      { icon: 'events', value: values.events, label: values.events === 1 ? 'event' : 'events' },
+      { icon: 'hubs', value: values.hubs, label: values.hubs === 1 ? 'hub' : 'hubs' },
+    ];
+  }
+
   private apply(values: BadgeValues): void {
+    this.values = values;
     this.badges = deriveBadges(values)
       // Small cards, so a small anchor range — a 170px circle would swallow
       // a 185px card.
@@ -180,12 +242,6 @@ export class MePage implements OnInit {
       }));
     this.nextUp = pickNextUp(this.badges);
     this.summary = summariseBadges(this.badges);
-    // Only these three; the design shows records, species and events.
-    this.headlineStats = [
-      { label: 'records', value: values.records },
-      { label: 'species', value: values.species },
-      { label: 'events', value: values.events },
-    ];
   }
 
   /**

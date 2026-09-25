@@ -465,3 +465,26 @@ REVERTED 2026-09-25 — the hero-and-tiles pass above was backed out
     STILL TRUE from that pass, and worth keeping in mind for the sweep: pale
     highlight cards read far better than blue ones (15.8:1 against 4.12:1),
     so if the sweep wants a quick win on this page, the species cards are it.
+
+At-a-glance matched to the achievements page, 2026-09-25
+
+    The hub's row sat in a Tidal Blue panel with white chips while the
+    achievements row sat on a light ground with coloured ones. Same
+    component, same five figures, and they read as two different products.
+    The hub now takes the light treatment: pale ground, a tinted chip per
+    measurement, dark figures, a centred hint.
+
+    WHAT WENT WITH THE PANEL: its generated bubbles, and `circles` on the
+    page component with them. The species cards below are still Tidal Blue,
+    so the page keeps its colour where the photographs are.
+
+    A gap the change exposed: `people` had no chip colour of its own and fell
+    back to the base blue, so it sat beside `records` wearing the same chip.
+    It now shares the violet with `hubs`, which is safe because the two never
+    appear in one row — a hub page counts people, a profile counts hubs.
+
+    THIS ALSO PAYS DOWN CONTRAST DEBT rather than adding to it. The figures
+    on this row were white on Tidal Blue (4.12:1) and the labels Ocean Spark
+    tint (3.55:1), both failing; they are now dark ink and muted grey on a
+    near-white ground. The debt note earlier in this file still applies to
+    the species cards and the hub cards, but no longer to this row.

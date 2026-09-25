@@ -4,7 +4,6 @@ import { StatItem } from 'src/app/components/stat-bar/stat-bar.component';
 import { HubStats, HubTotals, InatCounts, inatListUrl } from 'src/app/models/hub-stats';
 import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
 import { toSmallVariant } from 'src/app/utils/inat-photo';
-import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-circles';
 
 /** `'all'` or a four-digit year. */
 type Period = string;
@@ -45,8 +44,6 @@ export class HubPage implements OnInit {
   public periods: Period[] = [ALL_TIME];
   public stats: StatItem[] = [];
   public top: { name: string; photo: string | null; score?: number } | null = null;
-  /** Bubbles on the blue panel, stable per hub. */
-  public circles: DecorativeCircle[] = [];
   public rarest: { name: string; score: number; photo: string | null } | null = null;
 
   /**
@@ -78,12 +75,6 @@ export class HubPage implements OnInit {
       this.notFound = this.hub === null;
       // Seeded on the hub id, so every hub's panel is its own but never
       // reshuffles between visits.
-      // Same weight as the hub cards use, now the panel is the same blue.
-      // The 0.25 cap that was here went with the deeper ground; see the
-      // contrast note at the end of planning/story 7.3.md.
-      this.circles = hubId ?
-        decorativeCircles(hubId, { anchor: [80, 150], satellite: [22, 56] }) :
-        [];
       this.periods = this.derivePeriods();
       if (!this.periods.includes(this.period)) this.period = ALL_TIME;
     } catch (err) {

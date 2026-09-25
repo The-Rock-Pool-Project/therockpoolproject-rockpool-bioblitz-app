@@ -74,6 +74,44 @@ ion-content {
   }
 }
 
+// The at-a-glance row, under the hero. Light ground here, unlike the hub
+// page's blue panel — this screen's ground is already pale and the badges
+// below carry the colour.
+.headline {
+  padding: 8px 16px 0;
+
+  // Matches .headline__head on the hub page (pages/hub/hub.page.scss).
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 0 10px;
+
+    h3 {
+      margin: 0;
+      font-family: var(--rockpool-heading);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ach-ink);
+    }
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--ach-muted);
+  }
+
+  &__hint {
+    margin: 8px 0 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ach-muted);
+    text-align: center;
+  }
+}
+
 // --- Next up ---------------------------------------------------------------
 
 .next {

@@ -12,7 +12,7 @@
       target="_blank"
       rel="noopener"
       [attr.aria-label]="stat.value + ' ' + stat.label + ' — see them on iNaturalist (opens in a new tab)'">
-      <span class="stat__bubble">
+      <span class="stat__bubble" [ngClass]="'stat__bubble--' + stat.icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path [attr.d]="glyph(stat.icon)"></path>
@@ -27,7 +27,7 @@
     </a>
     <ng-template #plain>
       <div class="stat">
-        <span class="stat__bubble">
+        <span class="stat__bubble" [ngClass]="'stat__bubble--' + stat.icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path [attr.d]="glyph(stat.icon)"></path>

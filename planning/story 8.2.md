@@ -106,3 +106,78 @@ Verification
     Check one real participant's figures against iNaturalist by hand, then
     ng lint, ng build, and the row at 390px wide in all three states: loaded,
     fallback, and loading.
+
+Built 2026-09-25
+
+    The row is live on the achievements page: records, species, rarity
+    points, events, hubs. Records and species are fetched from iNaturalist
+    for the signed-in participant and link to the matching list; the other
+    three are ours and do not link.
+
+    - src/app/services/inat-counts/ — two requests, cached in memory per
+      user and period, cleared by pull-to-refresh. MockInatCountsService is
+      wired into app.module so `npm start` needs no network.
+    - StatsService gained `getTotalVerifiedScore(userId)`: the sum of that
+      participant's userStats.actualScore, research grade, consistent with
+      story 7.3. Summed on the client because there is one row per event
+      they recorded at — tens, not thousands.
+    - The old three-figure `.hero__sub` is gone; the page uses app-stat-bar,
+      the same component as the hub page.
+    - A `hubs` glyph (Heroicons map-pin) was added to the component. The row
+      was borrowing the `people` icon for hubs.
+    - Six specs on the counts service, with fetch stubbed: the filter set,
+      the totals, the year window, a 422, an unreachable iNat, and the cache
+      including invalidate(). The client suite is 19 specs now.
+
+    OPEN QUESTION FOR THE CLIENT — two numbers, one word:
+
+        headline:  268 records   (iNaturalist: everything this participant
+                                  recorded in the umbrella project)
+        Rock Pooler badge: 214 records   (ours: events we have synced)
+
+    Both are correct and they measure different things, but they sit on the
+    same screen using the same word. The badges cannot switch to iNat's
+    figure — the thresholds were calibrated against our own distribution, and
+    a tier can never be revoked, so a figure that moves with iNat's
+    re-identifications is the wrong input.
+
+    Cheapest mitigation is wording: label the headline row as iNaturalist's
+    count, e.g. "Your records on iNaturalist", and leave the badges to say
+    what they count. Not applied — it is Ben's call which number he wants
+    people to treat as theirs.
+
+Chips coloured 2026-09-25
+
+    The five icon chips were all one pale blue and read as dull. They now
+    take a hue each, with the icon in a deeper tone of the same colour — the
+    idiom on the guidelines' own app screen (p34), where the circles carry
+    the colour rather than a border doing it.
+
+        records   Tidal Blue        ink #1753B3   5.71:1
+        species   Ocean Spark       ink #0073AE   4.18:1
+        points    Golden Shore      ink #B35C00   3.91:1
+        events    Soft Rose Shell   ink #B03A36   4.94:1
+        hubs      the header violet ink #3A41C9   5.88:1
+
+    Every pairing clears the 3:1 a non-text graphic needs, measured against
+    its own chip rather than against the page.
+
+    Keyed by MEASUREMENT, not position, so reordering the row cannot
+    reshuffle the colours.
+
+    The rose chip is tinted at 0.35 where the others sit at 0.14-0.18: Soft
+    Rose Shell is pale to start with, and at 0.14 the chip was barely there.
+
+    The violet is the one colour here not among the four named brand hues.
+    It is already in the app, in the header circle treatment in global.scss,
+    which is why it was chosen over inventing a fifth.
+
+    Unaffected: the blue tone used on the hub page, where the chips stay
+    translucent white on the Tidal Blue panel. Verified after the change.
+
+Heading added 2026-09-25
+
+    The achievements row now carries the same "At a glance" head as the hub
+    page, with the same "verified records" note on the right when the figures
+    came from iNaturalist. Same markup, same sizes, same tokens — the two
+    screens announce their figures identically.

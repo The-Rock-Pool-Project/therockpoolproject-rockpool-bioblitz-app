@@ -8,4 +8,5 @@ export { MockStatsService } from './mock-stats.service';
 export { MockHubStatsService } from './mock-hub-stats.service';
 export { MockBadgeService } from './mock-badge.service';
 export { MockMemberService } from './mock-member.service';
+export { MockInatCountsService } from './mock-inat-counts.service';
 export { MockOfflineQueueService } from './mock-offline-queue.service';

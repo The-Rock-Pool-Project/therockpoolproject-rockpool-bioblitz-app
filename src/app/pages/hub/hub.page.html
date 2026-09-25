@@ -47,31 +47,24 @@
         </ion-segment>
       </div>
 
-      <!-- Bubbles: "a key graphical element... evoking seawater bubbles"
-           (brand guidelines, Shapes). Generated per hub so no two panels are
-           stamped from one template, and painted behind the content. -->
-      <section class="panel panel--blue">
-        <span
-          *ngFor="let circle of circles"
-          class="panel__circle"
-          aria-hidden="true"
-          [style.width.px]="circle.size"
-          [style.height.px]="circle.size"
-          [style.top]="circle.top"
-          [style.left]="circle.left"
-          [style.opacity]="circle.opacity"></span>
+      <!-- The at-a-glance row, in the same treatment as the achievements
+           page: light ground, a tinted chip per measurement, dark figures.
+           The blue panel it replaced put the same row in white on Tidal
+           Blue, which read as a different component on a different app. -->
+      <section class="headline">
+        <div class="headline__head">
+          <h3>{{ period === 'all' ? 'At a glance' : period + ' at a glance' }}</h3>
+          <p class="headline__note" *ngIf="fromInat">verified records</p>
+        </div>
 
-        <h3 class="panel__title">
-          {{ period === 'all' ? 'At a glance' : period + ' at a glance' }}
-          <span class="panel__note" *ngIf="fromInat">verified records</span>
-        </h3>
-        <app-stat-bar [stats]="stats" tone="blue"></app-stat-bar>
-        <p class="panel__hint" *ngIf="fromInat">
+        <app-stat-bar [stats]="stats"></app-stat-bar>
+
+        <p class="headline__hint" *ngIf="fromInat">
           Tap records, species or people to open them on iNaturalist.
         </p>
         <!-- Said out loud rather than hidden: these are our own counts on a
              different basis, so they will not match iNaturalist exactly. -->
-        <p class="panel__hint" *ngIf="!fromInat">
+        <p class="headline__hint" *ngIf="!fromInat">
           These are our own counts. iNaturalist figures aren’t available for
           this hub yet, so they aren’t linked.
         </p>

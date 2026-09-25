@@ -6,7 +6,7 @@ import { Component, Input } from '@angular/core';
  * Named for the MEASUREMENT, not the picture, so a change of icon is a change
  * in this file and nowhere else.
  */
-export type StatIcon = 'records' | 'species' | 'points' | 'people' | 'events';
+export type StatIcon = 'records' | 'species' | 'points' | 'people' | 'events' | 'hubs';
 
 /**
  * Heroicons v2, outline, 24px grid — the icon set the brand guidelines name
@@ -38,6 +38,9 @@ const GLYPHS: Record<StatIcon, string> = {
     '0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 ' +
     '11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 ' +
     '2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
+  // map-pin, with its inner dot as a second subpath
+  hubs: 'M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M19.5 10.5c0 7.142-7.5 11.25-7.5 ' +
+    '11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z',
   // calendar
   events: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 ' +
     '1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 ' +

@@ -44,11 +44,23 @@
         <div class="hero__label" *ngIf="!summary.isNewParticipant">
           of {{ summary.totalTiers }} tiers earned · {{ summary.badgesStarted }} badges
         </div>
-        <div class="hero__sub">
-          <span *ngFor="let stat of headlineStats">
-            {{ stat.value | number }} {{ stat.label }}
-          </span>
+      </div>
+
+      <!-- The at-a-glance row, as on a hub page. Records and species come
+           from iNaturalist for this participant, so tapping one opens a list
+           that matches. -->
+      <div class="headline">
+        <!-- Same head as the hub page's row, so the two screens announce the
+             figures the same way. -->
+        <div class="headline__head">
+          <h3>At a glance</h3>
+          <p class="headline__note" *ngIf="fromInat">verified records</p>
         </div>
+
+        <app-stat-bar [stats]="headlineStats"></app-stat-bar>
+        <p class="headline__hint" *ngIf="fromInat">
+          Tap records or species to see them on iNaturalist.
+        </p>
       </div>
 
       <!-- Next up. Hidden once every badge is gold. -->
