@@ -86,10 +86,20 @@
 	/* Golden Shore tint — the hero progress bar on blue. */
 	--rockpool-gold-tint: #FDBD19;
 	/* Golden Shore shade. Golden Shore itself is 2.16:1 on white and cannot
-	   carry text; this shade is 4.5:1, and is what the word "Gold" uses. */
+	   carry text. The design pack's token table claims this shade is 4.5:1 on
+	   white; it MEASURES 3.54:1, so it is fine on a dark or blue ground but
+	   not for body text on white — use --rockpool-gold-ink for that. */
 	--rockpool-gold-shade: #D26D00;
+	/* Golden Shore darkened until it passes for small text on white: 4.72:1.
+	   Derived, like --rockpool-blue-shade below, because the guidelines
+	   publish nothing dark enough to carry an amber note on a white card. */
+	--rockpool-gold-ink: #B35C00;
 
-	/* Tidal Blue shade, for the badge progress arc on a light ground. The
+	/* Tidal Blue shade. ALSO the ground for any panel carrying small white
+	   text: the guidelines' own accessibility page marks white "Normal Text"
+	   on Tidal Blue as AA, but it MEASURES 4.12:1, under the 4.5:1 AA needs.
+	   White on this shade is 7.18:1 and Ocean Spark tint is 6.19:1.
+	   Originally derived for the badge progress arc on a light ground. The
 	   guidelines publish tints and shades for the three secondaries but not
 	   for the primary, so this is derived: Tidal Blue at 70%. It measures
 	   7.18:1 on white and 4.16:1 against the arc's grey track, and is far

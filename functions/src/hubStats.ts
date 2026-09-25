@@ -186,9 +186,12 @@ function blankAccumulator(): HubAccumulator {
  */
 function addUserStats(acc: HubAccumulator, d: FirebaseFirestore.DocumentData): void {
   acc.observations += (d.observationCount as number) ?? 0;
-  // Verified score where present, otherwise the potential score — the same
-  // precedence the league table uses.
-  acc.score += (d.actualScore as number) || (d.potentialScore as number) || 0;
+  // RESEARCH GRADE ONLY (story 7.3). This figure sits in a row beside
+  // records, species and people that all come from iNat at research grade,
+  // so it has to share the basis. Falling back to potentialScore, as this
+  // did, put a points total on the page that exceeded what the records
+  // figure beside it implied.
+  acc.score += (d.actualScore as number) ?? 0;
   if (typeof d.userId === "string") acc.participants.add(d.userId);
 }
 
@@ -253,6 +256,10 @@ function serialiseTotals(acc: HubAccumulator) {
         taxonId: top[0],
         commonName: top[1].commonName,
         count: top[1].count,
+        // Its per-observation rarity, so the page can show points on the
+        // most-spotted species as well as the rarest. Commonest and rarest
+        // then carry the same unit and can be read against each other.
+        score: top[1].score,
         imageUrl: top[1].imageUrl,
       } :
       null,

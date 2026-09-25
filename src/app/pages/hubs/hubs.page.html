@@ -28,24 +28,25 @@
       <p>Couldn’t load hub stats. Pull down to try again.</p>
     </div>
 
-    <div *ngIf="!loadFailed && !rows.length" class="notice">
-      <ion-icon name="stats-chart-outline"></ion-icon>
-      <p *ngIf="searchTerm">No hubs match “{{ searchTerm }}”.</p>
-      <p *ngIf="!searchTerm && period !== 'all'">No hub activity recorded in {{ period }}.</p>
-      <p *ngIf="!searchTerm && period === 'all'">No hub stats yet.</p>
-    </div>
-
-    <ng-container *ngIf="!loadFailed && rows.length">
+    <ng-container *ngIf="!loadFailed">
+      <!-- ALWAYS rendered, and counting the period rather than the search.
+           Anything here that appears and disappears moves the controls below
+           it, and a search box that jumps as you type is worse than a hero
+           that reads zero. -->
       <div class="hero">
         <div class="hero__value">{{ totalObservations | number }}</div>
         <div class="hero__label">records{{ period === 'all' ? '' : ' in ' + period }}</div>
         <div class="hero__sub">
-          <span>{{ rows.length | number }} {{ rows.length === 1 ? 'hub' : 'hubs' }}</span>
+          <span>{{ hubsInPeriod | number }} {{ hubsInPeriod === 1 ? 'hub' : 'hubs' }}</span>
           <span>{{ totalEvents | number }} {{ totalEvents === 1 ? 'event' : 'events' }}</span>
           <span>{{ totalParticipants | number }} taking part</span>
         </div>
       </div>
 
+      <!-- ALWAYS rendered while the load succeeded, never gated on
+           rows.length: these controls are the only way back from a filter
+           that matched nothing, and hiding them stranded the user with no
+           route back to the full list. -->
       <div class="tabs-bar">
         <ion-segment [(ngModel)]="period" (ionChange)="applyFilters()" mode="md" scrollable>
           <ion-segment-button *ngFor="let p of periods" [value]="p">
@@ -73,6 +74,21 @@
         </div>
       </div>
 
+      <div *ngIf="!rows.length" class="notice">
+        <ion-icon name="stats-chart-outline"></ion-icon>
+        <p *ngIf="searchTerm">No hubs match “{{ searchTerm }}”.</p>
+        <p *ngIf="!searchTerm && period !== 'all'">No hub activity recorded in {{ period }}.</p>
+        <p *ngIf="!searchTerm && period === 'all'">No hub stats yet.</p>
+        <ion-button
+          *ngIf="searchTerm || period !== 'all'"
+          fill="outline"
+          shape="round"
+          size="small"
+          (click)="clearFilters()">
+          Show all hubs
+        </ion-button>
+      </div>
+
       <!-- List view, one line per hub. -->
       <div class="hubs hubs--list" *ngIf="view === 'list'">
         <!-- Column labels. Hidden from screen readers, which get the unit on each line. -->
@@ -82,13 +98,16 @@
         </div>
 
         <ul class="hub-lines">
-          <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub-line">
-            <span class="hub-line__rank">{{ row.rank }}</span>
-            <span class="hub-line__name">{{ row.hubName }}</span>
-            <span class="hub-line__figure">
-              <span class="hub-line__value">{{ row.totals.observations | number }}</span>
-              <span class="hub-line__sr-only"> records</span>
-            </span>
+          <li *ngFor="let row of rows; trackBy: trackByHubId">
+            <a class="hub-line" [routerLink]="['/hub', row.hubId]">
+              <span class="hub-line__name">{{ row.hubName }}</span>
+              <span class="hub-line__home" *ngIf="row.isHome">Your hub</span>
+              <span class="hub-line__figure">
+                <span class="hub-line__value">{{ row.totals.observations | number }}</span>
+                <span class="hub-line__sr-only"> records</span>
+              </span>
+              <span class="hub-line__chev"><svg class="hub__chev-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></span>
+            </a>
           </li>
         </ul>
       </div>
@@ -100,7 +119,11 @@
         Known issue: small text on Tidal Blue fails WCAG AA.
       -->
       <ul class="hubs" *ngIf="view === 'cards'">
-        <li *ngFor="let row of rows; trackBy: trackByHubId" class="hub">
+        <!-- An <a>, not a routerLink on the <li>: a list item with a
+             routerLink is not focusable and is not announced as a link, so
+             the cards were reachable by touch and mouse only. -->
+        <li *ngFor="let row of rows; trackBy: trackByHubId">
+          <a class="hub" [routerLink]="['/hub', row.hubId]">
           <!-- Decorative circles. Size, position, opacity and COUNT are all
                generated per hub (utils/decorative-circles) so a list of cards
                does not look stamped from one template; they stay inside the
@@ -115,12 +138,17 @@
             [style.left]="circle.left"
             [style.opacity]="circle.opacity"></span>
 
+          <!-- Figure left, way-in marker right. The gold rank disc used to
+               hold the left corner; dropping the ranking gave it back. -->
           <div class="hub__head">
-            <p class="hub__rank">{{ row.rank }}</p>
             <p class="hub__figure">
               <span class="hub__unit">Records</span>
               <span class="hub__value">{{ row.totals.observations | number }}</span>
             </p>
+            <!-- A label, not a trophy: it is here to help someone find their
+                 own hub, not to rank it. -->
+            <span class="hub__home" *ngIf="row.isHome">Your hub</span>
+            <span class="hub__chev"><svg class="hub__chev-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></span>
           </div>
 
           <div class="hub__title">
@@ -170,11 +198,15 @@
               <span class="hub__pill">{{ row.rarest.score | number }} pts</span>
             </div>
           </div>
+
+          </a>
         </li>
       </ul>
 
-      <!-- Shown so partial totals don't look complete. -->
-      <p class="footnote" *ngIf="unattributedEvents">
+      <!-- Shown so partial totals don't look complete. Needs rows: it
+           qualifies the figures above it, and with none it is a fact about
+           nothing. -->
+      <p class="footnote" *ngIf="rows.length && unattributedEvents">
         {{ unattributedEvents | number }} events aren’t linked to a hub
         location, so they aren’t counted here.
       </p>
@@ -205,6 +237,16 @@
         [disabled]="rebuildRunning" (click)="rebuild(false)">
         <ion-spinner *ngIf="rebuildRunning" name="crescent" slot="start"></ion-spinner>
         Rebuild hub stats
+      </ion-button>
+      <p class="admin-panel__note">
+        The headline figures come from iNaturalist and refresh hourly. Use
+        this after adding a hub’s <code>inatPlaceId</code> to see them now.
+      </p>
+      <ion-button
+        expand="block" shape="round" fill="outline" color="primary"
+        [disabled]="countsRunning" (click)="refreshCounts()">
+        <ion-spinner *ngIf="countsRunning" name="crescent" slot="start"></ion-spinner>
+        Refresh iNaturalist figures
       </ion-button>
     </div>
   </ng-container>

@@ -1,7 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { Firestore, collection, getDocs } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
-import { HubStats, RebuildHubStatsResult } from 'src/app/models/hub-stats';
+import {
+  HubStats,
+  RebuildHubStatsResult,
+  RefreshHubCountsResult,
+} from 'src/app/models/hub-stats';
 
 /**
  * Reads the per-hub rollups. There are only ~10 docs, so the whole collection
@@ -34,6 +38,10 @@ export class HubStatsService {
             },
             byYear: data.byYear ?? {},
             unattributedEvents: data.unattributedEvents ?? 0,
+            // Null rather than a zeroed block: "not fetched yet" and
+            // "fetched, and the answer is nothing" must stay tellable apart,
+            // because only the first means fall back to our own figures.
+            inat: data.inat ?? null,
           } as HubStats;
         });
         this.cached = stats;
@@ -61,6 +69,25 @@ export class HubStatsService {
       'rebuildHubStats',
     );
     const res = await call({ dryRun });
+    return res.data;
+  }
+
+  /**
+   * Refetch every hub's figures from iNaturalist now (admin only, enforced
+   * server-side).
+   *
+   * The hourly schedule covers normal running; this exists so a new hub's
+   * place id, or a fresh deploy, can be proved immediately rather than at the
+   * top of the hour.
+   *
+   * @return {Promise<RefreshHubCountsResult>} what the refresh did
+   */
+  async refreshCounts(): Promise<RefreshHubCountsResult> {
+    const call = httpsCallable<{ force: boolean }, RefreshHubCountsResult>(
+      this.functions,
+      'refreshHubCounts',
+    );
+    const res = await call({ force: true });
     return res.data;
   }
 

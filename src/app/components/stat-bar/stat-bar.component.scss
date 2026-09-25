@@ -1,0 +1,135 @@
+// The at-a-glance row (story 7.3), in the brand's own idiom: a line icon in a
+// circle, the figure under it, the label under that. Circles carry the colour
+// — "a key graphical element... evoking seawater bubbles" (guidelines, p28).
+
+.stat-bar {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+
+  // Equal columns for however many figures are passed, on one line. An
+  // auto-fit grid was tried first and dropped the fifth figure onto a row of
+  // its own at 390px: five 66px tracks plus gaps needed 338px of a 328px
+  // panel. Flex children at `flex: 1 1 0` share whatever is there instead.
+  > li {
+    flex: 1 1 0;
+    // Without this a long value sets the column's floor and the row overflows
+    // rather than sharing the space evenly.
+    min-width: 0;
+  }
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  text-align: center;
+  // Inherited by the anchor variant too, which would otherwise take Ionic's
+  // link colour and read as the odd one out in the row.
+  color: var(--ion-color-dark, #191d2d);
+  text-decoration: none;
+
+  &__bubble {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 5px;
+    border-radius: 50%;
+    background: rgba(33, 118, 255, 0.12);
+    color: var(--ion-color-primary, #2176ff);
+
+    svg {
+      width: 19px;
+      height: 19px;
+    }
+  }
+
+  &__value {
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    // 16px, not 19: at 390px each of five cells is 65px, and "21,400" sets
+    // 63.6px at 19px against 53.6px at 16px. Measured in Chivo, not guessed.
+    font-size: 16px;
+    line-height: 1.1;
+    // Keeps a column of figures from shifting as values change.
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  // Says "this opens somewhere else" in a way a colour cannot. It replaced an
+  // underline, which the first reader of the design had to ask about.
+  &__arrow {
+    width: 8px;
+    height: 8px;
+    margin-left: 1px;
+    vertical-align: 5px;
+  }
+
+  &__label {
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: var(--rockpool-grey, #535c7d);
+    // Two lines' worth, whether a label needs them or not: "rarity points"
+    // wraps where "records" does not, and without this the cells end at
+    // different heights and the row reads as ragged.
+    min-height: 2.4em;
+  }
+
+  &--link:active {
+    opacity: 0.6;
+  }
+}
+
+// --- On the blue panel -------------------------------------------------------
+//
+// The ground is Tidal Blue, set by whatever panel this sits in.
+.stat-bar--blue .stat {
+  color: #fff;
+
+  &__bubble {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+  }
+
+  &__label {
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+
+  // White, not the Golden Shore tint it started as: gold measures 2.45:1 on
+  // Tidal Blue, under the 3:1 a non-text graphic needs, and this glyph is
+  // 8px. White is 4.12:1. Gold stays on the points pills, where it sits
+  // behind dark text instead of in front of a blue one.
+  &__arrow {
+    color: #fff;
+  }
+}
+
+// Small phones: a 320px screen leaves 51px a cell, where a five-figure value
+// at 16px would overflow by a couple of pixels.
+@media (max-width: 360px) {
+  .stat {
+    &__bubble {
+      width: 32px;
+      height: 32px;
+
+      svg {
+        width: 17px;
+        height: 17px;
+      }
+    }
+
+    &__value {
+      font-size: 15px;
+    }
+
+    &__label {
+      font-size: 10px;
+    }
+  }
+}

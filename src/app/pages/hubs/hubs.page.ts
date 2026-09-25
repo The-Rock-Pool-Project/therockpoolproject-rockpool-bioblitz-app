@@ -4,35 +4,23 @@ import { ToastController } from '@ionic/angular';
 import { HubStats, HubTotals } from 'src/app/models/hub-stats';
 import { AuthService } from 'src/app/services/auth/auth.service';
 import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
+import { MemberService } from 'src/app/services/member/member.service';
+import { orderHubs } from 'src/app/utils/hub-order';
+import { toSmallVariant } from 'src/app/utils/inat-photo';
 
 /** One card: a hub reduced to the selected period. */
 interface HubRow {
   hubId: string;
   hubName: string;
   totals: HubTotals;
-  /** 1-based position under the current filter. */
-  rank: number;
   /** Decorative background circles, stable per hub. */
   circles: DecorativeCircle[];
+  /** The signed-in user's own hub, pinned to the top and labelled. */
+  isHome: boolean;
   /** Most-recorded species for the selected period, or null. */
   top: { name: string; photo: string | null } | null;
   /** Rarest find for the selected period, or null. */
   rarest: { name: string; score: number; photo: string | null } | null;
-}
-
-/**
- * Ask iNaturalist for a larger variant of a taxon photo.
- *
- * Stored URLs are usually `square` (75px), which looks soft in a 44px circle
- * on high-density screens. `small` (240px) is sharp enough and much lighter
- * than `large`.
- *
- * @param {string | null} url - stored photo URL
- * @return {string | null} the small variant, or the input unchanged
- */
-function toSmallVariant(url: string | null): string | null {
-  if (!url) return null;
-  return url.replace(/\/(square|small|medium|large|original)\.(\w+)(?=$|\?)/i, '/small.$2');
 }
 
 /** `'all'` or a four-digit year. */
@@ -60,7 +48,7 @@ function readStoredView(): HubsView {
 }
 
 /**
- * Hub stats, ranked by observations.
+ * Hub stats, listed A-Z.
  *
  * Filtering is client-side because the `hubStats` collection is only ~10
  * small documents.
@@ -74,6 +62,7 @@ function readStoredView(): HubsView {
 export class HubsPage implements OnInit {
   private hubStatsService = inject(HubStatsService);
   private authService = inject(AuthService);
+  private memberService = inject(MemberService);
   private toastCtrl = inject(ToastController);
 
   // --- Admin rebuild panel ----------------------------------------------
@@ -81,6 +70,7 @@ export class HubsPage implements OnInit {
   // server-side.
   public isAdmin = false;
   public rebuildRunning = false;
+  public countsRunning = false;
   public rebuildSummary: string | null = null;
   /**
    * What to fix next, one line per kind of gap. Each unattributed event is
@@ -95,19 +85,42 @@ export class HubsPage implements OnInit {
   public period: Period = ALL_TIME;
   public searchTerm = '';
   public view: HubsView = readStoredView();
+  /** `hubs/{id}` of the signed-in user's own hub, or null. */
+  private homeHubId: string | null = null;
 
   // Stored and recomputed on change because template getters run on every
   // change-detection pass, and these sort and reduce.
   public rows: HubRow[] = [];
   public periods: Period[] = [ALL_TIME];
+  /** Hubs with activity in the period, ignoring the search. */
+  public hubsInPeriod = 0;
   public totalObservations = 0;
   public totalEvents = 0;
   public totalParticipants = 0;
   public unattributedEvents = 0;
 
   async ngOnInit(): Promise<void> {
+    await this.loadHomeHub();
     await this.load();
     await this.checkAdmin();
+  }
+
+  /**
+   * Which hub the signed-in user belongs to, from their member record.
+   *
+   * Its own try/catch, and a failure only costs the pinning: a user whose
+   * member doc cannot be read still gets the full list, in plain A-Z.
+   */
+  private async loadHomeHub(): Promise<void> {
+    try {
+      const uid = this.authService.getCurrentUserUid();
+      if (!uid) return;
+      const member = await this.memberService.getMemberRecord(uid);
+      this.homeHubId = member?.hub ?? null;
+    } catch (err) {
+      console.warn('[hubs] could not read the member record for pinning', err);
+      this.homeHubId = null;
+    }
   }
 
   private async checkAdmin(): Promise<void> {
@@ -188,6 +201,33 @@ export class HubsPage implements OnInit {
     }
   }
 
+  /**
+   * Refetch every hub's iNaturalist figures now.
+   *
+   * The hourly schedule covers normal running; this is for proving a new
+   * hub's place id, or a fresh deploy, without waiting for the hour.
+   */
+  async refreshCounts(): Promise<void> {
+    if (this.countsRunning) return;
+    this.countsRunning = true;
+    try {
+      const r = await this.hubStatsService.refreshCounts();
+      console.info('[hubs] refreshHubCounts result', r);
+      console.table(r.failures);
+      const failed = r.hubsFailed ? ` ${r.hubsFailed} failed — see console.` : '';
+      this.hubStatsService.invalidate();
+      await this.load();
+      await this.toast(
+        `${r.hubsRefreshed} hubs refreshed from iNaturalist ` +
+        `in ${r.requests} requests.${failed}`);
+    } catch (err) {
+      console.error('[hubs] refreshHubCounts failed', err);
+      await this.toast('iNaturalist refresh failed. See console.');
+    } finally {
+      this.countsRunning = false;
+    }
+  }
+
   private async toast(message: string): Promise<void> {
     const t = await this.toastCtrl.create({ message, duration: 5000, position: 'top' });
     await t.present();
@@ -220,12 +260,21 @@ export class HubsPage implements OnInit {
     }
   }
 
-  /** Re-derive the ranked rows and headline figures. */
+  /**
+   * Re-derive the rows and the headline figures.
+   *
+   * The hero counts the PERIOD, not the search. Two reasons: it is a summary
+   * of the project for the selected year, which a search over hub names does
+   * not change; and a hero that empties with the list takes the search box
+   * up the page with it, which is the layout jump this avoids.
+   */
   applyFilters(): void {
     this.rows = this.buildRows();
-    this.totalObservations = this.rows.reduce((sum, r) => sum + r.totals.observations, 0);
-    this.totalEvents = this.rows.reduce((sum, r) => sum + r.totals.events, 0);
-    this.totalParticipants = this.rows.reduce((sum, r) => sum + r.totals.participants, 0);
+    const periodRows = this.buildRows(false);
+    this.hubsInPeriod = periodRows.length;
+    this.totalObservations = periodRows.reduce((sum, r) => sum + r.totals.observations, 0);
+    this.totalEvents = periodRows.reduce((sum, r) => sum + r.totals.events, 0);
+    this.totalParticipants = periodRows.reduce((sum, r) => sum + r.totals.participants, 0);
     // Whole-corpus figures, written identically onto every hub doc.
     this.unattributedEvents = this.stats[0]?.unattributedEvents ?? 0;
   }
@@ -237,6 +286,19 @@ export class HubsPage implements OnInit {
       for (const year of Object.keys(hub.byYear)) years.add(year);
     }
     return [ALL_TIME, ...[...years].sort().reverse()];
+  }
+
+  /**
+   * Drop every filter and show the whole list again.
+   *
+   * The escape hatch from an empty result. Its own method rather than two
+   * bindings in the template so that "show everything" stays one thing, and
+   * so a future filter has one place to be reset from.
+   */
+  clearFilters(): void {
+    this.searchTerm = '';
+    this.period = ALL_TIME;
+    this.applyFilters();
   }
 
   toggleView(): void {
@@ -261,25 +323,28 @@ export class HubsPage implements OnInit {
     };
   }
 
-  /** The ranked rows. Hubs with no activity in the selected period are dropped. */
-  private buildRows(): HubRow[] {
-    const term = this.searchTerm.trim().toLowerCase();
+  /**
+   * The rows, A-Z. Hubs with no activity in the selected period are dropped.
+   *
+   * Alphabetical, not ranked: the client asked for the hubs page to read as
+   * somewhere to explore rather than a league table — "there's certainly a
+   * desire to try and make it less competitive between the hubs" (call,
+   * 2026-09-24). See planning/story 7.4.md.
+   */
+  private buildRows(applySearch = true): HubRow[] {
+    const term = applySearch ? this.searchTerm.trim().toLowerCase() : '';
 
     const rows = this.stats
       .map((hub) => ({ hub, totals: this.totalsFor(hub) }))
       .filter(({ totals }) => totals.observations > 0 || totals.events > 0)
       .filter(({ hub }) => !term || hub.hubName.toLowerCase().includes(term))
-      .sort((a, b) =>
-        b.totals.observations - a.totals.observations ||
-        a.hub.hubName.localeCompare(b.hub.hubName));
+      .map(({ hub, totals }) => ({ hubId: hub.hubId, hubName: hub.hubName, hub, totals }));
 
-    // Rank within the filtered set, so a search showing three hubs numbers
-    // them 1-3.
-    return rows.map(({ hub, totals }, index) => ({
+    return orderHubs(rows, this.homeHubId).map(({ hub, totals }) => ({
       hubId: hub.hubId,
       hubName: hub.hubName,
       totals,
-      rank: index + 1,
+      isHome: hub.hubId === this.homeHubId,
       // Full-width cards, so a larger anchor than the badge grid uses.
       circles: decorativeCircles(hub.hubId, { anchor: [80, 170], satellite: [24, 64] }),
       // Both species come from the selected period's totals.

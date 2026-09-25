@@ -10,6 +10,12 @@ export interface HubTopSpecies {
   taxonId: number;
   commonName: string;
   count: number;
+  /**
+   * Per-observation rarity. Optional: documents written before story 7.3
+   * have no score on the top species, and the page hides the pill rather
+   * than printing "0 pts" over a species that simply predates the field.
+   */
+  score?: number;
   /** iNat taxon photo, usually a `square` (75px) variant. May be absent. */
   imageUrl: string | null;
 }
@@ -46,6 +52,30 @@ export interface HubTotals {
   rarestSpecies: HubRarestSpecies | null;
 }
 
+/**
+ * The three figures iNaturalist gives us for a hub, at research grade.
+ *
+ * These REPLACE the computed equivalents on the page wherever they exist.
+ * The page links each one to the matching iNat list, and only a figure that
+ * came from the same query as the link is guaranteed to match it. See
+ * planning/story 7.3.md; server side, functions/src/hubInatCounts.ts.
+ */
+export interface InatCounts {
+  records: number;
+  species: number;
+  people: number;
+}
+
+/** The `inat` block on a hub doc, refreshed hourly. */
+export interface HubInatBlock {
+  placeId: number;
+  totals: InatCounts;
+  /** Keyed by four-digit year. */
+  byYear: Record<string, InatCounts>;
+  /** Firestore Timestamp; only read to show how fresh the figures are. */
+  fetchedAt?: { toMillis?: () => number } | null;
+}
+
 export interface HubStats {
   hubId: string;
   hubName: string;
@@ -57,12 +87,60 @@ export interface HubStats {
    * on every hub doc so the page can show that totals are partial.
    */
   unattributedEvents: number;
+  /**
+   * iNaturalist's own figures. Null when the hub has no place id, or its
+   * place id is wrong, or the hourly refresh has not run yet — in which case
+   * the page falls back to the computed totals WITHOUT links, because an
+   * unlinked figure that differs slightly is survivable and a linked one
+   * that disagrees with what it opens is not.
+   */
+  inat: HubInatBlock | null;
 }
 
-/** What the `rebuildHubStats` callable returns. Server shape: functions/src/hubStats.ts. */
+/** The iNaturalist project every figure and link is scoped to. */
+export const INAT_UMBRELLA_PROJECT_ID = 220230;
+
+export interface InatListOpts {
+  /** A hub's `inatPlaceId`. */
+  placeId?: number;
+  /** An iNat login, which is also our Firebase uid. */
+  userId?: string;
+  /** Four-digit year. Omit for all time. */
+  year?: string;
+  /** The species list rather than the records list. */
+  species?: boolean;
+}
+
+/**
+ * The iNaturalist website URL behind a figure.
+ *
+ * MUST stay in step with `buildCountQuery` in functions/src/hubInatCounts.ts,
+ * which builds the API query the figure itself comes from. The two live in
+ * separate TypeScript projects that cannot import each other, so the filter
+ * cases are asserted identically in both test suites — that is what stops
+ * them drifting apart and putting a number beside a list that contradicts it.
+ *
+ * @param {InatListOpts} opts - what to show
+ * @return {string} an absolute inaturalist.org URL
+ */
+export function inatListUrl(opts: InatListOpts): string {
+  const params = new URLSearchParams();
+  params.set('project_id', String(INAT_UMBRELLA_PROJECT_ID));
+  if (opts.placeId) params.set('place_id', String(opts.placeId));
+  if (opts.userId) params.set('user_id', opts.userId);
+  params.set('quality_grade', 'research');
+  if (opts.year) {
+    params.set('d1', `${opts.year}-01-01`);
+    params.set('d2', `${opts.year}-12-31`);
+  }
+  if (opts.species) params.set('view', 'species');
+  return `https://www.inaturalist.org/observations?${params.toString()}`;
+}
+
 /** Why an event counts toward no hub. Each has its own fix; see the server. */
 export type UnattributedReason = 'noPlace' | 'unclaimedPlace' | 'conflict';
 
+/** What the `rebuildHubStats` callable returns. Server: functions/src/hubStats.ts. */
 export interface RebuildHubStatsResult {
   dryRun: boolean;
   hubs: number;
@@ -76,4 +154,13 @@ export interface RebuildHubStatsResult {
   conflicts: Array<{ placeId: number; hubIds: string[]; events: number }>;
   /** eventHubs docs removed (or that would be, on a dry run). */
   staleRemoved: number;
+}
+
+/** What the `refreshHubCounts` callable returns. Server: functions/src/hubInatCounts.ts. */
+export interface RefreshHubCountsResult {
+  hubsRefreshed: number;
+  hubsSkipped: number;
+  hubsFailed: number;
+  failures: Array<{ hubId: string; error: string }>;
+  requests: number;
 }

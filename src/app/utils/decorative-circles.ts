@@ -32,6 +32,17 @@ export interface CircleOptions {
   maxBottomPct?: number;
   /** Most circles on one card. */
   maxCount?: number;
+  /**
+   * Cap on a circle's opacity.
+   *
+   * For decoration behind TEXT this is a legibility control, not a taste
+   * one: a circle is a second background, and the text must still pass
+   * against the lighter colour it creates. Measured on the hub page's deep
+   * blue panel — an Ocean Spark circle at 0.58 dropped the Ocean Spark tint
+   * label from 6.19:1 to 3.41:1, under the 4.5:1 it needs; at 0.25 it holds
+   * 4.75:1.
+   */
+  maxOpacity?: number;
 }
 
 /**
@@ -98,7 +109,7 @@ export function decorativeCircles(
   seed: string,
   opts: CircleOptions,
 ): DecorativeCircle[] {
-  const { anchor, satellite, maxBottomPct = 25, maxCount = 3 } = opts;
+  const { anchor, satellite, maxBottomPct = 25, maxCount = 3, maxOpacity = 1 } = opts;
   const rnd = seeded(hash(seed));
   const count = 1 + Math.floor(rnd() * maxCount);
   const circles: DecorativeCircle[] = [];
@@ -128,8 +139,9 @@ export function decorativeCircles(
       left: `${Math.round(left)}%`,
       // Satellites carry a little more opacity so they register beside the
       // anchor rather than disappearing next to it.
-      opacity: Math.round(
-        (i === 0 ? 0.36 + rnd() * 0.2 : 0.42 + rnd() * 0.22) * 100) / 100,
+      opacity: Math.min(
+        maxOpacity,
+        Math.round((i === 0 ? 0.36 + rnd() * 0.2 : 0.42 + rnd() * 0.22) * 100) / 100),
     });
   }
 

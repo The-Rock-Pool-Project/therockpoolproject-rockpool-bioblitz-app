@@ -381,6 +381,8 @@ function mockTotals(p: MockPeriod) {
       taxonId: top?.id ?? 0,
       commonName: p.top[0],
       count: p.top[1],
+      // Commonest things score low; the fixture should not imply otherwise.
+      score: 2,
       imageUrl: top?.photo ?? null,
     },
     rarestSpecies: {
@@ -392,7 +394,40 @@ function mockTotals(p: MockPeriod) {
   };
 }
 
-export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed) => ({
+/**
+ * iNaturalist's figures for a period, derived from the seeded ones so the
+ * fixture stays coherent. Deliberately a little HIGHER than our own counts:
+ * that is the real relationship, since iNat counts records made at the hub's
+ * place whether or not they belong to an event we attributed.
+ *
+ * @param {MockPeriod} p - the seeded period
+ * @return {object} an InatCounts-shaped bundle
+ */
+function mockInatCounts(p: MockPeriod) {
+  return {
+    records: Math.round(p.figures[1] * 1.2),
+    species: Math.round(p.figures[2] * 1.1),
+    people: p.figures[3],
+  };
+}
+
+/**
+ * The signed-in member under `npm start`. `hub` is deliberately mid-alphabet:
+ * pinned to the top of the hubs list it is visibly out of A-Z order, so the
+ * pinning is demonstrably working rather than accidentally right.
+ */
+export const MOCK_MEMBER = {
+  firstName: 'Sam',
+  lastName: 'Rockpooler',
+  email: 'rockpooler@example.com',
+  postcode: 'TR11 4QT',
+  hub: 'menai-bridge',
+  tncsAcceptedAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } as never,
+  createdAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } as never,
+  inatUserId: 123456,
+};
+
+export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed, index) => ({
   hubId: seed.hubId,
   hubName: seed.hubName,
   totals: mockTotals(seed.all),
@@ -400,6 +435,16 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed) => ({
     Object.entries(seed.byYear).map(([year, p]) => [year, mockTotals(p)]),
   ),
   unattributedEvents: MOCK_UNATTRIBUTED_EVENTS,
+  // The LAST hub deliberately has no iNat block, so `npm start` shows the
+  // fallback state — our own figures, unlinked — as well as the normal one.
+  inat: index === MOCK_HUB_SEEDS.length - 1 ? null : {
+    placeId: 222166 + index,
+    totals: mockInatCounts(seed.all),
+    byYear: Object.fromEntries(
+      Object.entries(seed.byYear).map(([year, p]) => [year, mockInatCounts(p)]),
+    ),
+    fetchedAt: null,
+  },
 }));
 
 // ---------------------------------------------------------------------------

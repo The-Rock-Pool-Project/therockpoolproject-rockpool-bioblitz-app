@@ -7,4 +7,5 @@ export { MockInatAuthService } from './mock-inat-auth.service';
 export { MockStatsService } from './mock-stats.service';
 export { MockHubStatsService } from './mock-hub-stats.service';
 export { MockBadgeService } from './mock-badge.service';
+export { MockMemberService } from './mock-member.service';
 export { MockOfflineQueueService } from './mock-offline-queue.service';

@@ -1,0 +1,131 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="doRefresh($event)">
+    <ion-refresher-content pulling-text="Pull to refresh" refreshing-text="Refreshing…"></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Back button rather than tabs: this page sits outside the tab shell, so
+       there is no highlighted tab to tell you where you are. -->
+  <div class="header header--blue header--condensed header--circles round-box">
+    <span class="header__circle header__circle--ocean" aria-hidden="true"></span>
+    <span class="header__circle header__circle--ocean-deep" aria-hidden="true"></span>
+    <span class="header__circle header__circle--ocean-light" aria-hidden="true"></span>
+    <span class="header__circle header__circle--rose" aria-hidden="true"></span>
+    <span class="header__circle header__circle--shore" aria-hidden="true"></span>
+
+    <div class="header__bar">
+      <ion-back-button
+        class="header__back"
+        color="light"
+        text=""
+        icon="arrow-back"
+        defaultHref="/home/hubs"></ion-back-button>
+      <h2>{{ hub?.hubName || 'Hub' }}</h2>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="loading-container">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  </div>
+
+  <ng-container *ngIf="!loading">
+    <div *ngIf="loadFailed" class="notice">
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+      <p>Couldn’t load this hub. Pull down to try again.</p>
+    </div>
+
+    <div *ngIf="!loadFailed && notFound" class="notice">
+      <ion-icon name="help-circle-outline"></ion-icon>
+      <p>We don’t have any stats for this hub yet.</p>
+    </div>
+
+    <ng-container *ngIf="!loadFailed && !notFound">
+      <div class="tabs-bar" *ngIf="periods.length > 1">
+        <ion-segment [(ngModel)]="period" (ionChange)="applyPeriod()" mode="md" scrollable>
+          <ion-segment-button *ngFor="let p of periods" [value]="p">
+            <ion-label>{{ periodLabel(p) }}</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+      </div>
+
+      <!-- Bubbles: "a key graphical element... evoking seawater bubbles"
+           (brand guidelines, Shapes). Generated per hub so no two panels are
+           stamped from one template, and painted behind the content. -->
+      <section class="panel panel--blue">
+        <span
+          *ngFor="let circle of circles"
+          class="panel__circle"
+          aria-hidden="true"
+          [style.width.px]="circle.size"
+          [style.height.px]="circle.size"
+          [style.top]="circle.top"
+          [style.left]="circle.left"
+          [style.opacity]="circle.opacity"></span>
+
+        <h3 class="panel__title">
+          {{ period === 'all' ? 'At a glance' : period + ' at a glance' }}
+          <span class="panel__note" *ngIf="fromInat">verified records</span>
+        </h3>
+        <app-stat-bar [stats]="stats" tone="blue"></app-stat-bar>
+        <p class="panel__hint" *ngIf="fromInat">
+          Tap records, species or people to open them on iNaturalist.
+        </p>
+        <!-- Said out loud rather than hidden: these are our own counts on a
+             different basis, so they will not match iNaturalist exactly. -->
+        <p class="panel__hint" *ngIf="!fromInat">
+          These are our own counts. iNaturalist figures aren’t available for
+          this hub yet, so they aren’t linked.
+        </p>
+      </section>
+
+      <!-- Species cards from the design handoff ("Tidal Blue, Horizontal —
+           variant B"), two up: the handoff's row does not fit two to a
+           390px screen, so the composition is stacked inside each card and
+           everything else is the handoff's. -->
+      <section class="highlights" *ngIf="top || rarest">
+        <h3 class="highlights__title">Highlights</h3>
+
+        <ul class="highlights__list">
+          <li class="spot" *ngIf="top">
+            <span class="spot__photo">
+              <img
+                *ngIf="top.photo; else topSlot"
+                [src]="top.photo"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                (error)="onPhotoError($event)" />
+              <ng-template #topSlot>
+                <span class="spot__photo--empty" aria-hidden="true"></span>
+              </ng-template>
+            </span>
+            <span class="spot__text">
+              <span class="spot__label">Most spotted</span>
+              <strong class="spot__name">{{ top.name }}</strong>
+              <span class="spot__pill" *ngIf="top.score">{{ top.score | number }} pts</span>
+            </span>
+          </li>
+
+          <li class="spot" *ngIf="rarest">
+            <span class="spot__photo">
+              <img
+                *ngIf="rarest.photo; else rareSlot"
+                [src]="rarest.photo"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                (error)="onPhotoError($event)" />
+              <ng-template #rareSlot>
+                <span class="spot__photo--empty" aria-hidden="true"></span>
+              </ng-template>
+            </span>
+            <span class="spot__text">
+              <span class="spot__label">Rarest find</span>
+              <strong class="spot__name">{{ rarest.name }}</strong>
+              <span class="spot__pill">{{ rarest.score | number }} pts</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+    </ng-container>
+  </ng-container>
+</ion-content>

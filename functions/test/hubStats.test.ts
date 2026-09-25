@@ -99,6 +99,22 @@ describe("planHubRebuild", () => {
     expect(castle.totals.participants).to.equal(2);
   });
 
+  it("counts RESEARCH-GRADE points only, never the potential score", () => {
+    // Story 7.3: this figure sits beside records, species and people that
+    // all come from iNat at research grade. Falling back to potentialScore,
+    // as it used to, put a points total on the page bigger than the records
+    // figure next to it could account for.
+    const p = plan({
+      events: [event("castle-june", 1001)],
+      userStats: [
+        { eventId: "castle-june", userId: "alice", observationCount: 5, actualScore: 120, potentialScore: 400 },
+        { eventId: "castle-june", userId: "bob", observationCount: 2, actualScore: 0, potentialScore: 90 },
+      ],
+    });
+    const castle = p.hubStats.find((h) => h.hub.id === "castle-beach")!.stats;
+    expect(castle.totals.score).to.equal(120);
+  });
+
   it("counts a NATIONAL-named event at a hub's place like any other", () => {
     const p = plan({
       events: [{ slug: "national-bioblitz-whitley-lake", title: "National BioBlitz", placeId: 2002 }],

@@ -55,6 +55,14 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/template/template.module').then( m => m.TemplatePageModule)
   },
   {
+    // A ROOT route, not a child of home-tabs: ion-tabs only draws the tab bar
+    // for its own children, and inside one hub the three tabs no longer
+    // describe where you are.
+    path: 'hub/:hubId',
+    ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
+    loadChildren: () => import('./pages/hub/hub.module').then( m => m.HubPageModule)
+  },
+  {
     path: 'profile',
     ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/profile/profile.module').then( m => m.ProfilePageModule)

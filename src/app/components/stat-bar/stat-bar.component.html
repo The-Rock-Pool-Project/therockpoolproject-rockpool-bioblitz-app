@@ -1,0 +1,41 @@
+<!--
+  One cell per figure. A linked figure is an <a> carrying an arrow; an
+  unlinked one is a <div>. Both share .stat so the row stays even whatever
+  mix it is given.
+-->
+<ul class="stat-bar" [class.stat-bar--blue]="tone === 'blue'">
+  <li *ngFor="let stat of stats; trackBy: trackByLabel">
+    <a
+      *ngIf="stat.href; else plain"
+      class="stat stat--link"
+      [href]="stat.href"
+      target="_blank"
+      rel="noopener"
+      [attr.aria-label]="stat.value + ' ' + stat.label + ' — see them on iNaturalist (opens in a new tab)'">
+      <span class="stat__bubble">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="glyph(stat.icon)"></path>
+        </svg>
+      </span>
+      <span class="stat__value">
+        {{ stat.value | number }}<svg class="stat__arrow" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true"><path [attr.d]="arrow"></path></svg>
+      </span>
+      <span class="stat__label">{{ stat.label }}</span>
+    </a>
+    <ng-template #plain>
+      <div class="stat">
+        <span class="stat__bubble">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path [attr.d]="glyph(stat.icon)"></path>
+          </svg>
+        </span>
+        <span class="stat__value">{{ stat.value | number }}</span>
+        <span class="stat__label">{{ stat.label }}</span>
+      </div>
+    </ng-template>
+  </li>
+</ul>

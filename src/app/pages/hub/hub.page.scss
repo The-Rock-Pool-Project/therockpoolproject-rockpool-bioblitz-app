@@ -1,0 +1,219 @@
+// A single hub's page (story 7.3).
+//
+// White ground with light panels, unlike the hub CARDS, which are solid Tidal
+// Blue. The cards are objects in a list and need to read as separate things;
+// this is one hub's own page, so the page itself is the object and the panels
+// are quiet.
+
+:host {
+  --hub-ink: var(--ion-color-dark, #191d2d);
+  --hub-ink-muted: var(--rockpool-grey, #535c7d);
+  --hub-border: var(--rockpool-w3, #e4e6f6);
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.notice {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--hub-ink-muted);
+
+  ion-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.tabs-bar {
+  padding: 4px 8px 0;
+}
+
+.panel {
+  margin: 12px 16px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--hub-border);
+  background: #fff;
+
+  &__title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--hub-ink);
+  }
+
+  &__note {
+    font-family: var(--ion-font-family);
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--hub-ink-muted);
+  }
+
+  &__hint {
+    margin: 12px 0 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--hub-ink-muted);
+  }
+}
+
+// The at-a-glance panel. Tidal Blue, matching the hub cards and the header.
+// KNOWN CONTRAST DEBT — see the note at the end of planning/story 7.3.md.
+.panel--blue {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+
+  // Everything that is not a bubble sits above them. Same pattern as
+  // `.header--circles` in global.scss: an absolutely positioned element
+  // outranks static content beside it, so without this the bubbles paint
+  // over the figures.
+  > :not(.panel__circle) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .panel__title {
+    color: #fff;
+  }
+
+  .panel__note,
+  .panel__hint {
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+}
+
+// Size, position and opacity arrive as inline styles from the component. The
+// -50% translate makes `left` refer to the bubble's CENTRE, so a value near
+// 0% or 100% bleeds it off that edge instead of tucking it inside.
+.panel__circle {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--ion-color-secondary, #00a6fb);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+// Highlights: the species card from the design handoff ("Tidal Blue,
+// Horizontal — variant B"), two up rather than full width.
+//
+// The handoff's card is a ROW. Two up at 390px gives each card 174px, and
+// 134px inside its padding: the 80px photo and its 16px gap leave 38px for
+// the species name. So the composition is stacked instead, and everything
+// else — the colours, the photo ring, the label, the name, the pill — is the
+// handoff's, less its decorative circle, dropped on request.
+//
+// KNOWN CONTRAST DEBT — see the note at the end of planning/story 7.3.md.
+
+.highlights {
+  margin: 12px 16px;
+
+  &__title {
+    margin: 0 0 10px;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--hub-ink);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+.spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 14px;
+  border-radius: 20px;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+  text-align: center;
+
+  // 92px, not the handoff's 80: with the row unwound there is width to spend,
+  // and the photo is what these cards are for.
+  &__photo {
+    flex: none;
+    width: 92px;
+    height: 92px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 3px solid rgba(255, 255, 255, 0.25);
+    background: var(--rockpool-ocean-pale, #d1f4ff);
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      // Crop to the centre so the animal isn't squashed.
+      object-fit: cover;
+    }
+  }
+
+  &__photo--empty {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  &__label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+
+  // 17px against the handoff's 20: "Velvet Swimming Crab" needs three lines
+  // at 20px in a 146px column and two at 17px.
+  &__name {
+    margin-top: 4px;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1.2;
+    // Balances a two-word name over two lines rather than stranding one.
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  &__pill {
+    margin-top: 10px;
+    display: inline-flex;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--rockpool-gold, #fdbd19);
+    color: var(--ion-color-dark, #191d2d);
+    font-size: 12px;
+    font-weight: 700;
+  }
+}

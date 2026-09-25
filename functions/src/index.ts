@@ -24,6 +24,7 @@ import { getEventAttendees } from "./getEventAttendees";
 import { shareImageProxy } from "./shareImageProxy";
 import { rebuildHubStats } from "./hubStats";
 import { rebuildUserBadges } from "./badges";
+import { refreshHubCounts, refreshHubCountsScheduled } from "./hubInatCounts";
 
 initializeApp();
 
@@ -43,4 +44,6 @@ exports.getEventAttendees = getEventAttendees;
 exports.shareImageProxy = shareImageProxy;
 exports.rebuildHubStats = rebuildHubStats;
 exports.rebuildUserBadges = rebuildUserBadges;
+exports.refreshHubCounts = refreshHubCounts;
+exports.refreshHubCountsScheduled = refreshHubCountsScheduled;
 

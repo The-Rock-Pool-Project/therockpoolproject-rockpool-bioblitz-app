@@ -1,5 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HubStats, RebuildHubStatsResult } from '../models/hub-stats';
+import {
+  HubStats,
+  RebuildHubStatsResult,
+  RefreshHubCountsResult,
+} from '../models/hub-stats';
 import { MOCK_HUB_STATS } from './mock-data';
 
 /**
@@ -32,6 +36,11 @@ export class MockHubStatsService {
       conflicts: [],
       staleRemoved: 0,
     };
+  }
+
+  async refreshCounts(): Promise<RefreshHubCountsResult> {
+    // The fixture is static; report a no-op so the admin panel works offline.
+    return { hubsRefreshed: 0, hubsSkipped: 0, hubsFailed: 0, failures: [], requests: 0 };
   }
 
   invalidate(): void {

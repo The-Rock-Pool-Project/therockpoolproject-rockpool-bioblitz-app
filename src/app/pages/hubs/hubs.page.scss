@@ -135,24 +135,39 @@
   gap: 12px;
   min-height: 56px;
   padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
 
-  + .hub-line {
-    border-top: 1px solid var(--rockpool-w3);
+  &:focus-visible {
+    outline: 3px solid var(--ion-color-primary, #2176ff);
+    outline-offset: -3px;
+    border-radius: 8px;
   }
 
-  // Smaller version of the card's gold rank disc.
-  &__rank {
+  &__home {
     flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--rockpool-gold, #fdbd19);
-    color: var(--ion-color-dark, #191d2d);
-    font-family: var(--rockpool-heading);
-    font-weight: 800;
-    font-size: 15px;
-    line-height: 32px;
-    text-align: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--rockpool-w3, #e4e6f6);
+    color: var(--rockpool-blue-shade, #1753b3);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  // The row's own way-in marker.
+  &__chev {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    color: var(--rockpool-grey, #535c7d);
+  }
+
+  &__chev-glyph {
+    width: 15px;
+    height: 15px;
   }
 
   // Truncated to keep one line per hub. Long names will clip.
@@ -183,7 +198,9 @@
   // Column labels, styled like the cards' "RECORDS" unit.
   &--head {
     min-height: 0;
-    padding: 0 0 6px;
+    // Matches the chevron column on the rows below, so "Records" sits over
+    // the figures rather than over the chevrons.
+    padding: 0 34px 6px 0;
     border-bottom: 1px solid var(--rockpool-w3);
     font-size: 11px;
     font-weight: 700;
@@ -191,9 +208,7 @@
     text-transform: uppercase;
     color: var(--hub-ink-muted);
 
-    // Starts where the names start: past the 32px rank disc and the gap.
     .hub-line__name {
-      padding-left: 44px;
       font: inherit;
       color: inherit;
     }
@@ -214,19 +229,70 @@
   list-style: none;
   margin: 0;
   padding: 0;
+
+  > li + li .hub-line {
+    border-top: 1px solid var(--rockpool-w3);
+  }
 }
 
 // Card per the Claude Design handoff, "Tidal Blue" direction.
+.hubs > li + li {
+  margin-top: 14px;
+}
+
 .hub {
+  display: block;
   position: relative;
   overflow: hidden;
   padding: 24px;
   border-radius: 20px;
   background: var(--ion-color-primary, #2176ff);
   color: #fff;
+  text-decoration: none;
 
-  + .hub {
-    margin-top: 14px;
+  // Keyboard users get a visible target; the card is a link now, so it can
+  // actually be reached.
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+
+  &:active {
+    // A press needs to do something visible on a surface this large.
+    filter: brightness(0.94);
+  }
+
+  // Deep blue on white is 7.18:1. White on the card's Tidal Blue would have
+  // been 4.12:1 and failed at this size.
+  &__home {
+    margin-left: auto;
+    margin-right: 10px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--rockpool-blue-shade, #1753b3);
+    font-family: var(--rockpool-heading);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  // The way-in marker, in the corner the rank disc used to occupy. A white
+  // glyph on this ground is 4.12:1, past the 3:1 a non-text graphic needs.
+  &__chev {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  &__chev-glyph {
+    width: 17px;
+    height: 17px;
   }
 
   // Everything that is not a circle sits above them. Same pattern as
@@ -256,25 +322,9 @@
     gap: 14px;
   }
 
-  &__rank {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    border-radius: 50%;
-    background: var(--rockpool-gold, #fdbd19);
-    color: var(--ion-color-dark, #191d2d);
-    font-family: var(--rockpool-heading);
-    font-weight: 800;
-    font-size: 20px;
-    line-height: 44px;
-    text-align: center;
-  }
-
   &__figure {
     flex: none;
     margin: 0;
-    text-align: right;
   }
 
   &__unit {
