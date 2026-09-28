@@ -3,7 +3,7 @@
   unlinked one is a <div>. Both share .stat so the row stays even whatever
   mix it is given.
 -->
-<ul class="stat-bar" [class.stat-bar--blue]="tone === 'blue'">
+<ul class="stat-bar">
   <li *ngFor="let stat of stats; trackBy: trackByLabel">
     <a
       *ngIf="stat.href; else plain"

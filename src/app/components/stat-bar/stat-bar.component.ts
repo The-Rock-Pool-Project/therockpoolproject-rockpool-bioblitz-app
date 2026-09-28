@@ -70,8 +70,9 @@ export interface StatItem {
 /**
  * The at-a-glance row: five figures across the top of a hub or a profile.
  *
- * Two grounds. `blue` is the panel used on the hub page; `light` is for a
- * white card.
+ * One ground: a light one. The row carried a `blue` variant while the hub
+ * page had a Tidal Blue panel; that panel went when the two screens were
+ * matched up, and the variant went with it rather than sitting here unused.
  *
  * Built for story 7.3 and reused by 8.2.
  */
@@ -83,7 +84,6 @@ export interface StatItem {
 })
 export class StatBarComponent {
   @Input() public stats: StatItem[] = [];
-  @Input() public tone: 'light' | 'blue' = 'light';
 
   public readonly arrow = ARROW_GLYPH;
 

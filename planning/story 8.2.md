@@ -146,7 +146,7 @@ Built 2026-09-25
     what they count. Not applied — it is Ben's call which number he wants
     people to treat as theirs.
 
-Chips coloured 2026-09-25
+Chips coloured 2026-09-25 — superseded by the full-strength pass below
 
     The five icon chips were all one pale blue and read as dull. They now
     take a hue each, with the icon in a deeper tone of the same colour — the
@@ -181,3 +181,29 @@ Heading added 2026-09-25
     page, with the same "verified records" note on the right when the figures
     came from iNaturalist. Same markup, same sizes, same tokens — the two
     screens announce their figures identically.
+
+Chips at full strength 2026-09-28
+
+    The tinted chips read as desaturated against the brand. They now carry
+    the brand colours at full strength, which changes what the icon can be:
+    white on the blues, Midnight Tide on the warm colours. That is the same
+    rule the guidelines' accessibility page uses (p22 shows white on the
+    blues, dark text on Golden Shore and Soft Rose Shell).
+
+    Measured on each chip, all past the 3:1 a non-text graphic needs:
+
+        records   Tidal Blue        white      4.12
+        species   Ocean Spark       midnight   6.25
+        points    Golden Shore      midnight   9.94
+        events    Soft Rose Shell   midnight  10.79
+        hubs/     the header violet white      5.30
+        people
+
+    Note the chips themselves are low contrast against the page ground
+    (Golden Shore 1.59:1, Soft Rose Shell 1.46:1). That is fine here: the
+    chip is decoration, and nothing is conveyed by it alone — the icon inside
+    it and the label beneath carry the meaning.
+
+    REMOVED with this pass: the component's `blue` tone. It existed for the
+    hub page's Tidal Blue panel, which went when the two screens were matched
+    up, leaving the variant with no caller.

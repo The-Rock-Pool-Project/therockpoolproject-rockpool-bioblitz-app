@@ -33,13 +33,23 @@
   color: var(--ion-color-dark, #191d2d);
   text-decoration: none;
 
-  // A tinted chip per measurement, with the icon in a deeper tone of the
-  // same hue — the idiom on the guidelines' own app screen (p34), where the
-  // circles carry the colour.
+  // A brand colour per measurement, at full strength — the circles carry
+  // the colour, as they do on the guidelines' own app screen (p34).
   //
-  // Keyed by the MEASUREMENT, not the position, so reordering the row cannot
-  // reshuffle the colours. Every pairing measures 3.9:1 or better against
-  // its own chip, past the 3:1 a non-text graphic needs.
+  // The icon is white on the blues and Midnight Tide on the warm colours,
+  // which is the same logic the guidelines' accessibility page uses (p22:
+  // white on Tidal Blue and Ocean Spark's deep end, dark text on Golden
+  // Shore and Soft Rose Shell). Measured on each chip, all past the 3:1 a
+  // non-text graphic needs:
+  //
+  //     Tidal Blue      white     4.12
+  //     Ocean Spark     midnight  6.25
+  //     Golden Shore    midnight  9.94
+  //     Soft Rose Shell midnight 10.79
+  //     violet          white     5.30
+  //
+  // Keyed by MEASUREMENT, not position, so reordering the row cannot
+  // reshuffle the colours.
   &__bubble {
     display: flex;
     align-items: center;
@@ -48,47 +58,41 @@
     height: 36px;
     margin-bottom: 5px;
     border-radius: 50%;
-    background: rgba(33, 118, 255, 0.14);
-    color: var(--rockpool-blue-shade, #1753b3);
+    background: var(--ion-color-primary, #2176ff);
+    color: #fff;
 
     svg {
       width: 19px;
       height: 19px;
     }
 
-    // Tidal Blue — 5.71:1
     &--records {
-      background: rgba(33, 118, 255, 0.14);
-      color: var(--rockpool-blue-shade, #1753b3);
+      background: var(--ion-color-primary, #2176ff);
+      color: #fff;
     }
 
-    // Ocean Spark — 4.18:1
     &--species {
-      background: rgba(0, 166, 251, 0.16);
-      color: #0073ae;
+      background: var(--ion-color-secondary, #00a6fb);
+      color: var(--ion-color-dark, #191d2d);
     }
 
-    // Golden Shore — 3.91:1
     &--points {
-      background: rgba(247, 152, 36, 0.18);
-      color: var(--rockpool-gold-ink, #b35c00);
+      background: var(--rockpool-gold, #fdbd19);
+      color: var(--ion-color-dark, #191d2d);
     }
 
-    // Soft Rose Shell — 4.94:1. A heavier tint than the others: the rose is
-    // pale to begin with, so at 0.14 the chip was barely there.
     &--events {
-      background: rgba(255, 192, 190, 0.35);
-      color: #b03a36;
+      background: var(--rockpool-pink, #ffc0be);
+      color: var(--ion-color-dark, #191d2d);
     }
 
-    // The violet already used by the header circles in global.scss — 5.88:1.
-    // Shared by hubs and people, which never appear in the same row: a hub
-    // page counts people, a profile counts hubs. Without this, people fell
-    // back to the base blue and sat beside records wearing the same chip.
+    // The violet already used by the header circles in global.scss. Shared by
+    // hubs and people, which never appear in the same row: a hub page counts
+    // people, a profile counts hubs.
     &--hubs,
     &--people {
-      background: rgba(77, 86, 245, 0.14);
-      color: #3a41c9;
+      background: #4d56f5;
+      color: #fff;
     }
   }
 
@@ -125,30 +129,6 @@
 
   &--link:active {
     opacity: 0.6;
-  }
-}
-
-// --- On the blue panel -------------------------------------------------------
-//
-// The ground is Tidal Blue, set by whatever panel this sits in.
-.stat-bar--blue .stat {
-  color: #fff;
-
-  &__bubble {
-    background: rgba(255, 255, 255, 0.18);
-    color: #fff;
-  }
-
-  &__label {
-    color: var(--rockpool-ocean-pale, #d1f4ff);
-  }
-
-  // White, not the Golden Shore tint it started as: gold measures 2.45:1 on
-  // Tidal Blue, under the 3:1 a non-text graphic needs, and this glyph is
-  // 8px. White is 4.12:1. Gold stays on the points pills, where it sits
-  // behind dark text instead of in front of a blue one.
-  &__arrow {
-    color: #fff;
   }
 }
 
