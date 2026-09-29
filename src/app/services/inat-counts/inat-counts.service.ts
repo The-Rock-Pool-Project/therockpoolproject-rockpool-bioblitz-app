@@ -7,6 +7,12 @@ const INAT_API = 'https://api.inaturalist.org/v1';
 export interface UserCounts {
   records: number;
   species: number;
+  /**
+   * Records still waiting for an agreed ID. Undefined when that one call
+   * failed — read it with `typeof x === 'number'`, never by truthiness, or
+   * "we don't know" and "none left" become the same thing.
+   */
+  needsId?: number;
 }
 
 /**
@@ -30,9 +36,15 @@ export class InatCountsService {
   /**
    * Records and species for one participant, at research grade.
    *
+   * The three calls are deliberately NOT equal. Records and species decide
+   * whether the headline row can show iNat's figures at all, so a failure
+   * there has to propagate and let the page fall back. The needs-ID tally
+   * only decides whether one prompt appears, so it is allowed to fail on its
+   * own rather than take the row's links down with it.
+   *
    * @param {string} login - the user's iNat login, which is also their uid
    * @param {string} [year] - four-digit year, or all time
-   * @return {Promise<UserCounts>} the two figures
+   * @return {Promise<UserCounts>} the figures
    * @throws when iNat is unreachable, or returns 422 for an unknown login
    */
   async countsForUser(login: string, year?: string): Promise<UserCounts> {
@@ -51,12 +63,19 @@ export class InatCountsService {
     // The tally only; we never want the rows.
     params.set('per_page', '0');
 
-    const [records, species] = await Promise.all([
+    const waiting = new URLSearchParams(params);
+    waiting.set('quality_grade', 'needs_id');
+
+    const [records, species, needsId] = await Promise.all([
       this.total('observations', params),
       this.total('observations/species_counts', params),
+      this.total('observations', waiting).catch((err) => {
+        console.warn('[inat-counts] needs-ID tally unavailable', err);
+        return undefined;
+      }),
     ]);
 
-    const counts = { records, species };
+    const counts = { records, species, needsId };
     this.cached.set(key, counts);
     return counts;
   }

@@ -68,6 +68,16 @@
           These are our own counts. iNaturalist figures aren’t available for
           this hub yet, so they aren’t linked.
         </p>
+
+        <!-- Last in the block: the hint above is a footnote about the row's
+             links, and this is a separate ask. -->
+        <app-verify-strip
+          *ngIf="awaiting"
+          class="headline__cta"
+          [count]="awaiting.count"
+          [href]="awaiting.href"
+          audience="identifier"
+          [period]="period === 'all' ? undefined : period"></app-verify-strip>
       </section>
 
       <!-- Species cards from the design handoff ("Tidal Blue, Horizontal —

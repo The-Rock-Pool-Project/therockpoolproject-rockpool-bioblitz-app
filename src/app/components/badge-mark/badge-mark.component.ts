@@ -1,16 +1,51 @@
 import { Component, Input } from '@angular/core';
 
 /**
- * The badge mark: a glyph on a disc, ringed by a progress arc.
+ * Tier colours, indexed so TIER_FILL[tier] lines up with TIER_NAMES in
+ * models/badges.ts. Index 0 is unused.
  *
- * Per the Claude Design handoff (2026-09-14). Tier reads as ring COUNT and
- * disc colour, never as a metal ramp — bronze is a plain blue disc, silver
- * adds an inner ring, gold moves to Golden Shore and closes the outer ring.
- * That is what makes it survive monochrome and a print-out, and it sidesteps
- * the fact that bronze/silver/gold are not brand colours.
+ * Per the badge-cards handoff (variant 2a, 2026-09-28): Gold #FDBD19, Silver
+ * #D7D7E6, Bronze #F79824. All three were already tokens — the handoff's
+ * values and the theme's are the same colours, so nothing new was introduced.
  *
- * One component covers all three sizes (72px grid, 64px hero, 28px summary)
- * and all four states.
+ * Midnight Tide on each, which is both the icon and the pill text:
+ *
+ *     Bronze  #F79824   7.55
+ *     Silver  #D7D7E6  11.76
+ *     Gold    #FDBD19   9.94
+ *
+ * WORTH KNOWING: Gold and Bronze are 1.32:1 against EACH OTHER — both are
+ * Golden Shore family, and they separate by hue rather than by lightness. A
+ * deutan or protan viewer will not reliably tell one from the other, and in
+ * greyscale they are the same swatch. Nothing rests on it, because the pill
+ * under the disc says the tier in words; but colour alone does not carry the
+ * tier here, whatever the palette is trying to do.
+ */
+const TIER_FILL = [
+  '',
+  'var(--ion-color-tertiary, #f79824)',
+  'var(--rockpool-w4, #d7d7e6)',
+  'var(--rockpool-gold-tint, #fdbd19)',
+];
+
+/** The unearned disc: a wash of the card's own blue, not a colour of its own. */
+const MUTED_FILL = 'rgba(255, 255, 255, 0.12)';
+
+/**
+ * The badge mark: an icon on a tier-coloured disc, inside a progress ring.
+ *
+ * COLOUR SHOWS TIER, NOT CATEGORY, so all six badges read as one set — the
+ * change the badge-cards handoff was written to make. An earlier version
+ * coloured the disc per badge; that made a grid of six read as six unrelated
+ * things, and left the tier to be carried by the pill alone.
+ *
+ * What still tells the badges apart is the icon, which is the app's own
+ * Heroicons set (see GLYPHS in models/badges.ts) rather than the Lucide the
+ * handoff suggests — kept on request, and the two sets are close enough in
+ * construction that the geometry below is unchanged by it.
+ *
+ * Geometry is fixed in a 72-unit viewBox, so one set of numbers serves any
+ * rendered size.
  */
 @Component({
   selector: 'app-badge-mark',
@@ -19,148 +54,57 @@ import { Component, Input } from '@angular/core';
   standalone: false,
 })
 export class BadgeMarkComponent {
-  /** SVG path data, drawn centred on (0,0). See GLYPHS in models/badges.ts. */
+  /** SVG path data on a 24-unit box. See GLYPHS in models/badges.ts. */
   @Input() glyph = '';
 
-  /** 0 unearned, 1 bronze, 2 silver, 3 gold. */
+  /** 0 unearned, 1 bronze, 2 silver, 3 gold. Drives the whole palette. */
   @Input() tier = 0;
 
-  /** 0-1. The arc is hidden at 0 so a round line-cap does not leave a dot. */
+  /** 0-1 toward the next tier. */
   @Input() progress = 0;
 
-  /** Rendered size in px. The geometry is a 76-unit viewBox, so it scales. */
+  /** Rendered size in px. The geometry is a 72-unit viewBox, so it scales. */
   @Input() size = 72;
 
-  /**
-   * Whether to draw the track and arc. Off where a 3-unit ring becomes a
-   * smudge.
-   */
-  @Input() showArc = true;
+  /** Circumference of the ring (r = 33), for the dash array. */
+  private static readonly C = 2 * Math.PI * 33;
 
-  /**
-   * Which ground the mark is drawn on.
-   *
-   * The whole palette inverts on blue: a Tidal Blue disc on a Tidal Blue card
-   * is invisible, so an earned badge becomes a WHITE disc with a blue glyph.
-   * Gold keeps Golden Shore, which reads on either ground.
-   */
-  @Input() ground: 'light' | 'blue' = 'light';
-
-  /**
-   * Which colour the progress arc takes.
-   *
-   * `tier` follows the disc — dark blue on a blue disc, dark orange on gold.
-   * `gold` forces the orange regardless, for the Next-up card, where the
-   * progress bar underneath is already gold and a blue arc read as a second,
-   * unrelated indicator.
-   */
-  @Input() arcTone: 'tier' | 'gold' = 'tier';
-
-  get onBlue(): boolean {
-    return this.ground === 'blue';
+  get earned(): boolean {
+    return this.tier > 0;
   }
 
-  /** Circumference of the arc circle (r = 34.5), for the dash array. */
-  private static readonly C = 2 * Math.PI * 34.5;
-
-  /** Disc radius with the ring drawn, and the radius that fills the box. */
-  private static readonly DISC_R = 29;
-  private static readonly FULL_R = 35;
-
-  get isGold(): boolean {
-    return this.tier === 3;
-  }
-
-  /** Silver and gold carry an inner ring; bronze and unearned do not. */
-  get hasInnerRing(): boolean {
-    return this.tier >= 2;
-  }
-
-  /** Golden Shore at gold; otherwise Tidal Blue on light, white on blue. */
   get discFill(): string {
-    if (this.isGold) return 'var(--ion-color-tertiary, #f79824)';
-    if (this.onBlue) {
-      // A translucent white for unearned so the card's blue still reads
-      // through it — the equivalent of the pale tint on a light ground.
-      return this.tier > 0 ? '#ffffff' : 'rgba(255, 255, 255, 0.22)';
-    }
-    return this.tier > 0 ?
-      'var(--ion-color-primary, #2176ff)' :
-      'var(--rockpool-ocean-tint, #edfbff)';
+    return this.earned ? (TIER_FILL[this.tier] ?? TIER_FILL[1]) : MUTED_FILL;
   }
 
-  /** Glyph and inner ring: whichever of blue/white the disc is not. */
+  /** The ring takes the disc's colour; there is none before the first tier. */
+  get ringColour(): string {
+    return this.discFill;
+  }
+
+  /** Midnight on a tier colour, the pale tint on the unearned wash. */
   get ink(): string {
-    if (this.isGold) return '#ffffff';
-    if (this.onBlue) {
-      return this.tier > 0 ? 'var(--ion-color-primary, #2176ff)' : '#ffffff';
-    }
-    return this.tier > 0 ? '#ffffff' : 'var(--ion-color-primary, #2176ff)';
-  }
-
-  /** The unfilled ring. A white wash on blue; the grey token on light. */
-  get trackColour(): string {
-    return this.onBlue ?
-      'rgba(255, 255, 255, 0.32)' :
-      'var(--badge-track, #c2c4d6)';
+    return this.earned ?
+      'var(--ion-color-dark, #191d2d)' :
+      'var(--rockpool-ocean-pale, #d1f4ff)';
   }
 
   /**
-   * The filled part of the ring: a darker version of whatever the disc is.
+   * No arc at all until a tier is held.
    *
-   * Dark orange on the gold disc, dark blue on every other. A single orange
-   * for all tiers was tried and looked wrong against the blue discs — the two
-   * hues fight at this size.
-   *
-   * Both are SHADES, not the face colours. Golden Shore #F79824 is 2.22:1 on
-   * the white it is drawn on and 1.28:1 against the grey track, so it would be
-   * neither visible nor tellable apart from the unfilled part. Ionic's
-   * --ion-color-primary-shade was too close to the disc's own blue to read as
-   * a separate ring.
+   * Straight from the handoff, and a deliberate choice rather than an
+   * oversight in following it: the ring means "progress within a tier you
+   * hold". The cost is real and was weighed — someone at 3 of 4 hubs sees the
+   * same empty ring as someone at 0 of 4, and only the progress text tells
+   * them apart. Hidden at zero progress too, where a round cap would render
+   * as a stray dot.
    */
-  get arcColour(): string {
-    // On blue the dark-blue arc would vanish, so progress switches to the
-    // Golden Shore tint — the same colour the Next-up card's progress bar
-    // already uses on this ground.
-    if (this.onBlue) return 'var(--rockpool-gold-tint, #fdbd19)';
-    // Golden Shore itself, chosen for brightness over the darker shade. Note
-    // it measures 2.22:1 against the white well it is drawn on, below the 3:1
-    // floor for a graphic that carries meaning — the grey track behind it is
-    // what keeps the ring's shape readable.
-    return this.isGold || this.arcTone === 'gold' ?
-      'var(--ion-color-tertiary, #f79824)' :
-      'var(--rockpool-blue-shade, #1753b3)';
-  }
-
-  /** Hidden at zero progress, where a round cap would render as a stray dot. */
   get showProgress(): boolean {
-    return this.showArc && this.progress > 0;
-  }
-
-  /**
-   * Grow the disc to fill the box when no arc is drawn.
-   *
-   * The geometry reserves the outer band for the track and arc. Simply hiding
-   * them leaves that band empty, which on the Next-up card turned the white
-   * well into a thick halo round a small disc. Scaling the whole group keeps
-   * the disc, inner ring and glyph in proportion to each other.
-   */
-  get contentTransform(): string {
-    if (this.showArc) return '';
-    const k = BadgeMarkComponent.FULL_R / BadgeMarkComponent.DISC_R;
-    return `translate(38 38) scale(${k.toFixed(4)}) translate(-38 -38)`;
+    return this.earned && this.progress > 0;
   }
 
   get dashArray(): string {
     const c = BadgeMarkComponent.C;
     return `${Math.min(1, this.progress) * c} ${c}`;
-  }
-
-  /**
-   * Glyphs shrink inside the inner ring at silver and gold so they do not
-   * collide with it.
-   */
-  get glyphTransform(): string {
-    return this.hasInnerRing ? 'translate(38 38) scale(0.8)' : 'translate(38 38)';
   }
 }

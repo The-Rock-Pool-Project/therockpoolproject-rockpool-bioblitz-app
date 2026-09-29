@@ -64,6 +64,18 @@ export interface InatCounts {
   records: number;
   species: number;
   people: number;
+  /**
+   * Records still waiting for an agreed ID.
+   *
+   * OPTIONAL, and it must be read with `typeof x === 'number'`, never by
+   * truthiness: a hub doc written before this field existed has no value,
+   * and 0 means something entirely different — every record here has an
+   * agreed ID. One hides the prompt, the other is worth celebrating.
+   *
+   * Paired by hand with HubCounts in functions/src/hubInatCounts.ts. Neither
+   * compiler sees the other, so they drift silently; change both.
+   */
+  needsId?: number;
 }
 
 /** The `inat` block on a hub doc, refreshed hourly. */
@@ -100,6 +112,9 @@ export interface HubStats {
 /** The iNaturalist project every figure and link is scoped to. */
 export const INAT_UMBRELLA_PROJECT_ID = 220230;
 
+/** Mirrors InatQualityGrade in functions/src/hubInatCounts.ts. */
+export type InatQualityGrade = 'research' | 'needs_id';
+
 export interface InatListOpts {
   /** A hub's `inatPlaceId`. */
   placeId?: number;
@@ -109,6 +124,15 @@ export interface InatListOpts {
   year?: string;
   /** The species list rather than the records list. */
   species?: boolean;
+  /** Defaults to research, the grade every headline figure counts. */
+  grade?: InatQualityGrade;
+  /**
+   * Open iNat's Identify tool rather than the observations list.
+   *
+   * NOT a filter — it swaps the path and touches no parameter, which is why
+   * it cannot put this builder out of step with the server's query builder.
+   */
+  identify?: boolean;
 }
 
 /**
@@ -128,13 +152,16 @@ export function inatListUrl(opts: InatListOpts): string {
   params.set('project_id', String(INAT_UMBRELLA_PROJECT_ID));
   if (opts.placeId) params.set('place_id', String(opts.placeId));
   if (opts.userId) params.set('user_id', opts.userId);
-  params.set('quality_grade', 'research');
+  params.set('quality_grade', opts.grade ?? 'research');
   if (opts.year) {
     params.set('d1', `${opts.year}-01-01`);
     params.set('d2', `${opts.year}-12-31`);
   }
-  if (opts.species) params.set('view', 'species');
-  return `https://www.inaturalist.org/observations?${params.toString()}`;
+  // The Identify tool has no species view, so asking for one there would put
+  // a parameter in the URL that does nothing.
+  if (opts.species && !opts.identify) params.set('view', 'species');
+  const path = opts.identify ? 'observations/identify' : 'observations';
+  return `https://www.inaturalist.org/${path}?${params.toString()}`;
 }
 
 /** Why an event counts toward no hub. Each has its own fix; see the server. */

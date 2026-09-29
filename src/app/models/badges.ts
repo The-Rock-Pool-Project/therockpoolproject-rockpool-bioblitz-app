@@ -19,42 +19,71 @@ export const TIER_NAMES = ['', 'Bronze', 'Silver', 'Gold'] as const;
 export const TIERS_PER_BADGE = 3;
 
 /**
- * Glyph paths, drawn in a box centred on (0, 0) spanning roughly -13..13.
- * The mark component translates them to the centre of its 76-unit viewBox.
+ * Glyph paths, drawn on Heroicons' 24-unit box with its origin at the top
+ * left. The mark component centres the box in its 76-unit viewBox.
  *
- * All are single stroke paths (stroke-width 3.2, round caps and joins, no
- * fill) so they carry the same visual weight and stay legible at 28px.
+ * Heroicons v2.2.0, outline — the icon set the brand guidelines name ("we use
+ * Heroicons (outlined) as the primary icon set", Shapes & Icons, p29). MIT
+ * licensed, github.com/tailwindlabs/heroicons. Vendored verbatim from the
+ * published SVGs rather than approximated, and identical to the paths in
+ * components/stat-bar, so a badge and the figure it counts carry the same
+ * picture.
+ *
+ * Drawn as strokes at width 1.5 — Heroicons' own weight, not the stat row's
+ * 1.6, which is a deliberate thickening for an 18px chip. Here the icon
+ * renders around 34px, where the published weight is the one that looks right.
  */
 export const GLYPHS: Record<string, string> = {
-  // Rock Pooler — a rock pooling bucket.
-  bucket: 'M-10 -7 L-7 11 L7 11 L10 -7 Z M-10 -7 H10 M-6 -7 A6 6 0 0 1 6 -7',
-  // Naturalist — a hand lens.
-  lens: 'M-11 -3 A8 8 0 1 0 5 -3 A8 8 0 1 0 -11 -3 M2.7 2.7 L11 11',
-  // Regular — a calendar with a tick.
-  cal: 'M-11 -8 H11 V11 H-11 Z M-11 -2 H11 M-6 -12 V-5 M6 -12 V-5 M-4 5 L-1 8 L5 2',
-  // Wanderer — a map pin.
-  pin: 'M0 12 C-7 4 -10 0 -10 -4 A10 10 0 0 1 10 -4 C10 0 7 4 0 12 Z M0 -4 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
+  // Rock Pooler — document-text, the same glyph the records figure carries.
+  bucket: 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 ' +
+    '13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 ' +
+    '2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 ' +
+    '1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
+  // Naturalist — magnifying-glass. Was a hand lens; same idea, published set.
+  lens: 'm21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z',
+  // Regular — calendar.
+  cal: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 ' +
+    '1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 ' +
+    '0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5',
+  // Wanderer — map-pin, with its inner dot as a second subpath.
+  pin: 'M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M19.5 10.5c0 7.142-7.5 11.25-7.5 ' +
+    '11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z',
   /**
    * Crab Hunter — domed shell, two eye stalks, two raised claws, two legs.
    *
-   * Redrawn rather than taken from the handoff. The supplied glyph was a
-   * 9,178-character auto-trace of the brand's raster crab: 30x the size of
-   * every other glyph here, a filled path rather than a stroke, and — as the
-   * designer noted — visibly thinner than its siblings at 28px. The brand pack
-   * we hold contains no vectors at all, so the original is with Elixel; if it
-   * arrives, this is the one glyph worth swapping.
+   * THE ONE GLYPH STILL DRAWN BY HAND. Heroicons has no crab and the brand
+   * pack we hold contains no vectors at all, so the original is with Elixel;
+   * if it arrives, this is the one to swap.
    *
    * Chosen from four candidates rendered side by side at 140 / 72 / 28px. A
    * rounder body read as a skull, and anything with four legs plus pincer
    * prongs turned to mush below 72px. Fewer, bolder parts won.
+   *
+   * Re-expressed on the 24-unit box when the others moved to Heroicons, so it
+   * needs no special-casing in the mark: the drawing spans x 2..22 and y
+   * 6.46..17.54, which is the same band the published icons occupy. Generated
+   * from the original -13..13 path rather than retyped — scaled by 20/28 and
+   * centred — so the shape that was picked is the shape that shipped.
    */
-  crab: 'M-8 4 A8 8 0 0 1 8 4 Z M-3 -3 V-6.5 M3 -3 V-6.5 ' +
-    'M-8 0 L-12 -3 L-14 -1 M-12 -3 L-12.5 -6.5 ' +
-    'M8 0 L12 -3 L14 -1 M12 -3 L12.5 -6.5 ' +
-    'M-5 4 L-7 9 M5 4 L7 9',
-  // Rare Find — a star.
-  star: 'M0 -13 L3.23 -4.45 L12.36 -4.02 L5.23 1.7 L7.64 10.52 L0 5.5 ' +
-    'L-7.64 10.52 L-5.23 1.7 L-12.36 -4.02 L-3.23 -4.45 Z',
+  crab: 'M6.286 13.964 A5.714 5.714 0 0 1 17.714 13.964 Z ' +
+    'M9.857 8.964 V6.464 M14.143 8.964 V6.464 ' +
+    'M6.286 11.107 L3.429 8.964 L2 10.393 M3.429 8.964 L3.071 6.464 ' +
+    'M17.714 11.107 L20.571 8.964 L22 10.393 M20.571 8.964 L20.929 6.464 ' +
+    'M8.429 13.964 L7 17.536 M15.571 13.964 L17 17.536',
+  /**
+   * Rare Find — sparkles.
+   *
+   * NOT `star`, which is what this was: the at-a-glance row's rarity-points
+   * chip is a star, and both sit on this screen a few pixels apart.
+   */
+  star: 'M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 ' +
+    '4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 ' +
+    '4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 ' +
+    '0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 ' +
+    '3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 ' +
+    '20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 ' +
+    '2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183' +
+    '.394a2.25 2.25 0 0 0-1.423 1.423Z',
 };
 
 export interface BadgeDefinition {
@@ -149,8 +178,6 @@ export interface BadgeProgress extends BadgeDefinition {
    * the opposite of what the screen is for.
    */
   tierText: string;
-  /** Three pip states, filled up to the current tier. */
-  pips: ('off' | 'on' | 'gold')[];
 }
 
 /**
@@ -183,39 +210,8 @@ export function deriveBadges(values: Partial<BadgeValues>): BadgeProgress[] {
       nextTier: gold ? 'Gold' : TIER_NAMES[tier + 1],
       progressText: gold ? `${value} ${b.unit}` : `${value} of ${next} ${b.unit}`,
       tierText: tier === 0 ? '' : TIER_NAMES[tier],
-      pips: [1, 2, 3].map((t) =>
-        t > tier ? 'off' : t === TIERS_PER_BADGE ? 'gold' : 'on'),
     };
   });
-}
-
-/** The "Next up" card's subject, plus its ready-made copy. */
-export interface NextUp extends BadgeProgress {
-  line: string;
-  /** Bar width, floored so a zero-progress bar still shows a sliver. */
-  pct: string;
-}
-
-/**
- * Pick the badge to feature: closest to its next tier, tie-broken by fewest
- * remaining. Returns null once everything is gold, when the card is hidden.
- *
- * @param list output of deriveBadges
- * @return the featured badge, or null
- */
-export function pickNextUp(list: BadgeProgress[]): NextUp | null {
-  const candidates = list.filter((b) => !b.gold);
-  if (!candidates.length) return null;
-
-  const [top] = [...candidates].sort(
-    (a, b) => (b.prog - a.prog) || (a.remaining - b.remaining));
-
-  const unit = top.remaining === 1 ? top.one : top.unit;
-  const line = top.value === 0 ?
-    `${top.verb} ${top.next === 1 ? 'your first' : top.next} ${unit} to earn ${top.nextTier}.` :
-    `${top.remaining} more ${unit} and it's yours. ${top.value} of ${top.next} so far.`;
-
-  return { ...top, line, pct: `${Math.max(4, Math.round(top.prog * 100))}%` };
 }
 
 /** Headline figures for the summary strip. */

@@ -71,6 +71,11 @@
     color: var(--hub-ink-muted);
     text-align: center;
   }
+
+  &__cta {
+    display: block;
+    margin-top: 12px;
+  }
 }
 
 // Highlights: the species card from the design handoff ("Tidal Blue,

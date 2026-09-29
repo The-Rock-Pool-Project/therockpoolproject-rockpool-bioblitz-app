@@ -47,6 +47,15 @@ export class HubPage implements OnInit {
   public rarest: { name: string; score: number; photo: string | null } | null = null;
 
   /**
+   * The waiting-for-an-ID prompt, or null when we have no figure for it.
+   *
+   * Null covers a hub never refreshed, and a hub doc written before the
+   * needs-ID tally existed — both are "we don't know", which must not render
+   * as "none waiting".
+   */
+  public awaiting: { count: number; href: string } | null = null;
+
+  /**
    * Whether the figures came from iNaturalist. False means we are showing
    * our own totals instead, and nothing links out — see the template.
    */
@@ -110,6 +119,7 @@ export class HubPage implements OnInit {
     const counts = this.countsFor();
     this.fromInat = counts !== null;
     this.stats = this.buildStats(totals, counts);
+    this.awaiting = this.buildAwaiting(counts);
 
     this.top = totals.topSpecies?.commonName?.trim() ?
       {
@@ -140,6 +150,32 @@ export class HubPage implements OnInit {
     if (!inat) return null;
     if (this.period === ALL_TIME) return inat.totals ?? null;
     return inat.byYear?.[this.period] ?? null;
+  }
+
+  /**
+   * The waiting-for-an-ID prompt for the selected period.
+   *
+   * Gated on the tally itself, NOT on `fromInat`: that flag only says we
+   * have an iNat block, and a block written before this field existed has
+   * counts but no tally.
+   *
+   * @param {InatCounts | null} counts - iNat's figures, when we have them
+   * @return {object | null} the prompt, or null when there is no figure
+   */
+  private buildAwaiting(counts: InatCounts | null): { count: number; href: string } | null {
+    const placeId = this.hub?.inat?.placeId;
+    if (!counts || !placeId || typeof counts.needsId !== 'number') return null;
+    return {
+      count: counts.needsId,
+      href: inatListUrl({
+        placeId,
+        year: this.period === ALL_TIME ? undefined : this.period,
+        grade: 'needs_id',
+        // The Identify tool, not the list: this prompt asks somebody to do
+        // the confirming, so it should open the thing they do it in.
+        identify: true,
+      }),
+    };
   }
 
   /**

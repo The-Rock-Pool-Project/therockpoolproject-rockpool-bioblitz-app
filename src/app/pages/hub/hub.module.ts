@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 
 import { StatBarModule } from 'src/app/components/stat-bar/stat-bar.module';
+import { VerifyStripModule } from 'src/app/components/verify-strip/verify-strip.module';
 import { HubPageRoutingModule } from './hub-routing.module';
 import { HubPage } from './hub.page';
 
@@ -15,6 +16,7 @@ import { HubPage } from './hub.page';
     IonicModule,
     HubPageRoutingModule,
     StatBarModule,
+    VerifyStripModule,
   ],
   declarations: [HubPage],
 })

@@ -488,3 +488,14 @@ At-a-glance matched to the achievements page, 2026-09-25
     tint (3.55:1), both failing; they are now dark ink and muted grey on a
     near-white ground. The debt note earlier in this file still applies to
     the species cards and the hub cards, but no longer to this row.
+
+More for the sweep, 2026-09-28
+
+    The waiting-for-an-ID strip (story 8.4) carries a 2px Ocean Spark outline
+    on white: 2.68:1, under the 3:1 a boundary wants as a non-text graphic.
+    Chosen for the lighter brand blue with that known. #0090DC gives 3.49:1
+    and #0087CE 3.92:1, and both still read as Ocean Spark — so this one is a
+    one-line fix whenever the sweep happens.
+
+    Everything else in that strip clears comfortably on white: lead 16.73:1,
+    body 6.57:1, action line 7.18:1, and the icon at 4.18:1 on its chip.

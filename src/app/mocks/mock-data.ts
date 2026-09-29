@@ -403,11 +403,15 @@ function mockTotals(p: MockPeriod) {
  * @param {MockPeriod} p - the seeded period
  * @return {object} an InatCounts-shaped bundle
  */
-function mockInatCounts(p: MockPeriod) {
+function mockInatCounts(p: MockPeriod, needsId = true) {
   return {
     records: Math.round(p.figures[1] * 1.2),
     species: Math.round(p.figures[2] * 1.1),
     people: p.figures[3],
+    // Measured ratio on the live umbrella: 484 of 1,196 at Ovingdean.
+    // Omitted entirely for one hub below, which is how a doc written before
+    // the tally existed looks.
+    ...(needsId ? { needsId: Math.round(p.figures[1] * 0.4) } : {}),
   };
 }
 
@@ -427,6 +431,20 @@ export const MOCK_MEMBER = {
   inatUserId: 123456,
 };
 
+/**
+ * One hub's iNat block, varied by position so every state of the
+ * waiting-for-an-ID prompt is on screen somewhere under `npm start`.
+ *
+ * @param {MockPeriod} p - the seeded period
+ * @param {number} index - the hub's position in the fixture
+ * @return {object} an InatCounts-shaped bundle
+ */
+function mockHubInat(p: MockPeriod, index: number) {
+  if (index === MOCK_HUB_SEEDS.length - 2) return mockInatCounts(p, false);
+  const counts = mockInatCounts(p);
+  return index === 0 ? { ...counts, needsId: 0 } : counts;
+}
+
 export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed, index) => ({
   hubId: seed.hubId,
   hubName: seed.hubName,
@@ -435,13 +453,17 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed, index) => ({
     Object.entries(seed.byYear).map(([year, p]) => [year, mockTotals(p)]),
   ),
   unattributedEvents: MOCK_UNATTRIBUTED_EVENTS,
-  // The LAST hub deliberately has no iNat block, so `npm start` shows the
-  // fallback state — our own figures, unlinked — as well as the normal one.
+  // Three states on purpose, so `npm start` shows all of them without
+  // anyone having to construct one:
+  //   LAST hub          no iNat block at all — our own figures, unlinked
+  //   SECOND-TO-LAST    counts but no needs-ID tally — no prompt
+  //   FIRST hub         a tally of zero — "everything here has an agreed ID"
+  //   the rest          a tally to act on
   inat: index === MOCK_HUB_SEEDS.length - 1 ? null : {
     placeId: 222166 + index,
-    totals: mockInatCounts(seed.all),
+    totals: mockHubInat(seed.all, index),
     byYear: Object.fromEntries(
-      Object.entries(seed.byYear).map(([year, p]) => [year, mockInatCounts(p)]),
+      Object.entries(seed.byYear).map(([year, p]) => [year, mockHubInat(p, index)]),
     ),
     fetchedAt: null,
   },

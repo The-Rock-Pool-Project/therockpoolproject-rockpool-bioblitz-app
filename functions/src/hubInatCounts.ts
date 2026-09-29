@@ -45,12 +45,33 @@ const FIRST_PROJECT_YEAR = 2024;
  */
 export const MIN_REFRESH_INTERVAL_MS = 55 * 60 * 1000;
 
-/** The three figures iNaturalist can give us for a hub. */
+/**
+ * Which quality grade to count.
+ *
+ * `research` is what every headline figure in the app is about: a record
+ * only scores once the community agrees on its ID. `needs_id` is the other
+ * side of that — records that can still be confirmed, and so the only ones
+ * worth asking anybody to go and look at. `casual` is deliberately absent:
+ * those records cannot reach research grade at all, so counting them would
+ * invite people to work that changes nothing.
+ */
+export type InatQualityGrade = "research" | "needs_id";
+
+/** The figures iNaturalist can give us for a hub. */
 export interface HubCounts {
   records: number;
   species: number;
   people: number;
+  /** Records still waiting for an agreed ID. */
+  needsId: number;
 }
+
+/**
+ * Endpoints hit per hub per period. Surfaced to the admin in the hubs page
+ * toast, so it has to stay honest: observations, species_counts, observers,
+ * and observations again for the needs-ID tally.
+ */
+const REQUESTS_PER_PERIOD = 4;
 
 export interface CountQueryOpts {
   /** iNat place id — a hub's `inatPlaceId`. */
@@ -59,6 +80,8 @@ export interface CountQueryOpts {
   year?: string;
   /** An iNat login (which is also our Firebase uid) or numeric id. */
   userId?: string;
+  /** Defaults to research, the grade every headline figure counts. */
+  grade?: InatQualityGrade;
 }
 
 /**
@@ -77,10 +100,11 @@ export function buildCountQuery(opts: CountQueryOpts): URLSearchParams {
   params.set("project_id", String(UMBRELLA_PROJECT_ID));
   if (opts.placeId) params.set("place_id", String(opts.placeId));
   if (opts.userId) params.set("user_id", opts.userId);
-  // Research grade is not a preference: it is the only quality filter an
-  // iNat URL can express, so it is the only basis the app and the link can
-  // share. See story 7.3.
-  params.set("quality_grade", "research");
+  // Research grade by default: it is what the app's figures are about, and
+  // the only basis on which a figure and the list it links to can agree.
+  // `needs_id` is the one other grade worth asking for — see
+  // InatQualityGrade.
+  params.set("quality_grade", opts.grade ?? "research");
   if (opts.year) {
     params.set("d1", `${opts.year}-01-01`);
     params.set("d2", `${opts.year}-12-31`);
@@ -117,12 +141,18 @@ async function fetchTotal(path: string, params: URLSearchParams): Promise<number
  */
 export async function fetchHubCounts(placeId: number, year?: string): Promise<HubCounts> {
   const params = buildCountQuery({ placeId, year });
-  const [records, species, people] = await Promise.all([
+  const waiting = buildCountQuery({ placeId, year, grade: "needs_id" });
+  // All four together, and all four or nothing: the write below is a single
+  // merge, so a hub whose needs-ID tally alone had failed would publish a
+  // figure that disagreed with the list it opens. Losing the hour costs
+  // less, and the schedule comes round again.
+  const [records, species, people, needsId] = await Promise.all([
     fetchTotal("observations", params),
     fetchTotal("observations/species_counts", params),
     fetchTotal("observations/observers", params),
+    fetchTotal("observations", waiting),
   ]);
-  return { records, species, people };
+  return { records, species, people, needsId };
 }
 
 /**
@@ -254,7 +284,7 @@ export async function refreshHubInatCounts(
       for (const year of job.years) {
         byYear[year] = await fetchCounts(job.placeId, year);
       }
-      result.requests += (job.years.length + 1) * 3;
+      result.requests += (job.years.length + 1) * REQUESTS_PER_PERIOD;
 
       await db.collection(HUB_STATS_COLLECTION).doc(job.hubId).set(
         {
@@ -303,15 +333,18 @@ function toPlaceId(value: unknown): number | undefined {
  *
  * Hourly because the figures move whenever someone adds an identification,
  * and a hub page showing yesterday's species count would reopen the very gap
- * this story closes. Ten hubs across four periods is ~120 requests, roughly
- * two minutes against the client's 60/minute token bucket.
+ * this story closes. Ten hubs across four periods is ~160 requests, which is
+ * most of three minutes against the client's 60/minute token bucket — hence
+ * the 540s timeout rather than the 300s this began with. Past roughly
+ * eighteen hubs the bucket alone would outlast even that, and the per-hub
+ * loop will want batching.
  */
 export const refreshHubCountsScheduled = onSchedule(
   {
     schedule: "0 * * * *",
     timeZone: "UTC",
     region: "europe-west2",
-    timeoutSeconds: 300,
+    timeoutSeconds: 540,
     memory: "512MiB",
   },
   async (): Promise<void> => {

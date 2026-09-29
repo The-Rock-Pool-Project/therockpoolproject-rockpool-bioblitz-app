@@ -13,7 +13,7 @@ import { UserCounts } from '../services/inat-counts/inat-counts.service';
 @Injectable()
 export class MockInatCountsService {
   async countsForUser(_login: string, _year?: string): Promise<UserCounts> {
-    return { records: 268, species: 94 };
+    return { records: 268, species: 94, needsId: 31 };
   }
 
   invalidate(): void {

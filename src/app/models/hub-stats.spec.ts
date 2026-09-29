@@ -49,6 +49,24 @@ describe('inatListUrl', () => {
     );
   });
 
+  it('asks for needs_id when told to', () => {
+    expect(query(inatListUrl({ placeId: 222166, grade: 'needs_id' }))).toBe(
+      'project_id=220230&place_id=222166&quality_grade=needs_id',
+    );
+  });
+
+  it('adds a whole-year window to a needs_id query', () => {
+    expect(query(inatListUrl({ placeId: 222166, year: '2025', grade: 'needs_id' }))).toBe(
+      'project_id=220230&place_id=222166&quality_grade=needs_id&d1=2025-01-01&d2=2025-12-31',
+    );
+  });
+
+  it("asks for one participant's needs_id records", () => {
+    expect(query(inatListUrl({ userId: 'kimbog', grade: 'needs_id' }))).toBe(
+      'project_id=220230&user_id=kimbog&quality_grade=needs_id',
+    );
+  });
+
   it('omits place and user rather than sending empty values', () => {
     // An empty place_id would widen the link to the whole project, so the
     // figure would be one hub's and the list would be everyone's.
@@ -61,5 +79,28 @@ describe('inatListUrl', () => {
     expect(query(inatListUrl({ placeId: 222166, species: true }))).toBe(
       'project_id=220230&place_id=222166&quality_grade=research&view=species',
     );
+  });
+});
+
+/**
+ * These three have NO server twin, deliberately: they are about which page
+ * the link opens, not which records it filters to, and the server builds no
+ * URLs at all. Do not "fix" the asymmetry by inventing a server test.
+ */
+describe('inatListUrl — the Identify tool', () => {
+  it('opens the Identify tool for a hub, not the observations list', () => {
+    const url = inatListUrl({ placeId: 222166, grade: 'needs_id', identify: true });
+    expect(url.startsWith('https://www.inaturalist.org/observations/identify?')).toBe(true);
+    expect(query(url)).toBe('project_id=220230&place_id=222166&quality_grade=needs_id');
+  });
+
+  it('stays on the observations list for a participant, who cannot identify their own', () => {
+    const url = inatListUrl({ userId: 'kimbog', grade: 'needs_id' });
+    expect(url.startsWith('https://www.inaturalist.org/observations?')).toBe(true);
+  });
+
+  it('never asks the Identify tool for a species view, which it does not have', () => {
+    expect(query(inatListUrl({ placeId: 1, identify: true, species: true })))
+      .not.toContain('view=species');
   });
 });

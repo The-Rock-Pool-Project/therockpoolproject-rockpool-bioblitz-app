@@ -1,17 +1,6 @@
 :host {
   display: inline-flex;
   line-height: 0;
-
-  // The unfilled part of the ring. A shade darker than --rockpool-w4, which
-  // measured 1.42:1 against the white card and read as nothing.
-  //
-  // It cannot go darker than this: white is luminance 1.00 and the Tidal Blue
-  // arc is 0.205, so pushing the track to the 3:1 non-text threshold puts it
-  // at 0.283 — on top of the arc, where filled and unfilled stop being
-  // tellable apart. 1.73:1 against white with 2.38:1 against the arc is the
-  // best available balance. Where a context cannot make that work, turn the
-  // arc off instead (see the Next-up card).
-  --badge-track: #c2c4d6;
 }
 
 .mark {

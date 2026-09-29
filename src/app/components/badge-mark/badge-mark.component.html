@@ -1,54 +1,49 @@
 <!--
-  Layers, back to front: track, progress arc, disc, inner ring, glyph.
-  Geometry is fixed in a 76-unit viewBox so one set of numbers serves every
-  rendered size.
+  Layers, back to front: track, progress ring, disc, glyph. Geometry is the
+  handoff's, fixed in a 72-unit viewBox so one set of numbers serves every
+  rendered size: ring r=33 at stroke 4, disc inset 8 from the ring's box
+  (r=28), icon 26 across.
+
+  The handoff draws this as an absolutely positioned SVG ring with an HTML
+  disc on top of it; one SVG produces the same picture with one element and
+  no stacking to get wrong.
 -->
 <svg
   class="mark"
   [attr.width]="size"
   [attr.height]="size"
-  viewBox="0 0 76 76"
+  viewBox="0 0 72 72"
   aria-hidden="true"
   focusable="false">
 
-  <!-- Empty part of the ring. The only grey in the mark: an unearned badge
-       keeps its full-colour glyph, it is the TRACK that is grey. -->
   <circle
-    *ngIf="showArc"
-    cx="38" cy="38" r="34.5"
+    cx="36" cy="36" r="33"
     fill="none"
-    [attr.stroke]="trackColour"
-    stroke-width="3" />
+    stroke="rgba(255, 255, 255, 0.18)"
+    stroke-width="4" />
 
+  <!-- Starts at 12 o'clock. Absent entirely before the first tier. -->
   <circle
     *ngIf="showProgress"
-    cx="38" cy="38" r="34.5"
+    cx="36" cy="36" r="33"
     fill="none"
-    [attr.stroke]="arcColour"
-    stroke-width="3"
+    [attr.stroke]="ringColour"
+    stroke-width="4"
     stroke-linecap="round"
     [attr.stroke-dasharray]="dashArray"
-    transform="rotate(-90 38 38)" />
+    transform="rotate(-90 36 36)" />
 
-  <!-- Grouped so the disc, inner ring and glyph scale together when the arc
-       is hidden and the disc grows to fill the reserved band. -->
-  <g [attr.transform]="contentTransform">
-    <circle cx="38" cy="38" r="29" [attr.fill]="discFill" />
+  <circle cx="36" cy="36" r="28" [attr.fill]="discFill" />
 
-    <circle
-      *ngIf="hasInnerRing"
-      cx="38" cy="38" r="24"
-      fill="none"
-      [attr.stroke]="ink"
-      stroke-width="2.5" />
-
-    <path
-      [attr.d]="glyph"
-      [attr.transform]="glyphTransform"
-      fill="none"
-      [attr.stroke]="ink"
-      stroke-width="3.2"
-      stroke-linecap="round"
-      stroke-linejoin="round" />
-  </g>
+  <!-- The glyph is drawn on its own 24-unit box. scale(26/24) puts it across
+       26 units of the 72 and scales the 1.8 stroke with it, so the icon is
+       geometrically identical to the handoff's 26px, stroke-1.8 icon. -->
+  <path
+    [attr.d]="glyph"
+    transform="translate(36 36) scale(1.0833) translate(-12 -12)"
+    fill="none"
+    [attr.stroke]="ink"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round" />
 </svg>

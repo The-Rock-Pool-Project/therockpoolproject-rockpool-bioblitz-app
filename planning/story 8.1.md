@@ -311,3 +311,206 @@ Files
     functions/src/syncObservations.ts hook alongside refreshHubStatsForEvent
     firestore.rules                   userBadges
     src/app/pages/me/                 the Achievements tab
+
+Next-up card removed 2026-09-28
+
+    "Can we remove the next up card? It doesn't really help."
+
+    It featured the badge closest to its next tier, with a progress bar and a
+    line of copy. Removed along with everything that only served it:
+    `NextUp` and `pickNextUp` in src/app/models/badges.ts, the `.next` block
+    in me.page.html, and its styles.
+
+    One thing it quietly owned had to move. The footnote used
+    `nextUp === null` to mean "every badge is gold"; that now asks the
+    summary directly — `goldCount === badgeCount` — which is what it meant
+    all along.
+
+    `BadgeProgress.remaining` and `.nextTier` survive: the grid's progress
+    text uses them.
+
+Screen tidied 2026-09-28
+
+    "This is getting messy." Six blocks had stacked between the header and the
+    badge grid, each with its own voice. Three changes, all subtractive:
+
+    1. THE HERO IS GONE and its figure moved into the badges heading — "11 of
+       18 tiers · 2 at gold", or "6 badges to collect" for a new participant.
+       The page had been counting the same six cards twice in two different
+       units, 300px apart. The screen now opens on the at-a-glance figures,
+       which are concrete, rather than on an abstract tier count.
+
+    2. THE TAP HINT IS GONE. The arrows on the linked figures already say it,
+       and it had been sitting between the figures and the prompt below them.
+
+    3. The awaiting-verification strip is one line (see story 8.4).
+
+    Both branches of the new heading were checked against the fixture, new
+    participant and established.
+
+Badge grid reworked 2026-09-28
+
+    "I want to improve the look of the icons and UI in this area." Two icon
+    languages were sharing one screen: the at-a-glance row drew vendored
+    Heroicons on a 24-unit grid, and ten pixels below it the badge grid drew
+    six hand-drawn glyphs on a 76-unit grid at more than twice the stroke
+    weight, each inside a disc, an inner ring and an arc.
+
+    Three treatments were rendered side by side and the client chose blue
+    cards with full-strength brand chips.
+
+    1. HEROICONS, KEYED BY MEASUREMENT. Rock Pooler is document-text, the same
+       glyph the records figure carries; Naturalist magnifying-glass; Regular
+       calendar; Wanderer map-pin. Badge and figure now share a picture as
+       well as a colour. Fetched from the published v2.2.0 SVGs and diffed
+       against the four already vendored in components/stat-bar — identical,
+       so the earlier vendoring was accurate.
+
+       Rare Find is SPARKLES, not the star it was: the row's rarity-points
+       chip is a star and the two sit a few pixels apart.
+
+       Drawn at Heroicons' own 1.5, not the row's 1.6. That 1.6 is a
+       deliberate thickening for an 18px chip; at 34px the published weight
+       is the one that looks right.
+
+    2. THE CRAB IS STILL HAND-DRAWN and still the odd one out — Heroicons has
+       no crab and the brand pack holds no vectors, so the original is with
+       Elixel. It was re-expressed on the 24-unit box by transforming the
+       existing path (scale 20/28, recentred), not retyped, so the shape
+       chosen from four candidates is the shape that shipped.
+
+       Checked against its neighbours at 150px, which is where this kind of
+       thing is actually decidable: shell, eye stalks, claws and legs all read
+       at the same stroke weight. A redraw with a closed shell was tried and
+       was worse. At 72px it is the densest of the six and slightly mushier
+       than a two-stroke Heroicon — the honest state of it until a vector
+       arrives.
+
+    3. THE MARK IS NOW A CHIP. Disc, inner ring and tier-coloured fill are
+       gone; each badge carries its own brand colour, borrowed from the stat
+       row and keyed by measurement so reordering cannot reshuffle them.
+       Crab Hunter is the sixth badge with no twin in the five-figure row, so
+       it takes Midnight Tide.
+
+           records  Tidal Blue       white      4.12     crabs  Midnight  16.73
+           species  Ocean Spark      midnight   6.25
+           events   Soft Rose Shell  midnight  10.79
+           hubs     header violet    white      5.30
+           rare     Golden Shore     midnight   9.94
+
+       EVERY CHIP KEEPS ITS COLOUR AT TIER 0. Draining an unearned badge would
+       meet a new participant with six washed-out cards, which is the opposite
+       of what the screen is for. Checked against the `new` fixture.
+
+       A HAIRLINE WHITE RING hugs the chip. Not decoration: the records chip
+       is Tidal Blue on a Tidal Blue card, so without it one of the six has no
+       visible chip. It was 2.5 units first and read as a second ring
+       competing with the arc; at 1.5 it separates without competing.
+
+       Several chips are LOW contrast against the card — Ocean Spark 1.54:1,
+       records 1.00:1 — which is fine because nothing rests on the chip being
+       visible: both inks read against the card itself (white 4.12, midnight
+       4.06), so the icon survives where its chip does not.
+
+    4. THE PROGRESS TRACK IS DARK NOW, --rockpool-blue-shade rather than a 32%
+       white wash. This is a consequence of dropping tier from the disc: the
+       ring became the only picture of progress, and gold on the white wash
+       measured 1.52:1 — filled and unfilled were not tellable apart. On the
+       blue shade the arc is 4.26:1.
+
+    5. TIER IS ONE PILL, replacing three pips and a word beside them. Gold is
+       a solid Golden Shore pill with Midnight on it (9.94); bronze and silver
+       are outlined, because a translucent white fill lightens the ground
+       under white text, which is the one direction it cannot afford to move.
+
+       Tier 0 says "NOT YET". This reverses the earlier decision to say
+       nothing there — that only worked while the pips occupied the row, and
+       without them the cards sat at two different heights.
+
+    6. THE DECORATIVE CIRCLES are gone from these cards. The chip is now the
+       card's colour accent and a pale circle behind it made two competing
+       ones. utils/decorative-circles stays; the hub cards still use it.
+
+    REMOVED as dead with this: BadgeProgress.pips, the mark's `ground`,
+    `arcTone` and `showArc` inputs and the four getters serving them, and the
+    --badge-track token. me.page.html was the only caller left and passed none
+    of them — the Next-up card that did went on 2026-09-28.
+
+    New: badge-mark.component.spec.ts. The test that earns its keep asserts
+    every key in BADGES has a chip colour and a glyph, since a seventh badge
+    would otherwise land on the fallback — a card that looks finished, in the
+    wrong colour, with nothing failing anywhere. Client suite is 46 specs.
+
+    NOT DONE, and still owed: the tier names themselves. Bronze/silver/gold
+    is placeholder and now sits in a pill where it is more prominent than it
+    was as a word beside three pips.
+
+Badge cards to the handoff, variant 2a — 2026-09-28
+
+    Source: ~/Downloads/design_handoff_badge_cards, "Blue cards, tier-coloured
+    discs". High fidelity; sizes, spacing and colours are the spec's.
+
+    THE CHANGE IS SEMANTIC, not decorative. Colour showed the BADGE a few
+    hours earlier; it now shows the TIER, so the six cards read as one set.
+    What tells the badges apart is the icon alone. Everything built this
+    morning that keyed colour to a measurement is gone with it — the TONES
+    map, the `badge` input, the white hairline ring that existed only because
+    a Tidal Blue chip vanished on a Tidal Blue card. No disc is the card's own
+    colour any more, so that problem went with the mapping that caused it.
+
+    KEPT AGAINST THE SPEC, on request: the Heroicons. The handoff asks for
+    Lucide (`file-text`, `search`, `calendar`, `map-pin`, `sparkles`) — which
+    is the same six pictures, and the brand guidelines name Heroicons, so
+    there was nothing to gain by switching. Its geometry is unchanged by the
+    substitution: both sets are 24-box line icons.
+
+    ALSO AGAINST THE SPEC: Chivo for the progress text and the pill where it
+    asks for Montserrat. Same call the hub cards made, for the same reason —
+    one body font across the two screens. Both families are loaded in
+    variables.scss, so this is a choice, not a limitation.
+
+    All three tier colours were ALREADY TOKENS, exactly:
+
+        Bronze  #F79824  --ion-color-tertiary     midnight on it   7.55
+        Silver  #D7D7E6  --rockpool-w4            midnight on it  11.76
+        Gold    #FDBD19  --rockpool-gold-tint     midnight on it   9.94
+
+    Geometry, all from the spec: 72-unit box, ring r=33 stroke 4 with round
+    caps from 12 o'clock, track rgba(255,255,255,0.18), disc r=28, icon 26
+    across at stroke 1.8. Card radius 20, padding 20/12/18. Name Chivo 700
+    16px at 14px above; progress text 12px at 4px above; pill 12px/700,
+    padding 4px 12px, 12px above. Drawn as one SVG rather than the spec's
+    absolutely-positioned ring plus HTML disc — same picture, one element,
+    no stacking order to get wrong.
+
+    DECIDED, not overlooked: NO PROGRESS ARC BEFORE THE FIRST TIER. The spec
+    sets the ring to transparent for "Not yet" and its only unearned example
+    sits at 0%, so a part-way unearned badge was never drawn. Put to the
+    client, who chose the spec as written. The cost is real and now has a
+    test: someone at 3 of 4 hubs sees the same empty ring as someone at 0 of
+    4, and only the progress text separates them.
+
+    TWO MEASURED NOTES, neither fixed, both the client's call:
+
+    1. GOLD AND BRONZE ARE 1.32:1 AGAINST EACH OTHER. Both are Golden Shore
+       family and they separate by hue, not lightness — a deutan or protan
+       viewer will not reliably tell them apart, and in greyscale they are one
+       swatch. This matters more than it used to, because colour is now what
+       the design asks to carry the tier. Nothing actually rests on it: the
+       pill says the word. But the pill is doing the work, not the colour.
+
+    2. THE "NOT YET" ICON IS 2.99:1 on its disc — the pale tint on a 12% white
+       wash, a hair under the 3:1 a non-text graphic wants. One token either
+       way clears it: white ink on the same wash is 3.47, or the wash at 0.10
+       with the pale ink is 3.06.
+
+    A NEW PARTICIPANT'S GRID IS NOW SIX NEAR-IDENTICAL MUTED CARDS, which is
+    what "badges you haven't earned yet are muted" means and was checked
+    against the `new` fixture. It is a quieter first visit than the
+    colour-per-badge version it replaced. Deliberate, and worth watching once
+    real people see it.
+
+    Spec rewritten for tier colours: the two that earn their keep are tier 0
+    drawing no arc at 75% progress, and tier 0's disc being a wash rather than
+    a colour — the boundary the whole palette turns on, and one a `tier > 0`
+    typo would cross silently. Client suite is 50 specs.

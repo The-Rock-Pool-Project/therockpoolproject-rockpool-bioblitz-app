@@ -30,25 +30,56 @@ describe('InatCountsService', () => {
     calls = [];
   });
 
-  it('asks for this user at research grade, and for no rows', async () => {
-    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }]);
+  it('asks for this user, and for no rows', async () => {
+    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }, { ok: true, total: 45 }]);
     await service.countsForUser('kimbog');
 
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
     for (const url of calls) {
       expect(url).toContain('project_id=220230');
       expect(url).toContain('user_id=kimbog');
-      expect(url).toContain('quality_grade=research');
       expect(url).toContain('per_page=0');
     }
-    // Records from /observations, species from the species_counts endpoint.
+    // The first two are the headline figures, at research grade.
     expect(calls[0]).toContain('/observations?');
+    expect(calls[0]).toContain('quality_grade=research');
     expect(calls[1]).toContain('/observations/species_counts?');
+    expect(calls[1]).toContain('quality_grade=research');
+  });
+
+  it('asks a third question: how many are waiting for an ID', async () => {
+    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }, { ok: true, total: 45 }]);
+    await service.countsForUser('kimbog');
+    expect(calls[2]).toContain('/observations?');
+    expect(calls[2]).toContain('quality_grade=needs_id');
   });
 
   it('returns the totals', async () => {
-    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }]);
-    expect(await service.countsForUser('kimbog')).toEqual({ records: 268, species: 94 });
+    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }, { ok: true, total: 45 }]);
+    expect(await service.countsForUser('kimbog'))
+      .toEqual({ records: 268, species: 94, needsId: 45 });
+  });
+
+  it('gives up the needs-ID tally ALONE rather than the whole row', async () => {
+    // The asymmetry is the point: one prompt disappearing is survivable,
+    // the row losing its iNat figures and its links is not.
+    let i = 0;
+    spyOn(window, 'fetch').and.callFake(() => {
+      const ok = i++ < 2;
+      return Promise.resolve({
+        ok,
+        status: ok ? 200 : 500,
+        json: () => Promise.resolve({ total_results: 268 }),
+      } as Response);
+    });
+    const counts = await service.countsForUser('kimbog');
+    expect(counts.records).toBe(268);
+    expect(counts.needsId).toBeUndefined();
+  });
+
+  it('still throws when the records call fails, so the page falls back', async () => {
+    respond([{ ok: false, status: 500 }]);
+    await expectAsync(service.countsForUser('kimbog')).toBeRejected();
   });
 
   it('adds a whole-year window for a year', async () => {
@@ -71,16 +102,16 @@ describe('InatCountsService', () => {
   });
 
   it('caches per user and period, and invalidate() clears it', async () => {
-    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }]);
+    respond([{ ok: true, total: 268 }, { ok: true, total: 94 }, { ok: true, total: 45 }]);
     await service.countsForUser('kimbog');
     await service.countsForUser('kimbog');
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
 
     await service.countsForUser('kimbog', '2025');
-    expect(calls.length).toBe(4);
+    expect(calls.length).toBe(6);
 
     service.invalidate();
     await service.countsForUser('kimbog');
-    expect(calls.length).toBe(6);
+    expect(calls.length).toBe(9);
   });
 });

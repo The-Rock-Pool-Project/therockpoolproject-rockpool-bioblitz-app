@@ -5,9 +5,7 @@ import {
   BadgeProgress,
   BadgeSummary,
   BadgeValues,
-  NextUp,
   deriveBadges,
-  pickNextUp,
   summariseBadges,
 } from 'src/app/models/badges';
 import { StatItem } from 'src/app/components/stat-bar/stat-bar.component';
@@ -16,7 +14,6 @@ import { AuthService } from 'src/app/services/auth/auth.service';
 import { InatCountsService } from 'src/app/services/inat-counts/inat-counts.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { BadgeService } from 'src/app/services/badges/badge.service';
-import { DecorativeCircle, decorativeCircles } from 'src/app/utils/decorative-circles';
 
 /** One row of the dry run's tier spread, ready to render. */
 interface SpreadRow {
@@ -70,9 +67,13 @@ export class MePage implements OnInit {
   public loading = true;
   public loadFailed = false;
 
-  public badges: (BadgeProgress & { circles: DecorativeCircle[] })[] = [];
-  public nextUp: NextUp | null = null;
+  public badges: BadgeProgress[] = [];
   public headlineStats: StatItem[] = [];
+  /**
+   * The waiting-for-an-ID prompt, or null when we have no figure for it.
+   */
+  public awaiting: { count: number; href: string } | null = null;
+
   /**
    * Whether records and species came from iNaturalist. False means we are
    * showing our own figures instead, and neither links out.
@@ -208,12 +209,22 @@ export class MePage implements OnInit {
     let records = values.records;
     let species = values.species;
     this.fromInat = false;
+    this.awaiting = null;
     if (uid) {
       try {
         const counts = await this.inatCounts.countsForUser(uid);
         records = counts.records;
         species = counts.species;
         this.fromInat = true;
+        if (typeof counts.needsId === 'number') {
+          this.awaiting = {
+            count: counts.needsId,
+            // The ordinary list, NOT the Identify tool: iNat filters your own
+            // observations out of Identify, so it would open on an empty
+            // grid — and a participant cannot agree with their own ID anyway.
+            href: inatListUrl({ userId: uid, grade: 'needs_id' }),
+          };
+        }
       } catch (err) {
         console.warn('[me] iNaturalist counts unavailable, using our own', err);
       }
@@ -233,14 +244,7 @@ export class MePage implements OnInit {
 
   private apply(values: BadgeValues): void {
     this.values = values;
-    this.badges = deriveBadges(values)
-      // Small cards, so a small anchor range — a 170px circle would swallow
-      // a 185px card.
-      .map((b) => ({
-        ...b,
-        circles: decorativeCircles(b.key, { anchor: [52, 106], satellite: [18, 48] }),
-      }));
-    this.nextUp = pickNextUp(this.badges);
+    this.badges = deriveBadges(values);
     this.summary = summariseBadges(this.badges);
   }
 
@@ -254,7 +258,7 @@ export class MePage implements OnInit {
       return 'Every badge is shown from day one, in colour, with the number that ' +
         'earns Bronze. The arc fills as your records come in.';
     }
-    if (this.nextUp === null) {
+    if (this.summary.goldCount === this.summary.badgeCount) {
       return 'Every badge at gold. There is nothing left to collect — for now.';
     }
     return 'Badges count everything you have recorded with the project, not just ' +

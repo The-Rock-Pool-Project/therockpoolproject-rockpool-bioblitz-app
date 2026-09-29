@@ -1,0 +1,27 @@
+<!-- `state`, never `*ngIf="count"`: 0 is falsy and would hide the settled
+     line, which is the one worth reading. -->
+<a
+  *ngIf="state === 'waiting'"
+  class="verify"
+  [href]="href"
+  target="_blank"
+  rel="noopener"
+  [attr.aria-label]="count + (audience === 'owner' ? ' of your ' : ' ') + lead
+    + '. ' + action + ' (opens in a new tab)'">
+  <span class="verify__icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path [attr.d]="badge"></path>
+    </svg>
+  </span>
+
+  <span class="verify__lead">{{ count | number }} {{ lead }}</span>
+
+  <svg class="verify__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+       aria-hidden="true"><path [attr.d]="arrow"></path></svg>
+</a>
+
+<!-- No link: a call to action pointing at an empty grid is worse than a
+     sentence saying there is nothing to do. -->
+<p class="verify__settled" *ngIf="state === 'settled'">{{ settledText }}</p>

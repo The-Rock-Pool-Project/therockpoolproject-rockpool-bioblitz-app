@@ -17,7 +17,9 @@ import {
  *
  * The expected query strings below are duplicated verbatim in
  * src/app/models/hub-stats.spec.ts so the two projects, which cannot import
- * each other, cannot silently disagree.
+ * each other, cannot silently disagree. The quality grade is part of what
+ * must not drift: a figure counted at one grade beside a link filtered at
+ * another is the exact failure this pairing exists to prevent.
  */
 
 describe("buildCountQuery", () => {
@@ -43,6 +45,31 @@ describe("buildCountQuery", () => {
   it("combines place, user and year", () => {
     expect(buildCountQuery({ placeId: 1, userId: "a", year: "2026" }).toString()).to.equal(
       "project_id=220230&place_id=1&user_id=a&quality_grade=research&d1=2026-01-01&d2=2026-12-31&per_page=0",
+    );
+  });
+
+  it("defaults to research grade when none is asked for", () => {
+    // Named rather than left incidental: research grade is the basis every
+    // headline figure in the app shares with the list it links to.
+    expect(buildCountQuery({ placeId: 1 }).get("quality_grade")).to.equal("research");
+  });
+
+  it("asks for needs_id when told to", () => {
+    expect(buildCountQuery({ placeId: 222166, grade: "needs_id" }).toString()).to.equal(
+      "project_id=220230&place_id=222166&quality_grade=needs_id&per_page=0",
+    );
+  });
+
+  it("adds a whole-year window to a needs_id query", () => {
+    expect(buildCountQuery({ placeId: 222166, year: "2025", grade: "needs_id" }).toString())
+      .to.equal(
+        "project_id=220230&place_id=222166&quality_grade=needs_id&d1=2025-01-01&d2=2025-12-31&per_page=0",
+      );
+  });
+
+  it("asks for one participant's needs_id records", () => {
+    expect(buildCountQuery({ userId: "kimbog", grade: "needs_id" }).toString()).to.equal(
+      "project_id=220230&user_id=kimbog&quality_grade=needs_id&per_page=0",
     );
   });
 

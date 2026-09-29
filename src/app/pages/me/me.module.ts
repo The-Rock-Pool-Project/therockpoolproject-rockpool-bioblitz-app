@@ -8,6 +8,7 @@ import { MePageRoutingModule } from './me-routing.module';
 
 import { BadgeMarkModule } from 'src/app/components/badge-mark/badge-mark.module';
 import { StatBarModule } from 'src/app/components/stat-bar/stat-bar.module';
+import { VerifyStripModule } from 'src/app/components/verify-strip/verify-strip.module';
 import { MePage } from './me.page';
 
 @NgModule({
@@ -19,6 +20,7 @@ import { MePage } from './me.page';
     MePageRoutingModule,
     BadgeMarkModule,
     StatBarModule,
+    VerifyStripModule,
   ],
   declarations: [MePage]
 })

@@ -37,48 +37,10 @@ ion-content {
   }
 }
 
-// --- Hero ------------------------------------------------------------------
-//
-// Deliberately identical to .hero on the hubs page (pages/hubs/hubs.page.scss).
-// Kept as a copy rather than shared: two pages is not yet a pattern, and
-// hoisting it into global.scss before a third page wants it would be guessing
-// at the abstraction. If a third arrives, move it then.
-
-.hero {
-  padding: 20px 16px 4px;
-  text-align: center;
-
-  &__value {
-    font-size: 48px;
-    font-weight: 700;
-    line-height: 1.05;
-    color: var(--ach-ink);
-    // Proportional figures suit a large standalone number.
-    font-variant-numeric: proportional-nums;
-  }
-
-  &__label {
-    font-size: 15px;
-    color: var(--ach-muted);
-    margin-top: 2px;
-  }
-
-  &__sub {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 14px;
-    margin-top: 10px;
-    font-size: 13px;
-    color: var(--ach-muted);
-  }
-}
-
-// The at-a-glance row, under the hero. Light ground here, unlike the hub
-// page's blue panel — this screen's ground is already pale and the badges
-// below carry the colour.
+// The at-a-glance row, which now opens the screen: the hero above it counted
+// tiers, which the badges heading already does.
 .headline {
-  padding: 8px 16px 0;
+  padding: 16px 16px 0;
 
   // Matches .headline__head on the hub page (pages/hub/hub.page.scss).
   &__head {
@@ -110,88 +72,10 @@ ion-content {
     color: var(--ach-muted);
     text-align: center;
   }
-}
 
-// --- Next up ---------------------------------------------------------------
-
-.next {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 14px;
-  margin: 16px 16px 0;
-  padding: 16px;
-  border-radius: 20px;
-  background: var(--ion-color-primary, #2176ff);
-  color: #fff;
-
-  &__circle {
-    position: absolute;
-    top: -34px;
-    right: -30px;
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    background: var(--ion-color-secondary, #00a6fb);
-    opacity: 0.55;
-    pointer-events: none;
-  }
-
-  // A white well behind the mark, so an unearned badge's pale disc still has
-  // something to sit on against the blue.
-  &__well {
-    position: relative;
-    display: flex;
-    padding: 4px;
-    border-radius: 50%;
-    background: #fff;
-  }
-
-  &__body {
-    position: relative;
-    min-width: 0;
-  }
-
-  &__eyebrow {
-    margin: 0;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--rockpool-ocean-pale, #d1f4ff);
-  }
-
-  &__title {
-    margin: 3px 0 0;
-    font-family: var(--rockpool-heading);
-    font-weight: 700;
-    font-size: 17px;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-
-  &__line {
-    margin: 4px 0 0;
-    font-size: 12.5px;
-    line-height: 1.35;
-  }
-
-  &__track {
-    grid-column: 1 / -1;
-    position: relative;
-    height: 6px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.3);
-    overflow: hidden;
-  }
-
-  &__fill {
-    height: 100%;
-    border-radius: 3px;
-    background: var(--rockpool-gold-tint, #fdbd19);
-    transition: width 220ms ease-out;
+  &__cta {
+    display: block;
+    margin-top: 12px;
   }
 }
 
@@ -228,102 +112,82 @@ ion-content {
   gap: 10px;
 }
 
-// Styled like a hub card (pages/hubs/hubs.page.scss): solid Tidal Blue, a
-// single Ocean Spark circle off the corner, white text. The layout is
-// unchanged — only the ground and the palette on it.
+// Per the badge-cards handoff (design_handoff_badge_cards, variant 2a
+// "Blue cards, tier-coloured discs"). Sizes, spacing and colours are the
+// spec's; nothing is approximated.
 //
-// The mark gets ground="blue", which inverts it: an earned disc becomes white
-// with a blue glyph, because a Tidal Blue disc on a Tidal Blue card is
-// invisible.
+// Differs from the spec in using Chivo for the progress text and the pill
+// where it asks for Montserrat — the same call the hub cards made
+// (pages/hubs/hubs.page.html), so the two screens keep one body font. Both
+// families are loaded, so this is a choice rather than a limitation.
+//
+// The decorative circles the hub cards carry were dropped from these: the
+// disc is a full-strength colour and a pale circle behind it turned the card
+// into two competing accents.
+//
+// Known issue, unchanged by this pass: small white text on Tidal Blue is
+// 4.12:1, under the 4.5:1 AA wants. Logged with the sweep in story 7.3.
 .badge {
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px 10px 14px;
-  border-radius: 16px;
+  // Spacing is per-element below, not a shared gap: the handoff sets a
+  // different step above each of the three lines.
+  gap: 0;
+  padding: 20px 12px 18px;
+  border-radius: 20px;
   background: var(--ion-color-primary, #2176ff);
   color: #fff;
   text-align: center;
 
-  // Everything that is not a circle sits above them. Same pattern as
-  // `.header--circles` in global.scss. Without it the circles paint OVER the
-  // badge mark, because an absolutely positioned element outranks static
-  // content in the same stacking context and app-badge-mark is static.
-  > :not(.badge__circle) {
-    position: relative;
-    z-index: 1;
-  }
-
-  // Size, position and opacity arrive as inline styles from the component.
-  // The -50% translate makes `left` refer to the circle's CENTRE, so a value
-  // near 0% or 100% bleeds it off that edge instead of tucking it inside.
-  &__circle {
-    position: absolute;
-    border-radius: 50%;
-    background: var(--ion-color-secondary, #00a6fb);
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
-
   &__name {
-    margin: 0;
+    margin: 14px 0 0;
     font-family: var(--rockpool-heading);
     font-weight: 700;
-    font-size: 14px;
+    font-size: 16px;
     // Balances a two-word name over two lines rather than leaving one word
     // stranded; harmless where unsupported.
     text-wrap: balance;
   }
 
   &__progress {
-    margin: 0;
+    margin: 4px 0 0;
     font-size: 12px;
     color: var(--rockpool-ocean-pale, #d1f4ff);
   }
 
   &__foot {
-    position: relative;
     display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
+    margin: 12px 0 0;
   }
 
-  &__pips {
-    display: inline-flex;
-    gap: 3px;
-  }
+  // The tier, in words. An earned pill is filled with the tier's own colour;
+  // "Not yet" is outlined instead. The transparent border on the base keeps
+  // every pill the same size, filled or not.
+  &__tier {
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--ion-color-dark, #191d2d);
 
-  &__pip {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    // An empty pip on blue: a white wash, not the grey token, which would
-    // read as a dark hole here.
-    background: rgba(255, 255, 255, 0.35);
+    &--bronze {
+      background: var(--ion-color-tertiary, #f79824);
+    }
 
-    &--on {
-      background: #fff;
+    &--silver {
+      background: var(--rockpool-w4, #d7d7e6);
     }
 
     &--gold {
       background: var(--rockpool-gold-tint, #fdbd19);
     }
-  }
 
-  &__tier {
-    font-size: 11px;
-    font-weight: 600;
-    color: #fff;
-
-    // Golden Shore TINT here, not the shade. The shade exists because Golden
-    // Shore fails on white; on this blue ground that reverses — the tint is
-    // the legible one.
-    &--gold {
-      color: var(--rockpool-gold-tint, #fdbd19);
+    &--none {
+      border-color: rgba(255, 255, 255, 0.4);
+      color: #fff;
     }
   }
 }

@@ -30,22 +30,6 @@
     </div>
 
     <ng-container *ngIf="!loadFailed">
-      <!--
-        Same shape as the hubs page hero: one big number, a unit label, then a
-        quiet row of supporting figures. The three stats were white bordered
-        cards; boxes are not needed, and dropping them makes the two tabs read
-        as one product rather than two designs.
-      -->
-      <div class="hero">
-        <div class="hero__value">
-          {{ summary.isNewParticipant ? summary.badgeCount : summary.tiersEarned }}
-        </div>
-        <div class="hero__label" *ngIf="summary.isNewParticipant">badges to collect</div>
-        <div class="hero__label" *ngIf="!summary.isNewParticipant">
-          of {{ summary.totalTiers }} tiers earned · {{ summary.badgesStarted }} badges
-        </div>
-      </div>
-
       <!-- The at-a-glance row, as on a hub page. Records and species come
            from iNaturalist for this participant, so tapping one opens a list
            that matches. -->
@@ -58,39 +42,26 @@
         </div>
 
         <app-stat-bar [stats]="headlineStats"></app-stat-bar>
-        <p class="headline__hint" *ngIf="fromInat">
-          Tap records or species to see them on iNaturalist.
-        </p>
-      </div>
 
-      <!-- Next up. Hidden once every badge is gold. -->
-      <div class="next" *ngIf="nextUp">
-        <span class="next__circle" aria-hidden="true"></span>
-        <!-- Golden Shore arc, matching the progress bar below it. A
-             tier-coloured blue arc read as a second, unrelated indicator on a
-             card that already shows this value in gold. -->
-        <div class="next__well">
-          <app-badge-mark
-            [glyph]="nextUp.glyph"
-            [tier]="nextUp.tier"
-            [progress]="nextUp.prog"
-            [size]="64"
-            arcTone="gold"></app-badge-mark>
-        </div>
-        <div class="next__body">
-          <p class="next__eyebrow">Next up</p>
-          <h3 class="next__title">{{ nextUp.name }} · {{ nextUp.nextTier }}</h3>
-          <p class="next__line">{{ nextUp.line }}</p>
-        </div>
-        <div class="next__track">
-          <div class="next__fill" [style.width]="nextUp.pct"></div>
-        </div>
+        <app-verify-strip
+          *ngIf="awaiting"
+          class="headline__cta"
+          [count]="awaiting.count"
+          [href]="awaiting.href"
+          audience="owner"></app-verify-strip>
       </div>
 
       <div class="section-head">
         <h3>Your badges</h3>
-        <p class="section-head__note">
-          {{ summary.isNewParticipant ? 'Bronze · Silver · Gold' : summary.goldCount + ' at gold' }}
+        <!-- The only scoreboard for this grid. The page used to open with a
+             hero counting tiers while this line counted golds — two tallies
+             of the same six cards, in different units. -->
+        <p class="section-head__note" *ngIf="summary.isNewParticipant">
+          {{ summary.badgeCount }} badges to collect
+        </p>
+        <p class="section-head__note" *ngIf="!summary.isNewParticipant">
+          {{ summary.tiersEarned }} of {{ summary.totalTiers }} tiers ·
+          {{ summary.goldCount }} at gold
         </p>
       </div>
 
@@ -98,40 +69,23 @@
            seventh adds a row. -->
       <ul class="badges">
         <li class="badge" *ngFor="let badge of badges; trackBy: trackByKey">
-          <!-- Same construction as a hub card: solid Tidal Blue with one Ocean
-               Spark circle. Size, position and opacity are generated per badge
-               (see circlesFor) so six cards do not look stamped from one
-               template. Each card gets one to three; all stay inside the
-               card's top quarter, and all paint behind the content. -->
-          <span
-            *ngFor="let circle of badge.circles"
-            class="badge__circle"
-            aria-hidden="true"
-            [style.width.px]="circle.size"
-            [style.height.px]="circle.size"
-            [style.top]="circle.top"
-            [style.left]="circle.left"
-            [style.opacity]="circle.opacity"></span>
+          <!-- Disc and ring take the TIER's colour, so the six cards read as
+               one set. What tells them apart is the icon. -->
           <app-badge-mark
             [glyph]="badge.glyph"
             [tier]="badge.tier"
             [progress]="badge.prog"
-            [size]="72"
-            ground="blue"></app-badge-mark>
+            [size]="72"></app-badge-mark>
           <p class="badge__name">{{ badge.name }}</p>
           <p class="badge__progress">{{ badge.progressText }}</p>
-          <!-- What you hold, not what is next. At tier 0 there is no word at
-               all: the pips carry "none yet", and the line above already says
-               "0 of 10 records", so a label there would only restate it in
-               more discouraging terms. -->
+          <!-- What you hold, not what is next. The pill is the only place the
+               tier is stated in words, and Gold and Bronze are 1.32:1 against
+               each other, so it is doing more work than it looks like. -->
           <p class="badge__foot">
-            <span class="badge__pips" aria-hidden="true">
-              <span class="badge__pip" *ngFor="let pip of badge.pips" [class]="'badge__pip--' + pip"></span>
-            </span>
             <span
               class="badge__tier"
-              *ngIf="badge.tierText"
-              [class.badge__tier--gold]="badge.gold">{{ badge.tierText }}</span>
+              [ngClass]="'badge__tier--' + (badge.tierText || 'none').toLowerCase()">
+              {{ badge.tierText || 'Not yet' }}</span>
           </p>
         </li>
       </ul>
