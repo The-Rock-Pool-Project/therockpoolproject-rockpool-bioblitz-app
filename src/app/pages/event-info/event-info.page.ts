@@ -17,6 +17,8 @@ import { Team } from 'src/app/models/team';
 import { Firestore, collection, doc, getCountFromServer, getDoc, query, where } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { ToastController } from '@ionic/angular';
+import { TeamState, canStillJoinTeam, teamState } from 'src/app/utils/team-membership';
+import { ForceSyncResult, describeSync } from 'src/app/utils/sync-report';
 
 @Component({
     selector: 'app-event-info',
@@ -56,6 +58,14 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public isMember: Observable<boolean> | null = null;
   public hasResults = false;
   public hasTeam = false;
+  /**
+   * Three-state version of `hasTeam`.
+   *
+   * `hasTeam` is false both before the team has loaded and when there is no
+   * team, so anything rendered from it alone flashes at people who do have
+   * one. Use this for the prompt; `hasTeam` still drives the status block.
+   */
+  public teamStatus: TeamState = 'loading';
   public team?: Team;
   // Display names for team members, keyed by iNat login. Populated from the
   // server-side `getEventAttendees` callable so we can show real first +
@@ -63,6 +73,16 @@ export class EventInfoPage implements OnInit, OnDestroy {
   public teamMemberNames = new Map<string, string>();
   public canLeaveTeam = false;
   public canJoin: boolean = true;
+  /**
+   * Whether joining a team can still change anything.
+   *
+   * DELIBERATELY WIDER THAN `canJoin`, which ends at
+   * max(endsAt, verifyEndsAt ?? start+4d). The sync keeps attributing for
+   * five days after the event ends, so there is a window where the old gate
+   * hid the button while joining a team still worked — 38 hours of it at
+   * Kilve. See utils/team-membership.ts.
+   */
+  public canJoinTeam: boolean = true;
   public isJoiningGame = false;
   public start?: Date;
   public timerDisplay = '...';
@@ -124,6 +144,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
         obsEndTime?.getTime() ?? 0,
       ));
       this.canJoin = now <= joinCutoff && !!this.event?.inatProjectId;
+      this.canJoinTeam = canStillJoinTeam(now, endTime, obsEndTime) &&
+        !!this.event?.inatProjectId;
       this.endTimeCheckSub = interval(1000).subscribe(() => {
         const current = new Date();
         if (!this.hasResults && current > startTime) {
@@ -138,7 +160,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
       .pipe(
         switchMap((team) => {
           this.team = team || undefined;
-          this.hasTeam = !!team;
+          this.teamStatus = teamState(team);
+          this.hasTeam = this.teamStatus === 'has';
           if (team?.members?.length && this.event?.slug) {
             // Optimistic: assume the user can leave until stats prove
             // otherwise. Avoids flicker between rapid team emissions (e.g.
@@ -320,29 +343,73 @@ export class EventInfoPage implements OnInit, OnDestroy {
     await alert.present();
   }
 
+  /**
+   * Joins the event. A TEAM IS REQUIRED, and is chosen before anything is
+   * written.
+   *
+   * Order matters and is not arbitrary. Firestore rules put `events/{slug}`
+   * and `teams/{code}` under separate blocks with `appendedExactly`
+   * predicates, so these cannot be one atomic client write — one of them
+   * happens first and the other can fail. Team first, because the two failure
+   * modes are not equal:
+   *
+   *   team, no membership  — harmless. The sync gate reads teams, so their
+   *                          observations still count, and the event page
+   *                          offers to finish the join.
+   *   membership, no team  — this is the bug. Their records are dropped by
+   *                          syncObservations and nothing says so.
+   *
+   * Creating a team before joining is allowed: `firestore.rules:150-162`
+   * requires only that you own the doc and are its sole member, not that you
+   * are already an event member. Checked, not assumed.
+   */
   async joinGame(): Promise<void> {
     if (this.isJoiningGame) return;
     if (!this.isValidChildrenCount(this.childrenCount)) return;
-    this.isJoiningGame = true;
-    this.startRollingMessages();
+
+    const uid = this.authService.getCurrentUserUid();
+    if (!uid) {
+      alert('You must be logged in to join a game.');
+      return;
+    }
 
     try {
-      const uid = this.authService.getCurrentUserUid();
-      if (!uid) throw new Error('You must be logged in to join a game.');
-
       // Refetch when cache is empty OR when the cached uid doesn't match
       // the current auth uid (multi-account switch). Reading the stale
       // userData feeds the previous user's email / inat_user_id into
       // addToEvent, which then trips the Firestore rule
       // `appendedExactly(..., userDataDoc().email)` and denies the write.
+      // Needed BEFORE the team step too — creating a team writes the user's
+      // inat_user_id and the same rule shape applies.
       if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
       }
+    } catch (err) {
+      console.error('[joinGame] could not load user details', err);
+      alert('An error occurred while joining the event.');
+      return;
+    }
 
-      if (!this.event || !this.userService.userData) {
-        throw new Error('Missing event or user data.');
-      }
+    if (!this.event || !this.userService.userData) {
+      alert('An error occurred while joining the event.');
+      return;
+    }
 
+    // The guard rail. Backing out here writes NOTHING — no membership, no
+    // iNaturalist project join — so the event is exactly as it was.
+    //
+    // Skipped when a team is already held, which is the "Finish joining"
+    // path: the team write landed last time and the membership write did not,
+    // so asking them to pick a team again would be nonsense.
+    if (this.teamStatus !== 'has') {
+      const chose = await this.presentTeamModal('choose', true);
+      if (!chose) return;
+    }
+
+    this.isJoiningGame = true;
+    this.startRollingMessages();
+
+    try {
       await this.inatDataService.refetchAPIToken();
 
       const projId = this.event.inatProjectId;
@@ -362,6 +429,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
       this.router.navigate(['/event', this.event.slug, 'team']);
     } catch (err) {
+      // The team exists at this point; only the membership write failed. The
+      // event page detects that on the next visit and offers to finish.
       console.error(err);
       alert('An error occurred while joining the event.');
     } finally {
@@ -388,19 +457,37 @@ export class EventInfoPage implements OnInit, OnDestroy {
     await this.presentTeamModal('choose');
   }
 
-  private async presentTeamModal(mode: 'create' | 'join' | 'choose') {
-    if (!this.event) return;
+  /**
+   * Opens the team modal and reports whether a team was actually chosen.
+   *
+   * The return value is the point. Both callers used to `await onDidDismiss()`
+   * and throw the result away, so closing the modal was indistinguishable
+   * from creating a team — which is how someone ends up registered with no
+   * team and no records counting.
+   *
+   * @param mode which step the modal opens on
+   * @param requireTeam true when this is a step inside joining an event
+   * @return true when the user created or joined a team
+   */
+  private async presentTeamModal(
+    mode: 'create' | 'join' | 'choose',
+    requireTeam = false
+  ): Promise<boolean> {
+    if (!this.event) return false;
     const modal = await this.modalCtrl.create({
       component: TeamModalPage,
-      componentProps: { mode, eventId: this.event.slug },
+      componentProps: { mode, eventId: this.event.slug, requireTeam },
       cssClass: 'full-screen-modal',
+      // Mid-join the only way out is the close button, which confirms first.
+      backdropDismiss: !requireTeam,
     });
     await modal.present();
-    await modal.onDidDismiss();
+    const { data } = await modal.onDidDismiss();
     const uid = this.authService.getCurrentUserUid();
     if (uid && this.event?.slug) {
       await this.teamService.loadUserTeam(uid, this.event.slug);
     }
+    return data?.action === 'created' || data?.action === 'joined';
   }
 
   /** Opens the event's linked iNaturalist project in a new tab. */
@@ -487,22 +574,18 @@ export class EventInfoPage implements OnInit, OnDestroy {
 
     this.syncRunning = true;
     try {
-      const call = httpsCallable<{ eventSlug: string }, { observationsFetched: number; deletedCount: number }>(
+      const call = httpsCallable<{ eventSlug: string }, ForceSyncResult>(
         this.functions,
         'forceEventSync',
       );
       const res = await call({ eventSlug: slug });
-      const { observationsFetched, deletedCount } = res.data;
       try {
         await this.refreshSyncStatus();
         this.syncStatusError = false;
       } catch {
         this.syncStatusError = true;
       }
-      await this.showSyncToast(
-        `Synced ${observationsFetched} observation${observationsFetched === 1 ? '' : 's'}` +
-        (deletedCount ? `, ${deletedCount} removed` : ''),
-      );
+      await this.showSyncToast(describeSync(res.data));
     } catch (err) {
       console.error('[event-info] forceEventSync failed', err);
       await this.showSyncToast('Sync failed — see console for details');

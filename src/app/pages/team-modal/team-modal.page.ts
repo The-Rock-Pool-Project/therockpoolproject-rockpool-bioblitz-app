@@ -23,6 +23,16 @@ export class TeamModalPage {
   @Input() mode: 'create' | 'join' | 'choose' = 'choose';
   @Input() eventId: string = '';
 
+  /**
+   * True when this modal is a step inside joining an event rather than a
+   * standalone visit.
+   *
+   * Changes two things, both about not stranding the caller mid-join:
+   * closing asks for confirmation, and finishing does not navigate away —
+   * `joinGame()` still has the membership write to do.
+   */
+  @Input() requireTeam = false;
+
   step = 1;
   teamName = '';
   joinCode = '';
@@ -63,13 +73,45 @@ export class TeamModalPage {
     this.step = 3;
   }
 
-  closeModal() {
+  /**
+   * Dismisses with NO data, which the caller reads as "no team chosen".
+   *
+   * Inside a join this abandons the whole thing, so it confirms first — the
+   * modal is dismissible by backdrop and hardware back as well as this
+   * button, and a stray tap should not silently drop someone out of an event
+   * they meant to enter. The button itself stays: a screen with no way out is
+   * worse than a teamless user.
+   */
+  async closeModal() {
+    if (this.requireTeam && !(await this.confirmAbandonJoin())) return;
     this.modalCtrl.dismiss();
+  }
+
+  /**
+   * @return true when the user confirmed they want to stop joining
+   */
+  private async confirmAbandonJoin(): Promise<boolean> {
+    const alert = await this.alertCtrl.create({
+      header: 'Leave without a team?',
+      message:
+        'You need a team to take part. Without one your records won\'t count ' +
+        'towards the event.',
+      backdropDismiss: false,
+      buttons: [
+        { text: 'Keep going', role: 'cancel' },
+        { text: 'Leave', role: 'destructive' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'destructive';
   }
 
   async closeSuccessDialog() {
     await this.modalCtrl.dismiss({ action: 'created', joinCode: this.joinCode });
-    if (this.eventId) {
+    // Mid-join the caller is still mid-flight; navigating here would drop it
+    // after the team was written but before membership was.
+    if (this.eventId && !this.requireTeam) {
       this.router.navigate(['/event', this.eventId, 'event-info']);
     }
   }

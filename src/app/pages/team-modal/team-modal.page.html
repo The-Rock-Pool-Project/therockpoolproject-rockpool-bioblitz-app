@@ -17,11 +17,22 @@
 <ion-content class="ion-padding">
   <!-- Step 1: Choose create or join -->
   <ng-container *ngIf="step === 1">
-    <div class="registered-callout">
+    <!--
+      Two audiences, and the difference matters. Mid-join (`requireTeam`) the
+      membership write has NOT happened yet, so "You're registered!" would be
+      a lie — and the reason the team comes first is that the reverse order is
+      what produced uncounted records in the first place.
+    -->
+    <div class="registered-callout" *ngIf="requireTeam">
+      <h3>One last step</h3>
+      <p>Pick a team and you're in.</p>
+      <p>Your records only count towards the event when you're in a team. Don't worry — a team can have just one member, so you're welcome to take part on your own.</p>
+    </div>
+    <div class="registered-callout" *ngIf="!requireTeam">
       <h3>You're registered! 🎉</h3>
       <p>You're all set for this event.</p>
       <p>Before taking part, you'll need to either create a team or join an existing one. Don't worry — a team can have just one member, so you're welcome to take part on your own.</p>
-      <p>You can sort this out now or when you arrive at the event.</p>
+      <p><strong>Your records won't count towards the event until you're in a team.</strong></p>
     </div>
     <div class="selection-box">
       <p class="selection-intro">
