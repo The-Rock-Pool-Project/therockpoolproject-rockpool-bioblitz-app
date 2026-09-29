@@ -13,7 +13,7 @@
  * `observationsStored` and `observationsSkipped` are OPTIONAL because hosting
  * and functions deploy independently: a browser running this code can be
  * talking to a server that predates them. They arrive undefined then, not
- * zero — and `undefined` rendered straight into the toast reads "Synced
+ * zero, and `undefined` rendered straight into the toast reads "Synced
  * undefined observations".
  */
 export interface ForceSyncResult {
@@ -28,7 +28,7 @@ export interface ForceSyncResult {
  *
  * The toast used to report the FETCHED count alone, which is counted before
  * the team gate. At Kilve that produced "Synced 65 observations" while 11
- * were stored and the page's own Firestore count said 11 — two numbers on one
+ * were stored and the page's own Firestore count said 11: two numbers on one
  * screen, disagreeing, with nothing to explain the gap. The skipped figure is
  * that explanation, so it leads whenever it is non-zero.
  *
@@ -52,6 +52,6 @@ export function describeSync(result: ForceSyncResult): string {
     return `Synced ${stored} ${noun}${removed}`;
   }
 
-  return `Synced ${stored} of ${observationsFetched} — ` +
+  return `Synced ${stored} of ${observationsFetched}, ` +
     `${observationsSkipped} skipped, recorded by people not in a team${removed}`;
 }

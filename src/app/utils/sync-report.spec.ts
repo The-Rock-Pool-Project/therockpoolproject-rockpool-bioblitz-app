@@ -14,7 +14,7 @@ describe('describeSync', () => {
       observationsStored: 11,
       observationsSkipped: 54,
       deletedCount: 0,
-    })).toBe('Synced 11 of 65 — 54 skipped, recorded by people not in a team');
+    })).toBe('Synced 11 of 65, 54 skipped, recorded by people not in a team');
   });
 
   it('never claims the fetched count as the stored one', () => {

@@ -6,7 +6,7 @@
  * them out of the component is what makes them testable without a DOM.
  *
  * Background: an event's observations only count if the recorder's iNaturalist
- * login sits in a `teams` doc for that event — `syncObservations.ts` drops
+ * login sits in a `teams` doc for that event. `syncObservations.ts` drops
  * everything else. At Kilve (26 Sept 2026) that cost 54 of 65 observations.
  */
 
@@ -24,7 +24,7 @@ export const SYNC_GRACE_MS = 5 * 24 * 60 * 60 * 1000;
  *
  * `TeamService.currentTeam` is a `BehaviorSubject` seeded `undefined`, so it
  * carries THREE states rather than two, and a plain `!team` check conflates
- * the first two — flashing "you have no team" at someone who does, every time
+ * the first two, flashing "you have no team" at someone who does, every time
  * the page loads.
  *
  * Note `undefined` is genuinely ambiguous: it means "not loaded yet" AND is
@@ -52,7 +52,7 @@ export function teamState(value: unknown): TeamState {
  *
  * Deliberately LATER than the page's `canJoin` cutoff. `canJoin` ends at
  * max(endsAt, verifyEndsAt ?? start+4d), but the sync keeps attributing for
- * five days after the event ends — at Kilve those were 30 Sept 13:00 and
+ * five days after the event ends. At Kilve those were 30 Sept 13:00 and
  * 1 Oct 14:30, so for 25 hours joining a team would have worked while the UI
  * hid the button.
  *

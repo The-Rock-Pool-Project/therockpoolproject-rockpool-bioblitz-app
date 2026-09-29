@@ -28,7 +28,7 @@ export class TeamModalPage {
    * standalone visit.
    *
    * Changes two things, both about not stranding the caller mid-join:
-   * closing asks for confirmation, and finishing does not navigate away —
+   * closing asks for confirmation, and finishing does not navigate away:
    * `joinGame()` still has the membership write to do.
    */
   @Input() requireTeam = false;
@@ -76,7 +76,7 @@ export class TeamModalPage {
   /**
    * Dismisses with NO data, which the caller reads as "no team chosen".
    *
-   * Inside a join this abandons the whole thing, so it confirms first — the
+   * Inside a join this abandons the whole thing, so it confirms first. The
    * modal is dismissible by backdrop and hardware back as well as this
    * button, and a stray tap should not silently drop someone out of an event
    * they meant to enter. The button itself stays: a screen with no way out is

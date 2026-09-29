@@ -136,7 +136,7 @@
       <div class="registered-block">
         <p class="registered-block__heading">You need a team</p>
         <p>You're registered for this event, but you're not in a team yet.</p>
-        <p><strong>Your records won't count towards the event until you join one.</strong> It only takes a moment — create your own or join a friend's with their code.</p>
+        <p><strong>Your records won't count towards the event until you join one.</strong> It only takes a moment: create your own, or join a friend's with their code.</p>
       </div>
 
       <ion-button
@@ -153,12 +153,12 @@
       The documented failure mode of writing the team before the membership:
       the team write landed and the membership write did not. Their records
       already count (the sync gate reads teams), so this is a tidy-up, not an
-      emergency — worded so it does not read as an error.
+      emergency, so it is worded not to read as an error.
     -->
     <ng-container *ngIf="(isMember | async) === false && teamStatus === 'has' && canJoin">
       <div class="registered-block">
         <p class="registered-block__heading">Nearly there</p>
-        <p>You're in a team for this event, but your registration didn't finish. Your records still count — this just adds you to the headcount.</p>
+        <p>You're in a team for this event, but your registration didn't finish. Your records still count; this just adds you to the headcount.</p>
       </div>
 
       <ion-button

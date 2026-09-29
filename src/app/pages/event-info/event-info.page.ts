@@ -79,7 +79,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
    * DELIBERATELY WIDER THAN `canJoin`, which ends at
    * max(endsAt, verifyEndsAt ?? start+4d). The sync keeps attributing for
    * five days after the event ends, so there is a window where the old gate
-   * hid the button while joining a team still worked — 38 hours of it at
+   * hid the button while joining a team still worked, 38 hours of it at
    * Kilve. See utils/team-membership.ts.
    */
   public canJoinTeam: boolean = true;
@@ -349,14 +349,14 @@ export class EventInfoPage implements OnInit, OnDestroy {
    *
    * Order matters and is not arbitrary. Firestore rules put `events/{slug}`
    * and `teams/{code}` under separate blocks with `appendedExactly`
-   * predicates, so these cannot be one atomic client write — one of them
+   * predicates, so these cannot be one atomic client write. One of them
    * happens first and the other can fail. Team first, because the two failure
    * modes are not equal:
    *
-   *   team, no membership  — harmless. The sync gate reads teams, so their
+   *   team, no membership:  harmless. The sync gate reads teams, so their
    *                          observations still count, and the event page
    *                          offers to finish the join.
-   *   membership, no team  — this is the bug. Their records are dropped by
+   *   membership, no team:  this is the bug. Their records are dropped by
    *                          syncObservations and nothing says so.
    *
    * Creating a team before joining is allowed: `firestore.rules:150-162`
@@ -379,7 +379,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
       // userData feeds the previous user's email / inat_user_id into
       // addToEvent, which then trips the Firestore rule
       // `appendedExactly(..., userDataDoc().email)` and denies the write.
-      // Needed BEFORE the team step too — creating a team writes the user's
+      // Needed BEFORE the team step too, because creating a team writes the user's
       // inat_user_id and the same rule shape applies.
       if (!this.userService.userData || this.userService.userId !== uid) {
         await this.userService.getDetails(uid);
@@ -395,8 +395,8 @@ export class EventInfoPage implements OnInit, OnDestroy {
       return;
     }
 
-    // The guard rail. Backing out here writes NOTHING — no membership, no
-    // iNaturalist project join — so the event is exactly as it was.
+    // The guard rail. Backing out here writes NOTHING: no membership, no
+    // iNaturalist project join, so the event is exactly as it was.
     //
     // Skipped when a team is already held, which is the "Finish joining"
     // path: the team write landed last time and the membership write did not,
@@ -462,7 +462,7 @@ export class EventInfoPage implements OnInit, OnDestroy {
    *
    * The return value is the point. Both callers used to `await onDidDismiss()`
    * and throw the result away, so closing the modal was indistinguishable
-   * from creating a team — which is how someone ends up registered with no
+   * from creating a team, which is how someone ends up registered with no
    * team and no records counting.
    *
    * @param mode which step the modal opens on

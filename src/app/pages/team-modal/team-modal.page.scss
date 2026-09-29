@@ -130,7 +130,7 @@
     // also sets `color`. Without this the title inherits the default dark
     // ink and renders Midnight on Tidal Blue.
     //
-    // White on Tidal Blue is 4.12:1 — under 4.5:1, but this is a 24px bold
+    // White on Tidal Blue is 4.12:1, which is under 4.5:1, but this is a 24px bold
     // heading, so the 3:1 large-text threshold applies and it clears it.
     color: #fff;
   }
@@ -139,7 +139,7 @@
     margin: 6px 0 0;
     font-size: 14px;
     line-height: 1.4;
-    // White, MEASURED at 4.12:1 on Tidal Blue — under the 4.5:1 small text
+    // White, MEASURED at 4.12:1 on Tidal Blue, under the 4.5:1 small text
     // wants. Kept anyway because it is the same debt the whole app already
     // carries on this ground (see the sweep note in planning/story 7.3.md),
     // and the alternative was worse: Ocean Spark tint measures 3.55:1 here,
@@ -204,7 +204,7 @@
 // The border has to be set HERE, not inside `.form-section__input` above.
 // global.scss styles these with `ion-input.input-fill-outline.sc-ion-input-md-h`
 // (0,2,1) and sets --border-color to the SAME token as the background, so an
-// outline input renders as a pale box with no edge — the main reason this
+// outline input renders as a pale box with no edge, the main reason this
 // screen read as unfinished. A lone class selector (0,1,0) loses to that, so
 // this mirrors Ionic's own shape to outrank it.
 //

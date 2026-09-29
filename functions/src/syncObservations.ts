@@ -559,7 +559,7 @@ async function getEventTeamsWithMembers(
  * What one pass over a fetched observation list did with it.
  *
  * `stored` counts observations that PASSED the team gate, whether this run
- * wrote them or found them unchanged — so it is the number that should match
+ * wrote them or found them unchanged, so it is the number that should match
  * a count of `observations` docs for the event. `skipped` counts the ones
  * dropped for having no team.
  *

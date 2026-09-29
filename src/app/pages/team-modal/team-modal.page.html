@@ -2,7 +2,7 @@
   Tidal Blue rather than Ocean Spark, matching the app's main header
   (`header header--blue round-box` on the event list) so this modal reads as
   part of the same app. The decorative circles that header block gained later
-  are deliberately NOT here — they are not on prod yet.
+  are deliberately NOT here, because they are not on prod yet.
 -->
 <ion-header class="header--full header--blue team-header">
   <ion-toolbar color="primary">
@@ -28,18 +28,18 @@
     <!--
       Two audiences, and the difference matters. Mid-join (`requireTeam`) the
       membership write has NOT happened yet, so "You're registered!" would be
-      a lie — and the reason the team comes first is that the reverse order is
+      a lie, and the reason the team comes first is that the reverse order is
       what produced uncounted records in the first place.
     -->
     <div class="registered-callout" *ngIf="requireTeam">
       <h3>One last step</h3>
       <p>Pick a team and you're in.</p>
-      <p>Your records only count towards the event when you're in a team. Don't worry — a team can have just one member, so you're welcome to take part on your own.</p>
+      <p>Your records only count towards the event when you're in a team. Don't worry: a team can have just one member, so you're welcome to take part on your own.</p>
     </div>
     <div class="registered-callout" *ngIf="!requireTeam">
       <h3>You're registered! 🎉</h3>
       <p>You're all set for this event.</p>
-      <p>Before taking part, you'll need to either create a team or join an existing one. Don't worry — a team can have just one member, so you're welcome to take part on your own.</p>
+      <p>Before taking part, you'll need to either create a team or join an existing one. Don't worry: a team can have just one member, so you're welcome to take part on your own.</p>
       <p><strong>Your records won't count towards the event until you're in a team.</strong></p>
     </div>
     <div class="selection-box">
@@ -80,7 +80,7 @@
         autocapitalize="words"
         maxlength="40"
       ></ion-input>
-      <p class="form-section__hint">A team can have just one member — you're welcome to play on your own.</p>
+      <p class="form-section__hint">A team can have just one member, so you're welcome to play on your own.</p>
     </div>
   </ng-container>
 

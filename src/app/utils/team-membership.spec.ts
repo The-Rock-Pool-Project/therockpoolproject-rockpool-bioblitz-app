@@ -18,7 +18,7 @@ import {
 describe('teamState', () => {
   it('is LOADING for undefined, which is not the same as having no team', () => {
     // The BehaviorSubject is seeded undefined, so a plain `!team` check fires
-    // here — on every single page load, before the fetch resolves.
+    // here, on every single page load, before the fetch resolves.
     expect(teamState(undefined)).toBe('loading');
   });
 
@@ -74,7 +74,7 @@ describe('canStillJoinTeam', () => {
   });
 
   it('IS OPEN in the gap the old cutoff missed', () => {
-    // 29 Sept — the day this bug was reported. The page's `canJoin` was about
+    // 29 Sept, the day this bug was reported. The page's `canJoin` was about
     // to expire at 30 Sept 00:00 while the sync ran until 1 Oct 14:30, so for
     // 38 hours joining a team still worked and the UI hid the button.
     expect(canStillJoinTeam(new Date('2026-09-30T12:00:00+01:00'), end, obsEnd)).toBe(true);
