@@ -1,20 +1,28 @@
-<ion-header class="header--full header--cyan">
-  <ion-toolbar color="secondary">
+<!--
+  Tidal Blue rather than Ocean Spark, matching the app's main header
+  (`header header--blue round-box` on the event list) so this modal reads as
+  part of the same app. The decorative circles that header block gained later
+  are deliberately NOT here — they are not on prod yet.
+-->
+<ion-header class="header--full header--blue team-header">
+  <ion-toolbar color="primary">
     <ion-buttons slot="end">
-      <ion-button (click)="closeModal()">
+      <ion-button (click)="closeModal()" aria-label="Close">
         <ion-icon slot="icon-only" name="close-outline"></ion-icon>
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
-  <div class="ion-padding-bottom">
+  <div class="team-header__titles">
     <h2 *ngIf="step === 1">Sort out your team</h2>
     <h2 *ngIf="step === 2">Create Team</h2>
     <h2 *ngIf="step === 3">Join Team</h2>
     <h2 *ngIf="step === 4">Team Created 🎉</h2>
+    <p class="team-header__sub" *ngIf="step === 2">Pick a name your team will recognise.</p>
+    <p class="team-header__sub" *ngIf="step === 3">Enter the 4-digit code from a teammate.</p>
   </div>
 </ion-header>
 
-<ion-content class="ion-padding">
+<ion-content class="ion-padding" [class.team-content--centred]="step === 2 || step === 3">
   <!-- Step 1: Choose create or join -->
   <ng-container *ngIf="step === 1">
     <!--
@@ -61,21 +69,28 @@
   <!-- Step 2: Create team form -->
   <ng-container *ngIf="step === 2">
     <div class="form-section">
-      <ion-label>Team Name</ion-label>
+      <label class="form-section__label" for="team-name">Team Name</label>
       <ion-input
+        id="team-name"
+        class="form-section__input"
         [(ngModel)]="teamName"
-        placeholder="Enter Name"
+        placeholder="Enter name"
         fill="outline"
         mode="md"
+        autocapitalize="words"
+        maxlength="40"
       ></ion-input>
+      <p class="form-section__hint">A team can have just one member — you're welcome to play on your own.</p>
     </div>
   </ng-container>
 
   <!-- Step 3: Join team form -->
   <ng-container *ngIf="step === 3 && !joining">
     <div class="form-section">
-      <ion-label>Join Code</ion-label>
+      <label class="form-section__label" for="join-code">Join Code</label>
       <ion-input
+        id="join-code"
+        class="form-section__input form-section__input--code"
         [(ngModel)]="joinCode"
         placeholder="0000"
         fill="outline"
@@ -84,6 +99,7 @@
         inputmode="numeric"
         maxlength="4"
       ></ion-input>
+      <p class="form-section__hint">Ask whoever created the team for their code.</p>
     </div>
   </ng-container>
 
