@@ -22,7 +22,18 @@ export const MOCK_EVENT: AppEvent = {
   title: 'Lyme Regis Rockpool BioBlitz',
   location: 'Lyme Regis',
   inatProjectId: '220230',
-  description: '<p>Join us for a rockpool BioBlitz at Lyme Regis! Work with your team to discover and record as many marine species as you can.</p><p>No experience needed. Bring suitable footwear and a sense of adventure. <strong>Happy rock pooling!</strong></p>',
+  // PLAIN TEXT WITH A BARE URL, which is what iNaturalist actually returns.
+  // Checked against 61 live child projects of the umbrella on 2026-09-30:
+  // none contained HTML. The previous fixture had <p> and <strong> in it, so
+  // `dev` rendered visible tags and looked like a bug, because the linkify
+  // pipe escapes markup on purpose to stop a project admin injecting any.
+  //
+  // The \n and the URL are deliberate: linkify's real job is turning bare
+  // URLs into anchors, and the old fixture never exercised it.
+  description: 'Join us for a rockpool BioBlitz at Lyme Regis! Work with your team to ' +
+    'discover and record as many marine species as you can.\n' +
+    'To join the game, sign up via our web app: https://bioblitz.therockpoolproject.co.uk/.\n' +
+    'No experience needed. Bring suitable footwear and a sense of adventure. Happy rock pooling!',
   startsAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
   endsAt: new Date(Date.now() + 80 * 60 * 1000).toISOString(),
   isBioblitz: true,
