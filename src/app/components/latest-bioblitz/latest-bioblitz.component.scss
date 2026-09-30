@@ -122,9 +122,15 @@
   // The footer. Pushed to the bottom of the 16:9 box by the auto margin, so
   // the card holds its ratio whatever the title's length.
   //
-  // A flat 0.65 band rather than a gradient: this is small text, and a solid
-  // wash is the only way to guarantee 7.00:1 regardless of what sits behind
-  // any given word.
+  // SOLID Tidal Blue, on request. Solid matters: a translucent band would let
+  // the photo through and make the contrast depend on whatever is behind any
+  // given word, where an opaque one is deterministic.
+  //
+  // KNOWN DEBT, and the same the app already carries: white on Tidal Blue
+  // MEASURES 4.12:1, under the 4.5:1 small text wants. The band this replaced
+  // was 7.00:1. Raising the text to the 3:1 large-text threshold would need
+  // 18.66px bold, which is not a footer. Logged with the sweep at the end of
+  // planning/story 7.3.md.
   &__figures {
     display: flex;
     flex-wrap: wrap;
@@ -132,7 +138,7 @@
     margin: auto 0 0;
     padding: 10px 16px;
     list-style: none;
-    background: rgba(0, 0, 0, 0.65);
+    background: var(--ion-color-primary, #2176ff);
     font-size: 12.5px;
     line-height: 1.4;
 
