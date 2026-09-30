@@ -28,10 +28,10 @@
 
     <div class="latest__head">
       <h3>{{ isLiveNow ? 'Happening now' : 'Latest BioBlitz' }}</h3>
-      <p class="latest__date">
-        <span *ngIf="isLiveNow" class="latest__live" aria-hidden="true"></span>
-        {{ isLiveNow ? 'Live' : (event?.startsAt | date: 'd MMM yyyy') }}
-      </p>
+      <!-- Always the date, matching the client's design. The live state is
+           already carried by the heading reading "Happening now", so a
+           separate ticker said it twice. -->
+      <p class="latest__date">{{ event?.startsAt | date: 'd MMM yyyy' }}</p>
     </div>
 
     <p class="latest__title">{{ event?.title }}</p>

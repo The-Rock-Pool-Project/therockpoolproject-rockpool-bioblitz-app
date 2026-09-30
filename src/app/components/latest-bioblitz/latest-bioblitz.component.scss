@@ -95,19 +95,9 @@
   }
 
   &__date {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     margin: 0;
     font-size: 12px;
     color: #fff;
-  }
-
-  &__live {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ion-color-tertiary, #f79824);
   }
 
   &__title {
