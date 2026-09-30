@@ -4,9 +4,25 @@ const { execSync } = require('child_process');
 
 const pkg = require('../package.json');
 
+// `git describe --always --dirty`, not `rev-parse --short HEAD`.
+//
+// rev-parse answers "what commit is HEAD?", which it cannot get wrong, and
+// which is not the question. It says nothing about uncommitted work, so a
+// build from a dirty tree stamps a commit that does not contain the code
+// that shipped.
+//
+// That is not hypothetical: the 4 Sept 2026 production build stamped
+// 7d17bf8 while the force-sync work sat uncommitted in the tree, landing
+// 40 minutes later as eedb80f. Identifying what prod was actually running
+// then took bundle archaeology across 158 chunks.
+//
+// --dirty appends a `-dirty` suffix when the tree differs from HEAD, so an
+// untrustworthy stamp says so. --always falls back to an abbreviated SHA
+// when no tag is reachable; without it this throws "No names found" in a
+// repo with no tags and breaks the prebuild.
 let sha = 'unknown';
 try {
-  sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+  sha = execSync('git describe --always --dirty', { stdio: ['ignore', 'pipe', 'ignore'] })
     .toString()
     .trim();
 } catch {
