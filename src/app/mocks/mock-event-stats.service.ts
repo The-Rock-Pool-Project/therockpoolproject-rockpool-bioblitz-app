@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { EventStats } from 'src/app/models/event-stats';
-import { MOCK_EVENT_SLUG } from './mock-data';
+import { MOCK_EVENT_HUB_ID, MOCK_EVENT_SLUG } from './mock-data';
 
 /**
  * Stands in for EventStatsService under `environment.isFake`.
@@ -22,6 +22,21 @@ export class MockEventStatsService {
       people: 5,
       score: 97,
     };
+  }
+
+  /**
+   * Which mock hub the mock event belongs to.
+   *
+   * Mirrors the real `eventHubs` lookup rather than reading a `hub` field on
+   * the event. That field exists on AppEvent but no live iNat project sets
+   * it, so a fixture that relied on it made the hub card look fine in dev
+   * while it would have been empty on every hub in production.
+   *
+   * @param hubId the hub being viewed
+   * @return the slugs of its events
+   */
+  public async getHubEventSlugs(hubId: string): Promise<Set<string>> {
+    return hubId === MOCK_EVENT_HUB_ID ? new Set([MOCK_EVENT_SLUG]) : new Set();
   }
 
   public invalidate(): void {

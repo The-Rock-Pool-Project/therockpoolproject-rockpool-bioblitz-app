@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Firestore, doc, getDoc } from '@angular/fire/firestore';
+import { Firestore, collection, doc, getDoc, getDocs, query, where } from '@angular/fire/firestore';
 import { EventStats } from 'src/app/models/event-stats';
 
 /**
@@ -15,6 +15,7 @@ import { EventStats } from 'src/app/models/event-stats';
 export class EventStatsService {
   private firestore: Firestore = inject(Firestore);
   private cache = new Map<string, EventStats | null>();
+  private hubSlugs = new Map<string, Set<string>>();
 
   /**
    * Fetch one event's figures.
@@ -45,9 +46,46 @@ export class EventStatsService {
     }
   }
 
-  /** Clears the cache, for pull-to-refresh. */
+  /**
+   * Which events belong to a hub.
+   *
+   * Reads `eventHubs`, the mapping `rebuildHubStats` writes from story 7.2's
+   * place-based rule: an event belongs to the single hub whose `inatPlaceId`
+   * matches its `placeId`.
+   *
+   * NOT `AppEvent.hub`. That field is parsed from a `hub:` line in the iNat
+   * project description and, measured across 60 live child projects on
+   * 2026-09-30, NOT ONE sets it. Filtering on it returns nothing, everywhere.
+   *
+   * @param hubId the hub
+   * @return the slugs of its events, empty when it has none
+   */
+  async getHubEventSlugs(hubId: string): Promise<Set<string>> {
+    if (!hubId) return new Set();
+    const cached = this.hubSlugs.get(hubId);
+    if (cached) return cached;
+
+    try {
+      const snap = await getDocs(query(
+        collection(this.firestore, 'eventHubs'),
+        where('hubId', '==', hubId),
+      ));
+      // The doc id IS the slug; the field is a fallback for any written
+      // differently.
+      const slugs = new Set(snap.docs.map((d) => (d.data()['slug'] as string) ?? d.id));
+      this.hubSlugs.set(hubId, slugs);
+      return slugs;
+    } catch (err) {
+      console.warn('[EventStatsService] eventHubs read failed', { hubId, err });
+      // Not cached: a blip should not pin the card shut for the session.
+      return new Set();
+    }
+  }
+
+  /** Clears the caches, for pull-to-refresh. */
   invalidate(): void {
     this.cache.clear();
+    this.hubSlugs.clear();
   }
 
   /**

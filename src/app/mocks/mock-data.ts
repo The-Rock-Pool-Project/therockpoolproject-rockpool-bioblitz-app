@@ -21,9 +21,6 @@ export const MOCK_EVENT: AppEvent = {
   slug: 'mock-bioblitz-lyme-regis',
   title: 'Lyme Regis Rockpool BioBlitz',
   location: 'Lyme Regis',
-  // Set so the summary card renders its photo and appears on a hub page in
-  // dev. `hub` is the hubs/ doc id, matching the first mock hub seed.
-  hub: 'castle-beach',
   headerImageUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/21918473/medium.jpeg',
   inatProjectId: '220230',
   // PLAIN TEXT WITH A BARE URL, which is what iNaturalist actually returns.
@@ -43,6 +40,13 @@ export const MOCK_EVENT: AppEvent = {
   isBioblitz: true,
 };
 export const MOCK_EVENT_SLUG = MOCK_EVENT.slug;
+
+/**
+ * Which hub the mock event is attributed to, standing in for an `eventHubs`
+ * doc. Deliberately NOT a `hub` field on MOCK_EVENT: no live iNat project
+ * sets that, so a fixture using it would hide the real behaviour.
+ */
+export const MOCK_EVENT_HUB_ID = 'castle-beach';
 
 export const MOCK_FB_EVENT = {
   date: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },

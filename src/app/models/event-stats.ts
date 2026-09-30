@@ -106,36 +106,27 @@ export function pickCardEvent(events: AppEvent[], now: Date): AppEvent | undefin
 }
 
 /**
- * Narrow a list of events to one hub's.
+ * Narrow a list of events to a set of slugs.
  *
- * `AppEvent.hub` is the `hubs/` doc id, set from the `hub:` line in the iNat
- * project's `[rockpool]` block. An event with no hub set is NOT a match for
- * anything, rather than a match for everything.
+ * Both callers supply that set from a source that actually holds the
+ * relationship, rather than from a field on the event:
  *
- * @param events every event known to the app
- * @param hubId the hub whose events to keep
- * @return the hub's events
- */
-export function hubEvents(events: AppEvent[], hubId: string): AppEvent[] {
-  if (!hubId) return [];
-  return events.filter((e) => e.hub === hubId);
-}
-
-/**
- * Narrow a list of events to the ones a participant joined.
+ *   hub page   `eventHubs`, the place-based attribution story 7.2 writes
+ *   me page    `getJoinedEventSlugs`, the participant's membership
  *
- * Joined, not attended: membership is what the app knows. Someone who
- * recorded at an event on iNaturalist without joining in the app is invisible
- * here, which is the same limitation the team gate has and the reason the
- * card's counts can exceed what we scored.
+ * THIS REPLACED a filter on `AppEvent.hub`, which looked right and returned
+ * nothing. That field is parsed from a `hub:` line in the iNat project
+ * description, and across 60 live child projects sampled on 2026-09-30 not
+ * one sets it, so the hub card would have been empty on every hub in
+ * production while looking fine against a hand-written fixture.
  *
  * @param events every event known to the app
- * @param joinedSlugs slugs the participant joined, from getJoinedEventSlugs
- * @return the participant's events
+ * @param slugs the slugs to keep
+ * @return the matching events, in the order given
  */
-export function participantEvents(events: AppEvent[], joinedSlugs: Set<string>): AppEvent[] {
-  if (!joinedSlugs?.size) return [];
-  return events.filter((e) => joinedSlugs.has(e.slug));
+export function eventsBySlug(events: AppEvent[], slugs: Set<string>): AppEvent[] {
+  if (!slugs?.size) return [];
+  return events.filter((e) => slugs.has(e.slug));
 }
 
 /**

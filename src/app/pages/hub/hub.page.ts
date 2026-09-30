@@ -6,7 +6,7 @@ import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
 import { EventService } from 'src/app/services/event/event.service';
 import { EventStatsService } from 'src/app/services/event-stats/event-stats.service';
 import { AppEvent } from 'src/app/models/event-domain';
-import { EventStats, hubEvents, pickCardEvent } from 'src/app/models/event-stats';
+import { EventStats, eventsBySlug, pickCardEvent } from 'src/app/models/event-stats';
 import { toSmallVariant } from 'src/app/utils/inat-photo';
 
 /** `'all'` or a four-digit year. */
@@ -119,8 +119,11 @@ export class HubPage implements OnInit {
    */
   private async loadCard(hubId: string): Promise<void> {
     try {
-      const all = await this.eventService.getEvents();
-      this.cardEvent = pickCardEvent(hubEvents(all, hubId), new Date());
+      const [all, slugs] = await Promise.all([
+        this.eventService.getEvents(),
+        this.eventStatsService.getHubEventSlugs(hubId),
+      ]);
+      this.cardEvent = pickCardEvent(eventsBySlug(all, slugs), new Date());
       this.cardStats = this.cardEvent ?
         await this.eventStatsService.getEventStats(this.cardEvent.slug) :
         null;

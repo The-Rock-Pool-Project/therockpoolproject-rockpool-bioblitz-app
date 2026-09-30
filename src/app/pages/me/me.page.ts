@@ -18,7 +18,7 @@ import { UserService } from 'src/app/services/user/user.service';
 import { EventService } from 'src/app/services/event/event.service';
 import { EventStatsService } from 'src/app/services/event-stats/event-stats.service';
 import { AppEvent } from 'src/app/models/event-domain';
-import { EventStats, participantEvents, pickCardEvent } from 'src/app/models/event-stats';
+import { EventStats, eventsBySlug, pickCardEvent } from 'src/app/models/event-stats';
 
 /** One row of the dry run's tier spread, ready to render. */
 interface SpreadRow {
@@ -218,7 +218,7 @@ export class MePage implements OnInit {
         this.eventService.getEvents(),
         this.eventService.getJoinedEventSlugs(email),
       ]);
-      this.cardEvent = pickCardEvent(participantEvents(all, joined), new Date());
+      this.cardEvent = pickCardEvent(eventsBySlug(all, joined), new Date());
       this.cardStats = this.cardEvent ?
         await this.eventStatsService.getEventStats(this.cardEvent.slug) :
         null;

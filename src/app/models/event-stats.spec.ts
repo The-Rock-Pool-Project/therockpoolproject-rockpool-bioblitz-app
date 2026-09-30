@@ -1,10 +1,9 @@
 import { AppEvent } from './event-domain';
 import {
   eventEnd,
-  hubEvents,
+  eventsBySlug,
   isLive,
   isStillSyncing,
-  participantEvents,
   pickCardEvent,
 } from './event-stats';
 
@@ -121,39 +120,34 @@ describe('isStillSyncing', () => {
   });
 });
 
-describe('hubEvents', () => {
-  const a = ev({ slug: 'a', hub: 'kilve' });
-  const b = ev({ slug: 'b', hub: 'ovingdean' });
-  const none = ev({ slug: 'none' });
-
-  it("keeps only that hub's events", () => {
-    expect(hubEvents([a, b, none], 'kilve').map((e) => e.slug)).toEqual(['a']);
-  });
-
-  it('treats an event with NO hub as belonging to none of them', () => {
-    // Not a wildcard. An unattributed event showing up on every hub page
-    // would be worse than it showing up on none.
-    expect(hubEvents([none], 'kilve')).toEqual([]);
-  });
-
-  it('is empty for a missing hub id rather than returning everything', () => {
-    expect(hubEvents([a, b], '')).toEqual([]);
-  });
-});
-
-describe('participantEvents', () => {
+describe('eventsBySlug', () => {
   const a = ev({ slug: 'a' });
   const b = ev({ slug: 'b' });
 
-  it('keeps only the events they joined', () => {
-    expect(participantEvents([a, b], new Set(['b'])).map((e) => e.slug)).toEqual(['b']);
+  it('keeps only the events whose slug is in the set', () => {
+    expect(eventsBySlug([a, b], new Set(['b'])).map((e) => e.slug)).toEqual(['b']);
   });
 
-  it('is empty when they have joined nothing', () => {
-    expect(participantEvents([a, b], new Set())).toEqual([]);
+  it('is empty for an empty set rather than returning everything', () => {
+    // The dangerous direction. A hub with no attributed events must show no
+    // card, not every event in the project.
+    expect(eventsBySlug([a, b], new Set())).toEqual([]);
   });
 
   it('survives a missing set rather than throwing', () => {
-    expect(participantEvents([a, b], undefined as unknown as Set<string>)).toEqual([]);
+    expect(eventsBySlug([a, b], undefined as unknown as Set<string>)).toEqual([]);
+  });
+
+  it('ignores slugs in the set that match no event', () => {
+    expect(eventsBySlug([a], new Set(['a', 'gone'])).map((e) => e.slug)).toEqual(['a']);
+  });
+
+  it('does NOT read AppEvent.hub', () => {
+    // The field this replaced. It is parsed from the iNat project
+    // description and no live project sets it, so filtering on it returned
+    // nothing everywhere while passing against a hand-written fixture.
+    const tagged = ev({ slug: 'c', hub: 'kilve' });
+    expect(eventsBySlug([tagged], new Set()).length).toBe(0);
+    expect(eventsBySlug([tagged], new Set(['c'])).length).toBe(1);
   });
 });
