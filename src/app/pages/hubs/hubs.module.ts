@@ -7,9 +7,11 @@ import { IonicModule } from '@ionic/angular';
 import { HubsPageRoutingModule } from './hubs-routing.module';
 
 import { HubsPage } from './hubs.page';
+import { LatestBioblitzModule } from 'src/app/components/latest-bioblitz/latest-bioblitz.module';
 
 @NgModule({
   imports: [
+    LatestBioblitzModule,
     CommonModule,
     FormsModule,
     IonicModule,
