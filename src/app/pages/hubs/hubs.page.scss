@@ -265,9 +265,16 @@
   // Deep blue on white is 7.18:1. White on the card's Tidal Blue would have
   // been 4.12:1 and failed at this size.
   &__home {
+    // Height matched to the chevron beside it rather than left to padding.
+    // The container is align-items: flex-start, so two equal heights line up
+    // top AND bottom; a padding-sized pill sat 11px short of the circle.
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    flex: none;
     margin-left: auto;
     margin-right: 10px;
-    padding: 5px 10px;
+    padding: 0 14px;
     border-radius: 999px;
     background: #fff;
     color: var(--rockpool-blue-shade, #1753b3);
