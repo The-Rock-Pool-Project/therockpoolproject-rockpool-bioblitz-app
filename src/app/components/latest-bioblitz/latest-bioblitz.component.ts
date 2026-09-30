@@ -1,7 +1,12 @@
 import { Component, Input } from '@angular/core';
 import { AppEvent } from 'src/app/models/event-domain';
 import { EventStats, isLive } from 'src/app/models/event-stats';
-import { StatItem } from '../stat-bar/stat-bar.component';
+
+/** One figure in the card's footer: a number and what it counts. */
+export interface CardFigure {
+  value: number;
+  label: string;
+}
 
 /**
  * The "Latest BioBlitz" card: a photo, a date, and four headline figures for
@@ -44,25 +49,28 @@ export class LatestBioblitzComponent {
   }
 
   /**
-   * The four figures.
+   * The footer figures, as plain text.
+   *
+   * No icons: the at-a-glance row directly above this card on both pages is
+   * already a row of coloured icon chips, and repeating that made the two
+   * read as the same component twice.
    *
    * `species` is DROPPED rather than shown as zero when iNaturalist could not
    * be asked. A zero there would claim the event found no species, which is a
-   * different statement from not knowing. The row sizes itself to whatever it
-   * is given.
+   * different statement from not knowing.
    */
-  get figures(): StatItem[] {
+  get figures(): CardFigure[] {
     const s = this.stats;
     if (!s) return [];
-    const items: StatItem[] = [
-      { icon: 'records', value: s.records, label: s.records === 1 ? 'record' : 'records' },
+    const items: CardFigure[] = [
+      { value: s.records, label: s.records === 1 ? 'record' : 'records' },
     ];
     if (typeof s.species === 'number') {
-      items.push({ icon: 'species', value: s.species, label: s.species === 1 ? 'species' : 'species' });
+      items.push({ value: s.species, label: 'species' });
     }
     items.push(
-      { icon: 'points', value: s.score, label: 'rarity points' },
-      { icon: 'people', value: s.people, label: s.people === 1 ? 'person' : 'people' },
+      { value: s.score, label: 'rarity points' },
+      { value: s.people, label: s.people === 1 ? 'person' : 'people' },
     );
     return items;
   }
