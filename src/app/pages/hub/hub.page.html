@@ -39,6 +39,13 @@
     </div>
 
     <ng-container *ngIf="!loadFailed && !notFound">
+      <!-- ABOVE the period tabs, deliberately. The card always shows the
+           running or most recent event and does not respond to the period,
+           so sitting under the tabs would imply it filters with them. -->
+      <app-latest-bioblitz
+        [event]="cardEvent"
+        [stats]="cardStats"></app-latest-bioblitz>
+
       <div class="tabs-bar" *ngIf="periods.length > 1">
         <ion-segment [(ngModel)]="period" (ionChange)="applyPeriod()" mode="md" scrollable>
           <ion-segment-button *ngFor="let p of periods" [value]="p">
@@ -79,13 +86,6 @@
           audience="identifier"
           [period]="period === 'all' ? undefined : period"></app-verify-strip>
       </section>
-
-      <!-- This hub's running or most recent event. Below the hub's own
-           totals, because those are the page's subject and this is one
-           event within it. -->
-      <app-latest-bioblitz
-        [event]="cardEvent"
-        [stats]="cardStats"></app-latest-bioblitz>
 
       <!-- Species cards from the design handoff ("Tidal Blue, Horizontal —
            variant B"), two up: the handoff's row does not fit two to a
