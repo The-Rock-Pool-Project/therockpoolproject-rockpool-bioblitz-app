@@ -63,7 +63,7 @@
       expand="block"
       class="join-game-btn"
       (click)="promptChildrenCount()"
-      *ngIf="(isMember | async) === false && canJoin"
+      *ngIf="(isMember | async) === false && teamStatus !== 'has' && canJoin"
     >
       Join the game
     </ion-button>
@@ -122,11 +122,21 @@
       </p>
     </ng-container>
 
-    <ng-container *ngIf="(isMember | async) && !hasTeam && canJoin">
+    <!--
+      The catch-up prompt, for people registered before a team was required.
+
+      Gated on `teamStatus === 'none'`, NOT `!hasTeam`: hasTeam is false while
+      the team is still loading, which flashed this at people who have one.
+
+      Gated on `canJoinTeam`, NOT `canJoin`: the sync keeps attributing for
+      five days after the event ends, so this stays up while joining a team
+      can still make the records count. The old gate closed 38 hours early.
+    -->
+    <ng-container *ngIf="(isMember | async) && teamStatus === 'none' && canJoinTeam">
       <div class="registered-block">
-        <p class="registered-block__heading">You're registered! 🎉</p>
-        <p>You're all set for this event.</p>
-        <p>Before taking part, create or join a team. You can do this now or when you arrive.</p>
+        <p class="registered-block__heading">You need a team</p>
+        <p>You're registered for this event, but you're not in a team yet.</p>
+        <p><strong>Your records won't count towards the event until you join one.</strong> It only takes a moment: create your own, or join a friend's with their code.</p>
       </div>
 
       <ion-button
@@ -136,6 +146,29 @@
         (click)="navigateToTeam()"
       >
         Join a team
+      </ion-button>
+    </ng-container>
+
+    <!--
+      The documented failure mode of writing the team before the membership:
+      the team write landed and the membership write did not. Their records
+      already count (the sync gate reads teams), so this is a tidy-up, not an
+      emergency, so it is worded not to read as an error.
+    -->
+    <ng-container *ngIf="(isMember | async) === false && teamStatus === 'has' && canJoin">
+      <div class="registered-block">
+        <p class="registered-block__heading">Nearly there</p>
+        <p>You're in a team for this event, but your registration didn't finish. Your records still count; this just adds you to the headcount.</p>
+      </div>
+
+      <ion-button
+        [disabled]="isJoiningGame"
+        color="secondary"
+        shape="round"
+        expand="block"
+        (click)="promptChildrenCount()"
+      >
+        Finish joining
       </ion-button>
     </ng-container>
   </ng-template>

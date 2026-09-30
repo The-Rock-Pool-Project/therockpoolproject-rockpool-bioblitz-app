@@ -558,20 +558,51 @@ async function getEventTeamsWithMembers(
 }
 
 /**
+ * What one pass over a fetched observation list did with it.
+ *
+ * `stored` counts observations that PASSED the team gate, whether this run
+ * wrote them or found them unchanged, so it is the number that should match
+ * a count of `observations` docs for the event. `skipped` counts the ones
+ * dropped for having no team.
+ *
+ * These exist because reporting only the fetched count told an admin
+ * "Synced 65 observations" while 54 of them were being discarded (Kilve,
+ * 2026-09-26), which read as a sync failure and took hours to diagnose.
+ */
+interface ProcessCounts {
+  stored: number;
+  skipped: number;
+}
+
+/** What one event's sync did, as reported to the scheduler and the admin UI. */
+export interface SyncCounts {
+  /** Returned by iNaturalist for the event's project and date window. */
+  observationsFetched: number;
+  /** Of those, the ones that passed the team gate and are now held. */
+  observationsStored: number;
+  /** Of those, the ones dropped because their iNat login is in no team. */
+  observationsSkipped: number;
+  /** Observations iNat reported as deleted, via the X-Deleted header. */
+  deletedCount: number;
+}
+
+/**
  * Processes observations for a single event, updating Firebase with new/changed data.
  * Uses existing updatedAt checking to minimize unnecessary Firebase writes.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
  * @param {SyncEvent} event - The event to process
  * @param {Observation[]} iNatObservations - Array of observations from iNaturalist
  * @param {object} opts - Sync options: fullSync flag and header-supplied deleted ids
- * @return {Promise<void>} Promise that resolves when processing is complete
+ * @return {Promise<ProcessCounts>} How many observations were kept and how
+ *   many the team gate dropped. `stored + skipped` always equals
+ *   `iNatObservations.length`, which is what makes the two comparable.
  */
 async function processEventObservations(
   db: FirebaseFirestore.Firestore,
   event: SyncEvent,
   iNatObservations: Observation[],
   opts: { fullSync: boolean; deletedIds: string[]; allowTeamless?: boolean }
-): Promise<void> {
+): Promise<ProcessCounts> {
   const slug = event.slug;
   const eventTeams = await getEventTeamsWithMembers(db, slug);
 
@@ -597,6 +628,8 @@ async function processEventObservations(
 
   let batch = db.batch();
   let opCount = 0;
+  let stored = 0;
+  let skipped = 0;
 
   /**
    * Commit the current batch when it reaches the Firestore limit.
@@ -630,9 +663,14 @@ async function processEventObservations(
     // null in that case; the scoring engine handles teamless obs (no
     // per-team aggregation; per-user + per-taxon still work).
     if (!team && !opts.allowTeamless) {
+      skipped++;
       console.log(`[syncObservations] Skipping obs ${id} — user ${userId} does not exist in event`);
       continue;
     }
+
+    // Counted here, past the gate and before the changed/unchanged split: an
+    // observation we already hold and do not rewrite is still stored.
+    stored++;
 
     const existing = existingObsMap.get(id);
     const taxonId = obs.taxon?.id ?? null;
@@ -750,6 +788,15 @@ async function processEventObservations(
     await batch.commit();
     console.log(`[syncObservations] Committed final batch of ${opCount} ops for event ${slug}`);
   }
+
+  if (skipped > 0) {
+    console.log(
+      `[syncObservations] Event ${slug}: kept ${stored}, skipped ${skipped} ` +
+      "observation(s) whose iNat login is in no team for this event"
+    );
+  }
+
+  return { stored, skipped };
 }
 
 /**
@@ -1047,14 +1094,17 @@ async function loadSyncState(
  *   no team in this event are still written (with `teamId: null`). Used by
  *   the historical-backfill scheduler bucket so past events users want to
  *   browse populate even if no app users joined them.
- * @return {Promise<{observationsFetched: number, deletedCount: number}>} Per-event sync metrics
+ * @return {Promise<SyncCounts>} Per-event sync metrics. `observationsFetched`
+ *   is what iNaturalist returned; `observationsStored` is what survived the
+ *   team gate. They differ whenever someone recorded without joining a team,
+ *   and only reporting the first one hides that entirely.
  */
 async function syncSingleEvent(
   db: FirebaseFirestore.Firestore,
   event: SyncEvent,
   state: SyncState,
   opts: { allowTeamless?: boolean } = {}
-): Promise<{ observationsFetched: number; deletedCount: number }> {
+): Promise<SyncCounts> {
   const slug = event.slug;
   const projectId = event.inatProjectId;
   const startTime = new Date(event.startsAt);
@@ -1071,13 +1121,14 @@ async function syncSingleEvent(
 
   let observations: Observation[];
   let deletedIds: string[];
+  let counts: ProcessCounts;
 
   if (needsFull) {
     console.log(`[syncObservations] Full reconciliation for event ${slug}`);
     const full = await fetchPages(projectId, startTime, endTime, 0);
     observations = full.observations;
     deletedIds = full.deletedIds;
-    await processEventObservations(db, event, observations, { fullSync: true, deletedIds, allowTeamless: opts.allowTeamless });
+    counts = await processEventObservations(db, event, observations, { fullSync: true, deletedIds, allowTeamless: opts.allowTeamless });
   } else {
     console.log(`[syncObservations] Incremental sync for event ${slug} from id ${state.lastInatObservationId}`);
     const updatedSince = state.lastSyncAt ? new Date(state.lastSyncAt).toISOString() : undefined;
@@ -1093,7 +1144,7 @@ async function syncSingleEvent(
     for (const obs of modified.observations) byId.set(obs.id, obs);
     observations = [...byId.values()];
     deletedIds = [...new Set([...fresh.deletedIds, ...modified.deletedIds])];
-    await processEventObservations(db, event, observations, { fullSync: false, deletedIds, allowTeamless: opts.allowTeamless });
+    counts = await processEventObservations(db, event, observations, { fullSync: false, deletedIds, allowTeamless: opts.allowTeamless });
   }
 
   // The returned observations are handed to the badge rollup below rather
@@ -1127,8 +1178,16 @@ async function syncSingleEvent(
   }
   await db.doc(`${SYNC_STATE_COLLECTION}/${slug}`).set(stateUpdate, { merge: true });
 
-  console.log(`[syncObservations] Processed event ${slug}: ${observations.length} observations, ${deletedIds.length} deletions`);
-  return { observationsFetched: observations.length, deletedCount: deletedIds.length };
+  console.log(
+    `[syncObservations] Processed event ${slug}: ${observations.length} fetched, ` +
+    `${counts.stored} stored, ${counts.skipped} skipped, ${deletedIds.length} deletions`
+  );
+  return {
+    observationsFetched: observations.length,
+    observationsStored: counts.stored,
+    observationsSkipped: counts.skipped,
+    deletedCount: deletedIds.length,
+  };
 }
 
 /**
@@ -1244,10 +1303,7 @@ export const syncObservations = onSchedule(
 );
 
 /** What forceEventSync hands back to the admin UI. */
-type ForceSyncResult = {
-  observationsFetched: number;
-  deletedCount: number;
-};
+type ForceSyncResult = SyncCounts;
 
 /**
  * Admin-triggered full re-sync of one event.
@@ -1320,9 +1376,8 @@ export const forceEventSync = onCall(
 
     logger.info("[forceEventSync] complete", { uid, slug, ...result });
 
-    return {
-      observationsFetched: result.observationsFetched,
-      deletedCount: result.deletedCount,
-    };
+    // Returned whole: the stored and skipped counts are the point of the
+    // admin's re-sync, not a detail of it.
+    return result;
   },
 );

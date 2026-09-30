@@ -109,3 +109,108 @@
     color: var(--ion-color-dark);
   }
 }
+
+// Header, matching the app's main blue header rather than the flat cyan bar
+// this used to be. The rounded bottom corners are the `.round-box` idiom the
+// event-list header already uses, scaled up for a full-screen modal.
+.team-header {
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+  overflow: hidden;
+
+  &__titles {
+    padding: 0 20px 22px 26px;
+  }
+
+  h2 {
+    margin: 0;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    // `.header--blue` sets only a background, unlike `.header--cyan` which
+    // also sets `color`. Without this the title inherits the default dark
+    // ink and renders Midnight on Tidal Blue.
+    //
+    // White on Tidal Blue is 4.12:1, which is under 4.5:1, but this is a 24px bold
+    // heading, so the 3:1 large-text threshold applies and it clears it.
+    color: #fff;
+  }
+
+  &__sub {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.4;
+    // White, MEASURED at 4.12:1 on Tidal Blue, under the 4.5:1 small text
+    // wants. Kept anyway because it is the same debt the whole app already
+    // carries on this ground (see the sweep note in planning/story 7.3.md),
+    // and the alternative was worse: Ocean Spark tint measures 3.55:1 here,
+    // not the 6.19:1 it manages on the darker blue-shade panel.
+    color: #fff;
+    opacity: 0.92;
+  }
+}
+
+// The whole point of the guard rail is that people actually complete this
+// step, so the input is the first thing the eye lands on rather than a label
+// stranded under a header.
+//
+// `::part(scroll)` is Ionic's own scroll container; centring there rather
+// than on a wrapper avoids fighting the shadow DOM for height.
+.team-content--centred::part(scroll) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+  font-family: var(--rockpool-body);
+
+  &__label {
+    margin: 0 0 10px;
+    font-family: var(--rockpool-heading);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--ion-color-dark);
+  }
+
+  &__input {
+    --padding-start: 16px;
+    --padding-end: 16px;
+    --padding-top: 14px;
+    --padding-bottom: 14px;
+    font-size: 17px;
+
+    // A 4-digit code is short enough that a full-width left-aligned box reads
+    // as an empty field. Centred and spaced it reads as something to fill in.
+    &--code {
+      font-family: var(--rockpool-heading);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.32em;
+      text-align: center;
+    }
+  }
+
+  &__hint {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--rockpool-grey, #535c7d);
+  }
+}
+
+// The border has to be set HERE, not inside `.form-section__input` above.
+// global.scss styles these with `ion-input.input-fill-outline.sc-ion-input-md-h`
+// (0,2,1) and sets --border-color to the SAME token as the background, so an
+// outline input renders as a pale box with no edge, the main reason this
+// screen read as unfinished. A lone class selector (0,1,0) loses to that, so
+// this mirrors Ionic's own shape to outrank it.
+//
+// #7A7DC4 measures 3.57:1 against the field and 3.78:1 against the page,
+// both past the 3:1 a form boundary needs.
+ion-input.form-section__input.input-fill-outline {
+  --border-color: var(--rockpool-input-border, #7a7dc4);
+  --border-width: 1px;
+}
