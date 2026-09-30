@@ -21,15 +21,6 @@
     <ion-spinner name="crescent" color="primary"></ion-spinner>
   </div>
 
-  <!-- The running or most recent event anywhere, above the hero and the
-       period tabs. OUTSIDE the loading and load-failure containers on
-       purpose: it comes from a different source than the hub stats, so a
-       failed stats read should not take it down with it, and it has its own
-       empty state. -->
-  <app-latest-bioblitz
-    [event]="cardEvent"
-    [stats]="cardStats"></app-latest-bioblitz>
-
   <ng-container *ngIf="!loading">
     <!-- Load failure, kept separate from the empty state below. -->
     <div *ngIf="loadFailed" class="notice">

@@ -7,10 +7,6 @@ import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
 import { MemberService } from 'src/app/services/member/member.service';
 import { orderHubs } from 'src/app/utils/hub-order';
 import { toSmallVariant } from 'src/app/utils/inat-photo';
-import { EventService } from 'src/app/services/event/event.service';
-import { EventStatsService } from 'src/app/services/event-stats/event-stats.service';
-import { AppEvent } from 'src/app/models/event-domain';
-import { EventStats, pickCardEvent } from 'src/app/models/event-stats';
 
 /** One card: a hub reduced to the selected period. */
 interface HubRow {
@@ -65,18 +61,6 @@ function readStoredView(): HubsView {
 })
 export class HubsPage implements OnInit {
   private hubStatsService = inject(HubStatsService);
-  private eventService = inject(EventService);
-  private eventStatsService = inject(EventStatsService);
-
-  /**
-   * The running event, or the most recent one, ACROSS EVERY HUB.
-   *
-   * Unfiltered on purpose: this page lists all the hubs, so the event worth
-   * surfacing is whichever is happening, wherever. The hub detail page scopes
-   * the same card to one hub.
-   */
-  public cardEvent?: AppEvent;
-  public cardStats: EventStats | null = null;
   private authService = inject(AuthService);
   private memberService = inject(MemberService);
   private toastCtrl = inject(ToastController);
@@ -118,7 +102,6 @@ export class HubsPage implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.loadHomeHub();
     await this.load();
-    await this.loadCard();
     await this.checkAdmin();
   }
 
@@ -252,32 +235,8 @@ export class HubsPage implements OnInit {
 
   async doRefresh(event: CustomEvent): Promise<void> {
     this.hubStatsService.invalidate();
-    this.eventStatsService.invalidate();
     await this.load();
-    await this.loadCard();
     (event.target as HTMLIonRefresherElement).complete();
-  }
-
-  /**
-   * Load the summary card for the running or most recent event anywhere.
-   *
-   * Silent on failure: this page's job is the hub list, and the card is a
-   * header on top of it. `getEventStats` already returns null for an event
-   * with no document, which is normal for one never fully synced or long
-   * dormant.
-   */
-  private async loadCard(): Promise<void> {
-    try {
-      const all = await this.eventService.getEvents();
-      this.cardEvent = pickCardEvent(all, new Date());
-      this.cardStats = this.cardEvent ?
-        await this.eventStatsService.getEventStats(this.cardEvent.slug) :
-        null;
-    } catch (err) {
-      console.warn('[hubs] latest event card unavailable', err);
-      this.cardEvent = undefined;
-      this.cardStats = null;
-    }
   }
 
   private async load(): Promise<void> {
