@@ -3,6 +3,10 @@ import { ActivatedRoute } from '@angular/router';
 import { StatItem } from 'src/app/components/stat-bar/stat-bar.component';
 import { HubStats, HubTotals, InatCounts, inatListUrl } from 'src/app/models/hub-stats';
 import { HubStatsService } from 'src/app/services/hub-stats/hub-stats.service';
+import { EventService } from 'src/app/services/event/event.service';
+import { EventStatsService } from 'src/app/services/event-stats/event-stats.service';
+import { AppEvent } from 'src/app/models/event-domain';
+import { EventStats, hubEvents, pickCardEvent } from 'src/app/models/event-stats';
 import { toSmallVariant } from 'src/app/utils/inat-photo';
 
 /** `'all'` or a four-digit year. */
@@ -34,6 +38,12 @@ const EMPTY_TOTALS: HubTotals = {
 export class HubPage implements OnInit {
   private route = inject(ActivatedRoute);
   private hubStatsService = inject(HubStatsService);
+  private eventService = inject(EventService);
+  private eventStatsService = inject(EventStatsService);
+
+  /** This hub's running event, or its most recent one, for the summary card. */
+  public cardEvent?: AppEvent;
+  public cardStats: EventStats | null = null;
 
   public loading = true;
   public loadFailed = false;
@@ -67,6 +77,7 @@ export class HubPage implements OnInit {
 
   async doRefresh(event: CustomEvent): Promise<void> {
     this.hubStatsService.invalidate();
+    this.eventStatsService.invalidate();
     await this.load();
     (event.target as HTMLIonRefresherElement).complete();
   }
@@ -86,6 +97,7 @@ export class HubPage implements OnInit {
       // reshuffles between visits.
       this.periods = this.derivePeriods();
       if (!this.periods.includes(this.period)) this.period = ALL_TIME;
+      await this.loadCard(hubId ?? '');
     } catch (err) {
       console.error('[hub] failed to load hub stats', err);
       this.loadFailed = true;
@@ -93,6 +105,29 @@ export class HubPage implements OnInit {
     } finally {
       this.loading = false;
       this.applyPeriod();
+    }
+  }
+
+  /**
+   * Load the summary card for this hub's running or most recent event.
+   *
+   * Failure is silent: the card summarises one event, while the page's job is
+   * the hub's totals. `getEventStats` already returns null for an event with
+   * no document, which is normal for one never fully synced or long dormant.
+   *
+   * @param hubId the hub whose events to consider
+   */
+  private async loadCard(hubId: string): Promise<void> {
+    try {
+      const all = await this.eventService.getEvents();
+      this.cardEvent = pickCardEvent(hubEvents(all, hubId), new Date());
+      this.cardStats = this.cardEvent ?
+        await this.eventStatsService.getEventStats(this.cardEvent.slug) :
+        null;
+    } catch (err) {
+      console.warn('[hub] latest event card unavailable', err);
+      this.cardEvent = undefined;
+      this.cardStats = null;
     }
   }
 

@@ -1,0 +1,52 @@
+<!--
+  One anchor wrapping the whole card, not a click handler on a div: it has to
+  be reachable by keyboard and announced as a link. Same correction the hub
+  cards needed.
+
+  Nothing inside is a link, deliberately. The hub page links each figure to
+  its iNaturalist list, but an anchor inside an anchor is invalid, and the
+  card already has somewhere better to go: the event's own results.
+-->
+<a
+  *ngIf="visible"
+  class="latest"
+  [routerLink]="resultsLink"
+  [attr.aria-label]="'See results for ' + event?.title">
+
+  <div class="latest__head">
+    <h3>{{ isLiveNow ? 'Happening now' : 'Latest BioBlitz' }}</h3>
+    <p class="latest__date">
+      <span *ngIf="isLiveNow" class="latest__live" aria-hidden="true"></span>
+      {{ isLiveNow ? 'Live' : (event?.startsAt | date: 'd MMM yyyy') }}
+    </p>
+  </div>
+
+  <p class="latest__title">{{ event?.title }}</p>
+
+  <div class="latest__body">
+    <!-- Matches the event list thumbnail: 92px, rounded, cover-cropped, on a
+         pale ground so a missing image is a tidy blank rather than a gap. -->
+    <div class="latest__photo" aria-hidden="true">
+      <img
+        *ngIf="photoUrl"
+        [src]="photoUrl"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        (error)="onPhotoError($event)" />
+    </div>
+
+    <app-stat-bar class="latest__stats" [stats]="figures"></app-stat-bar>
+  </div>
+
+  <!--
+    Not small print for its own sake. The counts are iNaturalist's and include
+    people who never opened the app; rarity points is ours and counts only
+    scored records. Those bases were 65 and 11 apart at Kilve, so the card
+    says so rather than leaving someone to work it out.
+  -->
+  <p class="latest__note">
+    Counts come straight from iNaturalist and include records from people not playing in the app.
+    Rarity points are scored records only.
+  </p>
+</a>

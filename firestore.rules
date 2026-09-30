@@ -165,6 +165,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Headline figures for the "Latest BioBlitz" card, written only by
+    // syncObservations. Readable by any signed-in user because the card sits
+    // on the landing page; never client-writable, since the counts come from
+    // iNaturalist and a client could otherwise invent them.
+    match /eventStats/{eventId} {
+      allow read: if isAuthed();
+      allow write: if false;
+    }
+
     match /observations/{observationId} {
       allow read: if isAuthed();
       allow create: if isAuthed()

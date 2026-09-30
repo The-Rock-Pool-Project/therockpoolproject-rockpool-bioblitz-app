@@ -14,6 +14,11 @@ import { AuthService } from 'src/app/services/auth/auth.service';
 import { InatCountsService } from 'src/app/services/inat-counts/inat-counts.service';
 import { StatsService } from 'src/app/services/stats/stats.service';
 import { BadgeService } from 'src/app/services/badges/badge.service';
+import { UserService } from 'src/app/services/user/user.service';
+import { EventService } from 'src/app/services/event/event.service';
+import { EventStatsService } from 'src/app/services/event-stats/event-stats.service';
+import { AppEvent } from 'src/app/models/event-domain';
+import { EventStats, participantEvents, pickCardEvent } from 'src/app/models/event-stats';
 
 /** One row of the dry run's tier spread, ready to render. */
 interface SpreadRow {
@@ -47,6 +52,13 @@ export class MePage implements OnInit {
   private toastCtrl = inject(ToastController);
   private inatCounts = inject(InatCountsService);
   private statsService = inject(StatsService);
+  private userService = inject(UserService);
+  private eventService = inject(EventService);
+  private eventStatsService = inject(EventStatsService);
+
+  /** This participant's running event, or their most recent one. */
+  public cardEvent?: AppEvent;
+  public cardStats: EventStats | null = null;
 
   // --- Admin rebuild panel ----------------------------------------------
   // A one-off backfill for history predating the feature, not a per-user
@@ -162,6 +174,7 @@ export class MePage implements OnInit {
   async doRefresh(event: CustomEvent): Promise<void> {
     this.badgeService.invalidate();
     this.inatCounts.invalidate();
+    this.eventStatsService.invalidate();
     await this.load();
     (event.target as HTMLIonRefresherElement).complete();
   }
@@ -172,6 +185,7 @@ export class MePage implements OnInit {
     try {
       this.apply(await this.badgeService.getBadgeValues());
       await this.loadHeadline();
+      await this.loadCard();
     } catch (err) {
       // A rules rejection and an offline read both land here. Saying so beats
       // rendering an all-zero screen, which would read as "you have achieved
@@ -180,6 +194,38 @@ export class MePage implements OnInit {
       this.loadFailed = true;
     } finally {
       this.loading = false;
+    }
+  }
+
+  /**
+   * Load the summary card for this participant's running or most recent event.
+   *
+   * JOINED events only. Someone who recorded on iNaturalist without joining
+   * in the app has nothing here, which is the same blind spot the team gate
+   * has, and the reason the card's counts can exceed what we scored.
+   *
+   * Silent on failure: the badges below are the page's subject.
+   */
+  private async loadCard(): Promise<void> {
+    try {
+      const email = this.userService.userData?.email;
+      if (!email) {
+        this.cardEvent = undefined;
+        this.cardStats = null;
+        return;
+      }
+      const [all, joined] = await Promise.all([
+        this.eventService.getEvents(),
+        this.eventService.getJoinedEventSlugs(email),
+      ]);
+      this.cardEvent = pickCardEvent(participantEvents(all, joined), new Date());
+      this.cardStats = this.cardEvent ?
+        await this.eventStatsService.getEventStats(this.cardEvent.slug) :
+        null;
+    } catch (err) {
+      console.warn('[me] latest event card unavailable', err);
+      this.cardEvent = undefined;
+      this.cardStats = null;
     }
   }
 

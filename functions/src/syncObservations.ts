@@ -21,6 +21,7 @@ import {
 } from "./services/inat-client";
 import { refreshHubStatsForEvent } from "./hubStats";
 import { refreshBadgesForEvent } from "./badges";
+import { fetchSpeciesCount, tallyFetched, writeEventStats } from "./eventStats";
 
 // Constants
 const EVENT_DURATION_MS = 90 * 60 * 1000;
@@ -799,6 +800,14 @@ async function processEventObservations(
   return { stored, skipped };
 }
 
+/** What one stats recalculation produced. */
+interface EventRecalcResult {
+  /** Every stored observation for the event, for the badge rollup. */
+  observations: FirebaseFirestore.DocumentData[];
+  /** Rarity points: the sum of every participant's research-grade total. */
+  score: number;
+}
+
 /**
  * Recalculates and updates stats for a specific event after observation sync.
  * @param {FirebaseFirestore.Firestore} db - Firestore database instance
@@ -808,7 +817,7 @@ async function processEventObservations(
 async function recalculateStatsForEvent(
   db: FirebaseFirestore.Firestore,
   eventId: string
-): Promise<FirebaseFirestore.DocumentData[]> {
+): Promise<EventRecalcResult> {
   console.log(`[syncObservations] Recalculating stats for event ${eventId}`);
 
   // Fetch all observations for this event
@@ -1057,8 +1066,16 @@ async function recalculateStatsForEvent(
 
   console.log(`[syncObservations] Stats recalculated for event ${eventId}`);
 
-  // Handed to refreshBadgesForEvent so it does not re-read the same set.
-  return allObsSnap.docs.map((d) => d.data());
+  // `score` is the same fold the hub rollup uses: the sum of every
+  // participant's research-grade total. Returned rather than re-derived by
+  // the caller, which would mean reading `userStats` again for numbers that
+  // were in hand here.
+  const score = Object.values(userAgg)
+    .reduce((sum, stats) => sum + (stats.actualScore ?? 0), 0);
+
+  // Observations are handed to refreshBadgesForEvent so it does not re-read
+  // the same set.
+  return { observations: allObsSnap.docs.map((d) => d.data()), score };
 }
 
 /**
@@ -1151,7 +1168,35 @@ async function syncSingleEvent(
   // than letting it re-query. The scheduler runs every minute, so on a live
   // event with thousands of records that second identical read was thousands
   // of wasted reads per minute for as long as the event stayed live.
-  const eventObservations = await recalculateStatsForEvent(db, slug);
+  const recalc = await recalculateStatsForEvent(db, slug);
+  const eventObservations = recalc.observations;
+
+  // Headline figures for the "Latest BioBlitz" card.
+  //
+  // FULL RECONCILE ONLY. `observations` is the complete set for the project
+  // and window on this branch, and only on this branch: an incremental sync
+  // holds just the rows above the cursor, so tallying that would report a
+  // handful of records for an event with hundreds. A full reconcile runs at
+  // least every 10 minutes while an event is live or recent, which is fresh
+  // enough for a summary card.
+  //
+  // Writing the whole doc together, rather than updating `score` on every
+  // incremental tick, keeps every field on the card computed from the same
+  // moment. A card whose points moved while its record count stood still
+  // would look broken.
+  if (needsFull) {
+    const tally = tallyFetched(observations);
+    const species = await fetchSpeciesCount(projectId, startTime, endTime);
+    await writeEventStats(db, slug, {
+      records: tally.records,
+      people: tally.people,
+      // Passed through as null when iNaturalist could not be asked. Storing 0
+      // would claim the event found nothing, which is a different statement
+      // and a wrong one; the card drops the figure instead.
+      species,
+      score: recalc.score,
+    });
+  }
 
   // Roll the fresh per-event stats up into this event's hub so the hubs tab
   // stays live during an event. Scoped to one hub, and a no-op for events

@@ -51,6 +51,13 @@
           audience="owner"></app-verify-strip>
       </div>
 
+      <!-- This participant's running or most recent event. Below their own
+           at-a-glance figures and above the badges, because it is one event
+           within the totals above rather than a summary of them. -->
+      <app-latest-bioblitz
+        [event]="cardEvent"
+        [stats]="cardStats"></app-latest-bioblitz>
+
       <div class="section-head">
         <h3>Your badges</h3>
         <!-- The only scoreboard for this grid. The page used to open with a

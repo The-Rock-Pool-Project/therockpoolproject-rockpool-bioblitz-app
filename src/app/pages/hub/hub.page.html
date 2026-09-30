@@ -80,6 +80,13 @@
           [period]="period === 'all' ? undefined : period"></app-verify-strip>
       </section>
 
+      <!-- This hub's running or most recent event. Below the hub's own
+           totals, because those are the page's subject and this is one
+           event within it. -->
+      <app-latest-bioblitz
+        [event]="cardEvent"
+        [stats]="cardStats"></app-latest-bioblitz>
+
       <!-- Species cards from the design handoff ("Tidal Blue, Horizontal —
            variant B"), two up: the handoff's row does not fit two to a
            390px screen, so the composition is stacked inside each card and

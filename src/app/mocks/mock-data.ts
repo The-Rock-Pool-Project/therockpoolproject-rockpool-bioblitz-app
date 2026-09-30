@@ -21,6 +21,10 @@ export const MOCK_EVENT: AppEvent = {
   slug: 'mock-bioblitz-lyme-regis',
   title: 'Lyme Regis Rockpool BioBlitz',
   location: 'Lyme Regis',
+  // Set so the summary card renders its photo and appears on a hub page in
+  // dev. `hub` is the hubs/ doc id, matching the first mock hub seed.
+  hub: 'castle-beach',
+  headerImageUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/21918473/medium.jpeg',
   inatProjectId: '220230',
   // PLAIN TEXT WITH A BARE URL, which is what iNaturalist actually returns.
   // Checked against 61 live child projects of the umbrella on 2026-09-30:

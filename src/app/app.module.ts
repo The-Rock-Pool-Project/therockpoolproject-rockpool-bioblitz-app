@@ -6,6 +6,7 @@ import { ServiceWorkerModule } from '@angular/service-worker';
 import * as Sentry from '@sentry/angular';
 
 import { AppComponent } from './app.component';
+import { EventStatsService } from './services/event-stats/event-stats.service';
 import { AppRoutingModule } from './app-routing.module';
 import { environment } from 'src/environments/environment';
 import { PwaInstallBannerModule } from './components/pwa-install-banner/pwa-install-banner.module';
@@ -41,6 +42,7 @@ import {
   MockInatAuthService,
   MockStatsService,
   MockHubStatsService,
+  MockEventStatsService,
   MockBadgeService,
   MockMemberService,
   MockInatCountsService,
@@ -72,6 +74,7 @@ const mockProviders = environment.isFake
       { provide: UserService, useClass: MockUserService },
       { provide: EventService, useClass: MockEventService },
       { provide: TeamService, useClass: MockTeamService },
+      { provide: EventStatsService, useClass: MockEventStatsService },
       { provide: InatDataService, useClass: MockInatDataService },
       { provide: InatAuthService, useClass: MockInatAuthService },
       { provide: StatsService, useClass: MockStatsService },
