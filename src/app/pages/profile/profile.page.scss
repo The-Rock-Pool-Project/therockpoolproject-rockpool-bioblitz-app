@@ -7,3 +7,13 @@
         z-index: 2;
     }
 }
+
+// Quiet, but not hidden. --rockpool-grey is 6.57:1 on white, so it stays
+// readable for someone squinting at it to read a build id aloud.
+.build-label {
+  margin: 10px 0 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--rockpool-grey, #535c7d);
+  user-select: text;
+}

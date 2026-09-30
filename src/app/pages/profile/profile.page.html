@@ -34,4 +34,7 @@
 </ion-content>
 <ion-footer class="ion-padding">
   <ion-button color="tertiary" shape="round" expand="block" (click)="removeAccount()">Remove account</ion-button>
+  <!-- Selectable on purpose: the point is that somebody can read or copy it
+       when reporting a problem. -->
+  <p class="build-label">{{ buildLabel }}</p>
 </ion-footer>

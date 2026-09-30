@@ -4,6 +4,8 @@ import { UserService } from 'src/app/services/user/user.service';
 import { AlertController, LoadingController } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { UserData } from 'src/app/models/user';
+import { appVersion } from 'src/environments/version';
+import { buildLabel } from 'src/app/utils/build-label';
 
 @Component({
     selector: 'app-profile',
@@ -12,6 +14,15 @@ import { UserData } from 'src/app/models/user';
     standalone: false
 })
 export class ProfilePage implements OnInit {
+  /**
+   * Which build this browser is running, e.g. `v0.0.1 (171c528)`.
+   *
+   * Shown to everyone, not just admins: the service worker serves a cached
+   * bundle until it updates, so the people hardest to diagnose are ordinary
+   * users sitting on an old build without knowing it.
+   */
+  public readonly buildLabel = buildLabel(appVersion.release, appVersion.version);
+
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private alertCtrl = inject(AlertController);
