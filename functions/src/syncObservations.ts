@@ -649,6 +649,14 @@ async function processEventObservations(
   for (const obs of iNatObservations) {
     const id = String(obs.id);
     const userId = obs.user?.login ?? "unknown";
+    // The STABLE iNat id, stored alongside the login but not yet used as a
+    // key. Ben's badge doc (2026-10-05) is right that identity should hang
+    // off this rather than the username, because a user can rename on iNat
+    // and silently detach from their own history. Re-keying reaches auth,
+    // teams and every document id, so the client's call on 2026-10-06 was to
+    // capture the value now and migrate separately. Recording it is what
+    // makes a rename detectable at all.
+    const inatUserId: number | null = typeof obs.user?.id === "number" ? obs.user.id : null;
     // iNat users can set a real-name `name` separately from their `login`.
     // Many don't — we fall back to the login on display, but persist the
     // name when present so the league table + observation cards can show
@@ -697,6 +705,7 @@ async function processEventObservations(
     const updates = {
       eventId: slug,
       userId,
+      inatUserId,
       userName,
       taxonId,
       taxonAncestry,
@@ -740,6 +749,9 @@ async function processEventObservations(
         (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry ||
         (existingData.communityTaxonRank ?? null) !== communityTaxonRank ||
         (existingData.userName ?? null) !== userName ||
+        // Backfills `inatUserId` onto observations stored before it existed,
+        // the first time their event re-syncs.
+        (existingData.inatUserId ?? null) !== inatUserId ||
         existingData.imageUrl !== updates.imageUrl;
 
       if (hasChanged) {

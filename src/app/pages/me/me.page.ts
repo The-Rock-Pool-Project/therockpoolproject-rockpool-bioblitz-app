@@ -307,8 +307,15 @@ export class MePage implements OnInit {
     if (this.summary.goldCount === this.summary.badgeCount) {
       return 'Every badge at gold. There is nothing left to collect — for now.';
     }
+    // The middle sentence earns its place: four of the six badges count
+    // research-grade records only, and research grade can be LOST when an
+    // identification is disputed. So a figure under a badge can fall
+    // overnight, which reads as a bug unless the screen has said it can
+    // happen. The tier itself never goes backwards, hence the last sentence.
     return 'Badges count everything you have recorded with the project, not just ' +
-      'one event. Once earned, a tier is yours for good.';
+      'one event. Most count records verified by the iNaturalist community, so ' +
+      'totals can shift as identifications are agreed. Once earned, a tier is ' +
+      'yours for good.';
   }
 
   trackByKey(_index: number, badge: BadgeProgress): string {

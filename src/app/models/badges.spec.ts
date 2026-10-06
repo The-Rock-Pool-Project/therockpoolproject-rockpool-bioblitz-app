@@ -1,0 +1,212 @@
+import {
+  BADGES,
+  deriveBadges,
+  pruneToLeaves,
+  summariseBadges,
+  valuesFromBadgeState,
+} from './badges';
+
+/**
+ * Badge display arithmetic.
+ *
+ * The thresholds here are the client's, from "BRPC Badge levels" (Ben Holt,
+ * 2026-10-05). They are duplicated in `functions/src/badges.ts`, which does
+ * the awarding, so the first test pins the two together: if someone changes
+ * one ladder and not the other, a participant sees a tier the server has not
+ * granted, or holds one the screen will not show.
+ */
+
+/** Everything at zero, overridden per test. */
+const none = { points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 };
+const badge = (values: Partial<typeof none>, key: string) =>
+  deriveBadges({ ...none, ...values }).find((b) => b.key === key)!;
+
+describe('BADGES', () => {
+  it('carries the thresholds published in the client doc', () => {
+    // Change these only against a new doc from the client, never to make a
+    // badge feel better. Two of them are deliberately above what anyone has
+    // achieved: Crab Hunter gold is 20 against a project best of 11, and
+    // Naturalist gold is 250 against just over 200.
+    const tiers = (key: string) => [...BADGES.find((b) => b.key === key)!.thresholds];
+    expect(tiers('points')).toEqual([100, 1000, 10000]);
+    expect(tiers('species')).toEqual([25, 100, 250]);
+    expect(tiers('events')).toEqual([2, 5, 10]);
+    expect(tiers('hubs')).toEqual([2, 3, 5]);
+    expect(tiers('crabs')).toEqual([5, 10, 20]);
+    expect(tiers('rare')).toEqual([1, 5, 10]);
+  });
+
+  it('describes Rock Pooler in points, not records', () => {
+    // It counted records until 2026-10-06. Copy left behind would tell a
+    // participant to "Make 100 records" for a badge measuring rarity points.
+    const rp = BADGES.find((b) => b.key === 'points')!;
+    expect(rp.name).toBe('Rock Pooler');
+    expect(rp.unit).toBe('points');
+    expect(rp.verb).toBe('Earn');
+  });
+});
+
+describe('deriveBadges', () => {
+  it('is unearned below bronze', () => {
+    const b = badge({ points: 99 }, 'points');
+    expect(b.tier).toBe(0);
+    expect(b.tierText).toBe('');
+    expect(b.nextTier).toBe('Bronze');
+    expect(b.remaining).toBe(1);
+  });
+
+  it('awards ON the threshold, not past it', () => {
+    expect(badge({ points: 100 }, 'points').tier).toBe(1);
+    expect(badge({ points: 1000 }, 'points').tier).toBe(2);
+    expect(badge({ points: 10000 }, 'points').tier).toBe(3);
+  });
+
+  it('names the tier HELD, not the one being worked toward', () => {
+    // A grid full of "Bronze next" reads as a list of failures, which is the
+    // opposite of what the screen is for.
+    const b = badge({ species: 142 }, 'species');
+    expect(b.tierText).toBe('Silver');
+    expect(b.nextTier).toBe('Gold');
+  });
+
+  it('groups thousands so 10,000 is readable', () => {
+    expect(badge({ points: 1240 }, 'points').progressText)
+      .toBe('1,240 of 10,000 points');
+  });
+
+  it('drops the "of" at gold and still groups', () => {
+    const b = badge({ points: 12500 }, 'points');
+    expect(b.gold).toBe(true);
+    expect(b.progressText).toBe('12,500 points');
+    expect(b.next).toBeUndefined();
+    expect(b.remaining).toBe(0);
+    expect(b.prog).toBe(1);
+  });
+
+  it('leaves small numbers ungrouped', () => {
+    expect(badge({ species: 12 }, 'species').progressText).toBe('12 of 25 species');
+  });
+
+  it('measures progress against the NEXT threshold, not gold', () => {
+    // 50 points is halfway to bronze (100), not 0.5% of the way to gold.
+    expect(badge({ points: 50 }, 'points').prog).toBe(0.5);
+  });
+
+  it('treats a missing value as zero rather than NaN', () => {
+    const b = deriveBadges({}).find((x) => x.key === 'points')!;
+    expect(b.value).toBe(0);
+    expect(b.prog).toBe(0);
+    expect(b.progressText).toBe('0 of 100 points');
+  });
+
+  it('returns one entry per badge, in definition order', () => {
+    expect(deriveBadges(none).map((b) => b.key)).toEqual(BADGES.map((b) => b.key));
+  });
+});
+
+describe('pruneToLeaves', () => {
+  it('drops an ancestor when a descendant was also recorded', () => {
+    expect(pruneToLeaves({
+      '52523': '48460/47120/121639/52522',
+      '52522': '48460/47120/121639',
+    })).toBe(1);
+  });
+
+  it('keeps siblings, which share an ancestor but not a line', () => {
+    expect(pruneToLeaves({ '52523': '48460/121639', '120553': '48460/121639' })).toBe(2);
+  });
+
+  it('does NOT let a taxon prune itself', () => {
+    // If iNat ever included a taxon in its own ancestry, every species count
+    // would read zero. That looks like an empty database, not a bug.
+    expect(pruneToLeaves({
+      '52523': '48460/121639/52523',
+      '120553': '48460/121639/120553',
+    })).toBe(2);
+  });
+
+  it('handles none, one, and a missing ancestry', () => {
+    expect(pruneToLeaves({})).toBe(0);
+    expect(pruneToLeaves({ '52523': '48460/121639' })).toBe(1);
+    expect(pruneToLeaves({ '52523': '', '120553': '' })).toBe(2);
+  });
+});
+
+describe('valuesFromBadgeState', () => {
+  it('sums POINTS, not record counts', () => {
+    const v = valuesFromBadgeState({
+      recordsByEvent: { a: 12, b: 3 },
+      pointsByEvent: { a: 340, b: 85 },
+    });
+    expect(v.points).toBe(425);
+  });
+
+  it('counts events from records, which are ALL grades', () => {
+    // An event where nothing was verified scores zero points and must still
+    // count as an event attended. Reading events off pointsByEvent would
+    // quietly stop Regular working for unverified participants.
+    const v = valuesFromBadgeState({
+      recordsByEvent: { a: 12, b: 7 },
+      pointsByEvent: { a: 340, b: 0 },
+    });
+    expect(v.events).toBe(2);
+  });
+
+  it('does not count an event with no records', () => {
+    expect(valuesFromBadgeState({ recordsByEvent: { a: 5, b: 0 } }).events).toBe(1);
+  });
+
+  it('leaf-prunes the species count', () => {
+    const v = valuesFromBadgeState({
+      speciesTaxa: { '52523': '48460/121639', '121639': '48460' },
+    });
+    expect(v.species).toBe(1);
+  });
+
+  it('falls back to the legacy list until a rebuild runs', () => {
+    expect(valuesFromBadgeState({ species: [1, 2, 3] }).species).toBe(3);
+  });
+
+  it('does not collapse the count mid-migration when both shapes exist', () => {
+    // Between the deploy and a rebuild, speciesTaxa holds only the events
+    // synced since. Taking it over the complete legacy list would drop an
+    // established participant's figure while their tier stayed on screen.
+    expect(valuesFromBadgeState({
+      species: [1, 2, 3, 4, 5],
+      speciesTaxa: { '52523': '48460/121639', '121639': '48460' },
+    }).species).toBe(5);
+  });
+
+  it('reads all zeroes from an empty document rather than throwing', () => {
+    expect(valuesFromBadgeState({})).toEqual({
+      points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
+    });
+  });
+});
+
+describe('summariseBadges', () => {
+  it('counts a brand-new participant as new', () => {
+    const s = summariseBadges(deriveBadges(none));
+    expect(s.isNewParticipant).toBe(true);
+    expect(s.tiersEarned).toBe(0);
+    expect(s.badgesStarted).toBe(0);
+    expect(s.totalTiers).toBe(18);
+  });
+
+  it('sums tiers across badges', () => {
+    // The mock fixture: two golds, two silvers, one bronze, one unearned.
+    const s = summariseBadges(deriveBadges({
+      points: 1240, species: 142, events: 12, hubs: 5, crabs: 3, rare: 2,
+    }));
+    expect(s.tiersEarned).toBe(3 + 3 + 2 + 2 + 0 + 1);
+    expect(s.goldCount).toBe(2);
+    expect(s.badgesStarted).toBe(5);
+    expect(s.isNewParticipant).toBe(false);
+  });
+
+  it('is not "new" once a single bronze is held', () => {
+    const s = summariseBadges(deriveBadges({ ...none, rare: 1 }));
+    expect(s.isNewParticipant).toBe(false);
+    expect(s.tiersEarned).toBe(1);
+  });
+});

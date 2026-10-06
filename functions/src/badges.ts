@@ -8,11 +8,22 @@ import rarityDataset from "./assets/rarity_scores.json";
 /**
  * Achievement badges — the award engine.
  *
- * Spec: planning/story 8.1.md. Thresholds are calibrated against the live
- * project by scripts/calibrate-badges.mjs, NOT chosen by feel; the client's
- * first proposal for crabs (5/8/12) had a silver and gold nobody could ever
- * reach. They are duplicated in src/app/models/badges.ts for display; change
+ * Spec: "BRPC Badge levels", Ben Holt, 2026-10-05 (rpubs.com/hamletben/
+ * brpcbadges), which supersedes the thresholds in planning/story 8.1.md.
+ * Thresholds are duplicated in src/app/models/badges.ts for display; change
  * one, change both.
+ *
+ * THE THRESHOLDS ARE DELIBERATELY ASPIRATIONAL. They were derived from the
+ * FULL Big Rock Pool Challenge dataset on iNaturalist, while this app only
+ * stores observations by people who joined an app team (syncObservations
+ * drops the rest). Client decision, 2026-10-06: ship Ben's numbers as
+ * published, because the intent is to bring every participant into the app.
+ * So do not "fix" a badge that looks unreachable — Crab Hunter gold at 20
+ * species is above the 11 any one person has ever recorded, and that is
+ * known and accepted.
+ *
+ * scripts/calibrate-badges.mjs still measures the ladder against live data.
+ * It will now report Crab Hunter gold as UNREACHABLE. That is expected.
  */
 
 const STATE_COLLECTION = "userBadgeState";
@@ -21,22 +32,44 @@ const AWARDS_COLLECTION = "userBadges";
 /** iNat infraorder Brachyura — true crabs. Verified against /v1/taxa. */
 const BRACHYURA = 121639;
 
+/** iNat infraorder Anomura — hermit crabs, squat lobsters, porcelain crabs. */
+const ANOMURA = 123825;
+
 /**
- * Rarity points at or above which a species counts as a "rare find".
+ * The clades Crab Hunter counts.
  *
- * 60, not 90. The dataset spans all of iNat and 20.6% of its taxa score the
- * maximum, but the marine species recorded here are common — measured across
- * a spread of observers, the species actually recorded score a median of 14.
- * At 90 the median participant has zero rare finds and gold is unreachable.
+ * Anomura was missing until 2026-10-06 and it is not a rounding error: nine
+ * of the 27 species in Ben's list are Anomura (Clibanarius, Diogenes, both
+ * Galathea, both Pagurus, Pisidia, Porcellana). Counting Brachyura alone
+ * capped the project ceiling at 21 species rather than 27.
  */
-const RARE_AT = 60;
+const CRAB_CLADES = [BRACHYURA, ANOMURA] as const;
+
+/**
+ * Rarity points at or above which a taxon counts as a "rare find".
+ *
+ * 50, per Ben's doc. It was 60, calibrated locally on the species actually
+ * recorded here (median 14, p75 25, p90 36), and the client chose the
+ * published figure on 2026-10-06 so our numbers and his analysis cannot
+ * drift. Dataset-wide this admits 22,513 of 37,810 taxa rather than 19,597.
+ */
+const RARE_AT = 50;
 
 /**
  * Score assigned to a taxon the dataset does not know.
  *
- * Read from the dataset rather than hardcoded. It is 200 — ABOVE the real
- * 1-100 range — so an unidentifiable record would outrank every genuine find
+ * Read from the dataset rather than hardcoded. It is 200, ABOVE the real
+ * 1-100 range, so an unidentifiable record would outrank every genuine find
  * and top the Rare Find badge. Records scored this way are excluded.
+ *
+ * BEN'S DOC SAYS THE OPPOSITE: it treats the 200 fallback as a real score, so
+ * any taxon missing from the list would qualify as rare. Client decision,
+ * 2026-10-06: "only include verified scores here, that way if it is unknown
+ * it won't be verified". The Research Grade filter does most of that work,
+ * but not all of it — the rarity list is 37,810 curated taxa, not the whole
+ * of iNaturalist, so a gull or a cliff plant photographed at an event can be
+ * Research Grade and still miss the list. Hence BOTH guards, not just the
+ * grade one.
  */
 const FALLBACK_SCORE: number = (rarityDataset as { fallbackUnknown: number }).fallbackUnknown;
 
@@ -52,7 +85,8 @@ interface BadgeDefinition {
 
 /** The six measurements every badge is derived from. */
 interface BadgeValues {
-  records: number;
+  /** Rock Pooler. Rarity points summed, NOT a count of records. */
+  points: number;
   species: number;
   events: number;
   hubs: number;
@@ -60,13 +94,24 @@ interface BadgeValues {
   rare: number;
 }
 
+/**
+ * The ladders.
+ *
+ * `id` is a PERSISTED KEY: it names the field in `userBadges/{uid}` and the
+ * badge in src/app/models/badges.ts. Renaming one orphans awards already
+ * written under the old name, and awards are never revoked, so the orphan is
+ * invisible rather than corrected. `records` became `points` on 2026-10-06
+ * when the metric changed from a count to a sum; that rename is safe only
+ * because badges have never been deployed to production (prod is eedb80f,
+ * which predates them). Staging state is rebuilt by rebuildUserBadges.
+ */
 const BADGES: BadgeDefinition[] = [
-  { id: "records", metric: "records", tiers: [10, 50, 200] },
-  { id: "species", metric: "species", tiers: [20, 60, 150] },
-  { id: "events", metric: "events", tiers: [3, 8, 20] },
-  { id: "hubs", metric: "hubs", tiers: [2, 4, 6] },
-  { id: "crabs", metric: "crabs", tiers: [3, 5, 7] },
-  { id: "rare", metric: "rare", tiers: [1, 3, 6] },
+  { id: "points", metric: "points", tiers: [100, 1000, 10000] },
+  { id: "species", metric: "species", tiers: [25, 100, 250] },
+  { id: "events", metric: "events", tiers: [2, 5, 10] },
+  { id: "hubs", metric: "hubs", tiers: [2, 3, 5] },
+  { id: "crabs", metric: "crabs", tiers: [5, 10, 20] },
+  { id: "rare", metric: "rare", tiers: [1, 5, 10] },
 ];
 
 /**
@@ -82,11 +127,77 @@ const BADGES: BadgeDefinition[] = [
  * event count for free, as the number of keys.
  */
 interface BadgeState {
+  /** ALL records per event, whatever their grade. Feeds Regular. */
   recordsByEvent?: Record<string, number>;
-  species?: number[];
+  /**
+   * Research Grade rarity points per event. Feeds Rock Pooler.
+   *
+   * SEPARATE FROM recordsByEvent ON PURPOSE. The two metrics diverged when
+   * Rock Pooler became a points sum: an event where somebody recorded plenty
+   * but nothing reached Research Grade scores zero points, and if the two
+   * shared one map that event would silently stop counting toward Regular,
+   * which is explicitly all-grades.
+   */
+  pointsByEvent?: Record<string, number>;
+  /**
+   * Research Grade taxa, id -> iNat ancestry. Feeds Naturalist.
+   *
+   * The ancestry is carried because Naturalist is leaf-pruned and pruning
+   * cannot be done incrementally: whether a taxon is a leaf depends on every
+   * other taxon the participant has recorded, including ones found at other
+   * events months earlier.
+   */
+  speciesTaxa?: Record<string, string>;
   crabSpecies?: number[];
   rareSpecies?: number[];
   hubs?: string[];
+  /** Pre-2026-10-06 shape: bare taxon ids, no ancestry. Read-only. */
+  species?: number[];
+}
+
+/**
+ * Whether an observation reached Research Grade.
+ *
+ * `actualScore` is set to the rarity score when iNat reports
+ * `quality_grade === "research"` and null otherwise (syncObservations), so
+ * its presence IS the grade. Observations written before that field existed
+ * read as not-graded and are backfilled the next time the event syncs.
+ *
+ * @param {FirebaseFirestore.DocumentData} obs a stored observation
+ * @return {boolean} true when the record is Research Grade
+ */
+export function isResearchGrade(obs: FirebaseFirestore.DocumentData): boolean {
+  return typeof obs.actualScore === "number";
+}
+
+/**
+ * Count the taxa that are leaves of the recorded set.
+ *
+ * Ben's rule: "where both an ancestor and one of its descendants have been
+ * recorded, the ancestor is removed from the count". Recording Carcinus and
+ * Carcinus maenas is one taxon, not two.
+ *
+ * iNat's `ancestry` field lists a taxon's ancestors and does NOT include the
+ * taxon itself. The `part !== id` guard exists in case that ever changes: if
+ * a taxon appeared in its own ancestry it would prune itself and Naturalist
+ * would read zero for everybody, which is the kind of failure that looks
+ * like an empty database rather than a bug.
+ *
+ * @param {Record<string, string>} taxa taxon id -> slash-separated ancestry
+ * @return {number} how many of those taxa no recorded descendant supersedes
+ */
+export function pruneToLeaves(taxa: Record<string, string>): number {
+  const ids = Object.keys(taxa);
+  if (ids.length < 2) return ids.length;
+
+  const ancestors = new Set<string>();
+  for (const [id, ancestry] of Object.entries(taxa)) {
+    if (!ancestry) continue;
+    for (const part of ancestry.split("/")) {
+      if (part && part !== id) ancestors.add(part);
+    }
+  }
+  return ids.filter((id) => !ancestors.has(id)).length;
 }
 
 /**
@@ -112,14 +223,35 @@ export function isInClade(ancestry: string | null | undefined, cladeId: number):
  * @return {BadgeValues} the measurements
  */
 export function valuesFromState(state: BadgeState): BadgeValues {
-  const byEvent = state.recordsByEvent ?? {};
-  const counts = Object.values(byEvent);
+  const counts = Object.values(state.recordsByEvent ?? {});
+  const points = Object.values(state.pointsByEvent ?? {});
+
+  // THE MIGRATION WINDOW, and why this is a max rather than a preference.
+  //
+  // Pre-2026-10-06 state has `species` (bare ids) and no `speciesTaxa`.
+  // refreshBadgesForEvent merges in only the event it just synced, so between
+  // the deploy and a full rebuild a participant has BOTH: a complete legacy
+  // list and a speciesTaxa holding one event's worth. Preferring the new
+  // field there would collapse "142 of 250 species" to "6 of 25" while the
+  // Silver pill stayed attached, because tiers are never revoked. That reads
+  // as a broken screen.
+  //
+  // rebuildAllUserBadges writes with a replacing set, so it drops `species`
+  // and this max stops applying the moment a rebuild has run. Until then the
+  // figure can only be too HIGH by the amount pruning would remove, which is
+  // the harmless direction.
+  const species = Math.max(
+    state.speciesTaxa ? pruneToLeaves(state.speciesTaxa) : 0,
+    state.species?.length ?? 0,
+  );
+
   return {
-    records: counts.reduce((n, v) => n + (v ?? 0), 0),
+    points: points.reduce((n, v) => n + (v ?? 0), 0),
     // An event counts once the participant has recorded at it — which is what
-    // having a non-zero entry here means.
+    // having a non-zero entry here means. Read from recordsByEvent, never
+    // pointsByEvent: attendance is all-grades.
     events: counts.filter((v) => v > 0).length,
-    species: state.species?.length ?? 0,
+    species,
     crabs: state.crabSpecies?.length ?? 0,
     rare: state.rareSpecies?.length ?? 0,
     hubs: state.hubs?.length ?? 0,
@@ -166,8 +298,12 @@ export function awardsToWrite(
 
 /** What one event contributes to one participant. */
 interface EventContribution {
+  /** All records, any grade. */
   records: number;
-  species: Set<number>;
+  /** Research Grade rarity points. */
+  points: number;
+  /** Research Grade taxa, id -> ancestry. */
+  speciesTaxa: Map<number, string>;
   crabSpecies: Set<number>;
   rareSpecies: Set<number>;
 }
@@ -175,8 +311,13 @@ interface EventContribution {
 /**
  * Fold an event's observations into per-participant contributions.
  *
- * Exported for testing: this is where the clade and rarity rules are applied,
- * and they are the two easiest things to get quietly wrong.
+ * Exported for testing: this is where the grade, clade, rank and rarity rules
+ * are applied, and every one of them produces a plausible wrong number rather
+ * than an error when it goes astray.
+ *
+ * Four of the six badges count Research Grade only (Ben's doc); Regular and
+ * Wanderer count everything, because attendance is attendance whether or not
+ * the community has agreed on the identification yet.
  *
  * @param {FirebaseFirestore.DocumentData[]} observations the event's records
  * @return {Map<string, EventContribution>} contribution by user id
@@ -192,17 +333,28 @@ export function foldObservations(
 
     let c = byUser.get(userId);
     if (!c) {
-      c = { records: 0, species: new Set(), crabSpecies: new Set(), rareSpecies: new Set() };
+      c = {
+        records: 0, points: 0, speciesTaxa: new Map(),
+        crabSpecies: new Set(), rareSpecies: new Set(),
+      };
       byUser.set(userId, c);
     }
 
+    // Counted first and unconditionally: Regular is an all-grades badge.
     c.records++;
+
+    if (!isResearchGrade(obs)) continue;
+    c.points += obs.actualScore as number;
 
     const taxonId = obs.taxonId as number | null;
     if (typeof taxonId !== "number") continue;
-    c.species.add(taxonId);
+    const ancestry = (obs.taxonAncestry as string) ?? "";
+    c.speciesTaxa.set(taxonId, ancestry);
 
-    if (isInClade(obs.taxonAncestry as string, BRACHYURA)) {
+    // Crabs are species-level only, per Ben's doc, so a record left at genus
+    // ("a Carcinus") does not count toward a species tally.
+    if (obs.taxonRank === "species" &&
+        CRAB_CLADES.some((clade) => isInClade(ancestry, clade))) {
       c.crabSpecies.add(taxonId);
     }
 
@@ -260,9 +412,17 @@ export async function refreshBadgesForEvent(
         // Dot path so only THIS event's entry is replaced, leaving every other
         // event's contribution untouched.
         [`recordsByEvent.${eventSlug}`]: c.records,
+        [`pointsByEvent.${eventSlug}`]: c.points,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       };
-      if (c.species.size) state["species"] = union(...c.species);
+      // A nested map rather than a dot path: taxon ids are numeric and would
+      // need escaping in a field path. `set` with merge deep-merges maps, so
+      // this adds keys without dropping taxa found at other events.
+      if (c.speciesTaxa.size) {
+        state["speciesTaxa"] = Object.fromEntries(
+          [...c.speciesTaxa].map(([id, ancestry]) => [String(id), ancestry]),
+        );
+      }
       if (c.crabSpecies.size) state["crabSpecies"] = union(...c.crabSpecies);
       if (c.rareSpecies.size) state["rareSpecies"] = union(...c.rareSpecies);
       if (hubId) state["hubs"] = union(hubId);
@@ -359,7 +519,8 @@ export async function rebuildAllUserBadges(
   // Group by user, then by event, so recordsByEvent comes out right.
   const byUser = new Map<string, {
     recordsByEvent: Record<string, number>;
-    species: Set<number>;
+    pointsByEvent: Record<string, number>;
+    speciesTaxa: Record<string, string>;
     crabSpecies: Set<number>;
     rareSpecies: Set<number>;
     hubs: Set<string>;
@@ -374,20 +535,32 @@ export async function rebuildAllUserBadges(
     let u = byUser.get(userId);
     if (!u) {
       u = {
-        recordsByEvent: {}, species: new Set(), crabSpecies: new Set(),
-        rareSpecies: new Set(), hubs: new Set(),
+        recordsByEvent: {}, pointsByEvent: {}, speciesTaxa: {},
+        crabSpecies: new Set(), rareSpecies: new Set(), hubs: new Set(),
       };
       byUser.set(userId, u);
     }
 
+    // All-grades, both of them: Regular and Wanderer.
     u.recordsByEvent[eventId] = (u.recordsByEvent[eventId] ?? 0) + 1;
     const hub = hubByEvent.get(eventId);
     if (hub) u.hubs.add(hub);
 
+    // Everything below is Research Grade only. Kept in step with
+    // foldObservations by hand; the two walk the same rules over different
+    // shapes, and a test pins them to the same answer.
+    if (!isResearchGrade(obs)) return;
+    u.pointsByEvent[eventId] = (u.pointsByEvent[eventId] ?? 0) + (obs.actualScore as number);
+
     const taxonId = obs.taxonId as number | null;
     if (typeof taxonId !== "number") return;
-    u.species.add(taxonId);
-    if (isInClade(obs.taxonAncestry as string, BRACHYURA)) u.crabSpecies.add(taxonId);
+    const ancestry = (obs.taxonAncestry as string) ?? "";
+    u.speciesTaxa[String(taxonId)] = ancestry;
+
+    if (obs.taxonRank === "species" &&
+        CRAB_CLADES.some((clade) => isInClade(ancestry, clade))) {
+      u.crabSpecies.add(taxonId);
+    }
     const score = obs.score as number | undefined;
     if (typeof score === "number" && score >= RARE_AT && score !== FALLBACK_SCORE) {
       u.rareSpecies.add(taxonId);
@@ -400,7 +573,8 @@ export async function rebuildAllUserBadges(
   for (const [userId, u] of byUser) {
     valuesByUser.set(userId, valuesFromState({
       recordsByEvent: u.recordsByEvent,
-      species: [...u.species],
+      pointsByEvent: u.pointsByEvent,
+      speciesTaxa: u.speciesTaxa,
       crabSpecies: [...u.crabSpecies],
       rareSpecies: [...u.rareSpecies],
       hubs: [...u.hubs],
@@ -420,7 +594,7 @@ export async function rebuildAllUserBadges(
   }
 
   const sample = [...valuesByUser.entries()]
-    .sort((a, b) => b[1].records - a[1].records)
+    .sort((a, b) => b[1].points - a[1].points)
     .slice(0, 10)
     .map(([userId, v]) => ({ userId, ...v }));
 
@@ -447,10 +621,15 @@ export async function rebuildAllUserBadges(
       if (!u) continue;
       batch.set(db.collection(STATE_COLLECTION).doc(userId), {
         recordsByEvent: u.recordsByEvent,
-        species: [...u.species],
+        pointsByEvent: u.pointsByEvent,
+        speciesTaxa: u.speciesTaxa,
         crabSpecies: [...u.crabSpecies],
         rareSpecies: [...u.rareSpecies],
         hubs: [...u.hubs],
+        // No `species` key: this `set` has no merge, so it REPLACES the
+        // document and the pre-2026-10-06 bare-id list goes with it. Do not
+        // add FieldValue.delete() here — it is only legal on update() or a
+        // merging set(), and would throw.
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
     }

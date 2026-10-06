@@ -1,16 +1,20 @@
 /**
  * Achievement badges — definitions and the tier arithmetic.
  *
- * Thresholds are locked in `planning/story 8.1.md` and calibrated against the
- * live project rather than chosen by feel. They are duplicated in
- * `functions/src/badges.ts`, which awards the tiers; if you change one, change
- * both, and re-run `scripts/calibrate-badges.mjs` to check the ladder still
- * has every tier reachable by a real person.
+ * Thresholds come from the client's "BRPC Badge levels" (Ben Holt,
+ * 2026-10-05, rpubs.com/hamletben/brpcbadges), which supersedes the figures
+ * in `planning/story 8.1.md`. They are duplicated in `functions/src/badges.ts`,
+ * which awards the tiers; if you change one, change both.
+ *
+ * They are DELIBERATELY ASPIRATIONAL: derived from the full Big Rock Pool
+ * Challenge dataset, while the app only stores records by people in an app
+ * team. Crab Hunter gold sits above anything one person has ever recorded.
+ * Client decision 2026-10-06, not an oversight to be corrected.
  *
  * Design: ~/Downloads/design_handoff_achievements (Claude Design, 2026-09-14).
  */
 
-export type BadgeKey = 'records' | 'species' | 'events' | 'hubs' | 'crabs' | 'rare';
+export type BadgeKey = 'points' | 'species' | 'events' | 'hubs' | 'crabs' | 'rare';
 
 /** Index 0 is unused so `TIER_NAMES[tier]` reads directly. */
 export const TIER_NAMES = ['', 'Bronze', 'Silver', 'Gold'] as const;
@@ -34,7 +38,10 @@ export const TIERS_PER_BADGE = 3;
  * renders around 34px, where the published weight is the one that looks right.
  */
 export const GLYPHS: Record<string, string> = {
-  // Rock Pooler — document-text, the same glyph the records figure carries.
+  // Rock Pooler — document-text. Kept from when this badge counted records;
+  // it now counts rarity points, so the picture is a loose fit and worth
+  // revisiting. Not changed here because the at-a-glance rarity chip beside
+  // it is already a star, and Rare Find owns the sparkles.
   bucket: 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 ' +
     '13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 ' +
     '2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 ' +
@@ -95,7 +102,7 @@ export interface BadgeDefinition {
   unit: string;
   /** Singular unit, for "1 more record and it's yours". */
   one: string;
-  /** Imperative used in the Next-up copy: "Make 10 records to earn Bronze." */
+  /** Imperative used in the Next-up copy: "Earn 100 points to reach Bronze." */
   verb: string;
   /** Bronze, silver, gold. Ascending. */
   thresholds: [number, number, number];
@@ -104,39 +111,137 @@ export interface BadgeDefinition {
 
 export const BADGES: BadgeDefinition[] = [
   {
-    key: 'records', name: 'Rock Pooler', recognises: 'records made',
-    unit: 'records', one: 'record', verb: 'Make',
-    thresholds: [10, 50, 200], glyph: GLYPHS['bucket'],
+    // No longer a count of records: Ben's doc redefines Rock Pooler as the
+    // SUM of rarity points across research-grade records. The same figure
+    // appears in the at-a-glance row above, which the client accepted.
+    key: 'points', name: 'Rock Pooler', recognises: 'rarity points earned',
+    unit: 'points', one: 'point', verb: 'Earn',
+    thresholds: [100, 1000, 10000], glyph: GLYPHS['bucket'],
   },
   {
     key: 'species', name: 'Naturalist', recognises: 'different species found',
     unit: 'species', one: 'species', verb: 'Find',
-    thresholds: [20, 60, 150], glyph: GLYPHS['lens'],
+    thresholds: [25, 100, 250], glyph: GLYPHS['lens'],
   },
   {
     key: 'events', name: 'Regular', recognises: 'events attended',
     unit: 'events', one: 'event', verb: 'Attend',
-    thresholds: [3, 8, 20], glyph: GLYPHS['cal'],
+    thresholds: [2, 5, 10], glyph: GLYPHS['cal'],
   },
   {
     key: 'hubs', name: 'Wanderer', recognises: 'different hubs visited',
     unit: 'hubs', one: 'hub', verb: 'Visit',
-    thresholds: [2, 4, 6], glyph: GLYPHS['pin'],
+    thresholds: [2, 3, 5], glyph: GLYPHS['pin'],
   },
   {
     key: 'crabs', name: 'Crab Hunter', recognises: 'different crab species',
     unit: 'crab species', one: 'crab species', verb: 'Find',
-    thresholds: [3, 5, 7], glyph: GLYPHS['crab'],
+    thresholds: [5, 10, 20], glyph: GLYPHS['crab'],
   },
   {
     key: 'rare', name: 'Rare Find', recognises: 'uncommon species found',
     unit: 'uncommon species', one: 'uncommon species', verb: 'Find',
-    thresholds: [1, 3, 6], glyph: GLYPHS['star'],
+    thresholds: [1, 5, 10], glyph: GLYPHS['star'],
   },
 ];
 
+/**
+ * NOTE on falling figures. Four of the six badges count research-grade
+ * records only, and research grade can be LOST when an identification is
+ * disputed, so a number under a badge can go down. Client decision
+ * 2026-10-06: show the live figure rather than freeze a high-water mark, and
+ * say so on screen. That copy lives in `MePage.footnote`, beside the other
+ * two states it has to share a line with, rather than as a constant here.
+ */
+
 /** The raw per-participant measurements the badges are computed from. */
 export type BadgeValues = Record<BadgeKey, number>;
+
+/**
+ * The `userBadgeState/{uid}` document, as the client reads it.
+ *
+ * A deliberate TWIN of `BadgeState` in functions/src/badges.ts. The two
+ * projects cannot import from each other, so the shape and the arithmetic
+ * below are duplicated on purpose; change one, change both. The alternative
+ * was the client hand-rolling the same sums inside its service, which is how
+ * this drifted before.
+ */
+export interface StoredBadgeState {
+  /** All records per event, any grade. Feeds Regular. */
+  recordsByEvent?: Record<string, number>;
+  /** Research-grade rarity points per event. Feeds Rock Pooler. */
+  pointsByEvent?: Record<string, number>;
+  /** Research-grade taxa, id -> iNat ancestry. Feeds Naturalist. */
+  speciesTaxa?: Record<string, string>;
+  crabSpecies?: number[];
+  rareSpecies?: number[];
+  hubs?: string[];
+  /** Pre-2026-10-06 shape: bare taxon ids, no ancestry. Read-only. */
+  species?: number[];
+}
+
+/**
+ * Count the taxa that are leaves of the recorded set.
+ *
+ * Ben's rule: recording both Carcinus and Carcinus maenas is one taxon, not
+ * two, because the ancestor is superseded by the descendant.
+ *
+ * iNat's `ancestry` lists a taxon's ancestors and does not include the taxon
+ * itself. The `part !== id` guard is there in case that changes: a taxon in
+ * its own ancestry would prune itself, and every participant's species count
+ * would read zero, which looks like an empty database rather than a bug.
+ *
+ * @param taxa taxon id to its slash-separated ancestry
+ * @return how many have no recorded descendant superseding them
+ */
+export function pruneToLeaves(taxa: Record<string, string>): number {
+  const ids = Object.keys(taxa);
+  if (ids.length < 2) return ids.length;
+
+  const ancestors = new Set<string>();
+  for (const id of ids) {
+    const ancestry = taxa[id];
+    if (!ancestry) continue;
+    for (const part of ancestry.split('/')) {
+      if (part && part !== id) ancestors.add(part);
+    }
+  }
+  return ids.filter((id) => !ancestors.has(id)).length;
+}
+
+/**
+ * Reduce a stored state document to the six measurements.
+ *
+ * @param state the `userBadgeState/{uid}` document, or an empty object
+ * @return the measurements, every key present and zero by default
+ */
+export function valuesFromBadgeState(state: StoredBadgeState): BadgeValues {
+  const counts = Object.keys(state.recordsByEvent ?? {})
+    .map((k) => (state.recordsByEvent as Record<string, number>)[k]);
+  const points = Object.keys(state.pointsByEvent ?? {})
+    .map((k) => (state.pointsByEvent as Record<string, number>)[k]);
+
+  return {
+    points: points.reduce((n, v) => n + (v ?? 0), 0),
+    // From recordsByEvent, never pointsByEvent: attendance is all-grades, so
+    // an event where nothing was verified still counts as one attended.
+    events: counts.filter((v) => v > 0).length,
+    // A max, not a preference. During the window between deploying and
+    // running a full rebuild, a participant has a complete legacy `species`
+    // list AND a `speciesTaxa` holding only the events synced since. Taking
+    // the new field there would collapse their count while the earned tier
+    // stayed on screen. A rebuild replaces the document and drops `species`,
+    // after which only the pruned figure remains. See the twin in
+    // functions/src/badges.ts.
+    species: Math.max(
+      state.speciesTaxa ? pruneToLeaves(state.speciesTaxa) : 0,
+      state.species?.length ?? 0,
+    ),
+    crabs: state.crabSpecies?.length ?? 0,
+    rare: state.rareSpecies?.length ?? 0,
+    hubs: state.hubs?.length ?? 0,
+  };
+}
 
 /**
  * What the `rebuildUserBadges` callable reports back.
@@ -169,7 +274,7 @@ export interface BadgeProgress extends BadgeDefinition {
   remaining: number;
   /** "Bronze" / "Silver" / "Gold" — the tier being worked toward. */
   nextTier: string;
-  /** "12 of 20 species", or "214 records" at gold. */
+  /** "12 of 25 species", or "1,240 points" at gold. Thousands are grouped. */
   progressText: string;
   /**
    * The tier currently HELD — "Bronze", "Silver", "Gold" — or empty when
@@ -192,6 +297,11 @@ export interface BadgeProgress extends BadgeDefinition {
  * @return one entry per badge, in definition order
  */
 export function deriveBadges(values: Partial<BadgeValues>): BadgeProgress[] {
+  // Rock Pooler's gold is 10,000, which is unreadable unspaced. Grouping is
+  // applied to every badge so one card cannot format differently from the
+  // rest; below 1,000 it changes nothing.
+  const fmt = (n: number) => n.toLocaleString('en-GB');
+
   return BADGES.map((b) => {
     const value = values[b.key] ?? 0;
     const tier = b.thresholds.filter((t) => value >= t).length;
@@ -208,7 +318,9 @@ export function deriveBadges(values: Partial<BadgeValues>): BadgeProgress[] {
       prog: gold ? 1 : value / (next as number),
       remaining: gold ? 0 : (next as number) - value,
       nextTier: gold ? 'Gold' : TIER_NAMES[tier + 1],
-      progressText: gold ? `${value} ${b.unit}` : `${value} of ${next} ${b.unit}`,
+      progressText: gold ?
+        `${fmt(value)} ${b.unit}` :
+        `${fmt(value)} of ${fmt(next as number)} ${b.unit}`,
       tierText: tier === 0 ? '' : TIER_NAMES[tier],
     };
   });

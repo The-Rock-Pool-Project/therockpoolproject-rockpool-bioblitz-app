@@ -502,19 +502,26 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed, index) => ({
  */
 const BADGE_FIXTURES = {
   /** Brand-new participant: nothing recorded, nothing earned. */
-  new: { records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 },
+  new: { points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 },
   /**
-   * The established sample from the design handoff, chosen because it produces
-   * one of every state on a single screen: two golds (records, crabs), two
-   * silvers (species, events), one bronze (hubs) and one unearned (rare).
+   * The established sample, chosen because it produces one of every state on
+   * a single screen: two golds (events, hubs), two silvers (points, species),
+   * one bronze (rare) and one unearned (crabs).
+   *
+   * Which badges hold which state changed on 2026-10-06, because the new
+   * thresholds moved the realistic ceiling. Rock Pooler gold is 10,000 points
+   * where Ben's analysis has most participants between 10 and 1,000, and
+   * Naturalist gold is 250 taxa where the best recorded is just over 200. A
+   * fixture showing gold on either would be showing a state no real
+   * participant currently occupies, which defeats the point of looking at it.
    */
   established: {
-    records: 214,   // gold at 200
-    species: 64,    // silver at 60, gold at 150
-    events: 9,      // silver at 8, gold at 20
-    hubs: 3,        // bronze at 2, silver at 4
-    crabs: 7,       // gold at 7 — the project record
-    rare: 0,        // unearned; bronze at 1
+    points: 1240,   // silver at 1,000; gold at 10,000 is years away
+    species: 142,   // silver at 100; gold at 250 is above the project best
+    events: 12,     // gold at 10
+    hubs: 5,        // gold at 5, which is half the hubs with a place id
+    crabs: 3,       // unearned; bronze at 5
+    rare: 2,        // bronze at 1, silver at 5
   },
 } satisfies Record<string, BadgeValues>;
 

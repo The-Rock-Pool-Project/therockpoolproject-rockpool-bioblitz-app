@@ -59,14 +59,28 @@ const CLADES = {
  *
  * Re-check with --rare-bars, which prints the same sensitivity table.
  */
-const RARE_AT = 60;
+const RARE_AT = 50;
 
-/** The ladders under test. Keep in step with planning/story 8.1.md. */
+/** The clades Crab Hunter counts, as a comma list iNat accepts directly. */
+const CRAB_TAXA = [CLADES.Brachyura.id, CLADES.Anomura.id].join(',');
+
+/**
+ * The ladders under test. Keep in step with functions/src/badges.ts.
+ *
+ * Thresholds are the client's, from "BRPC Badge levels" (Ben Holt,
+ * 2026-10-05), and are DELIBERATELY ASPIRATIONAL — they were derived from the
+ * full dataset on the understanding that every participant will eventually be
+ * in the app. So this script will now report Crab Hunter gold as UNREACHABLE
+ * (20 species against a project ceiling of 27 and a personal best of 11), and
+ * Naturalist gold is close behind (250 taxa against a best of just over 200).
+ * Both are known and accepted. Read the report for a tier that has become
+ * unreachable UNEXPECTEDLY, not for these two.
+ */
 const BADGES = [
-  { id: 'rock-pooler', name: 'Rock Pooler', measure: 'records', tiers: [10, 50, 200] },
-  { id: 'naturalist', name: 'Naturalist', measure: 'species', tiers: [20, 60, 150] },
-  { id: 'crab-hunter', name: 'Crab Hunter', measure: 'clade:Brachyura', tiers: [3, 5, 7] },
-  { id: 'rare-find', name: 'Rare Find', measure: 'rare', tiers: [1, 3, 6] },
+  { id: 'rock-pooler', name: 'Rock Pooler', measure: 'points', tiers: [100, 1000, 10000] },
+  { id: 'naturalist', name: 'Naturalist', measure: 'species', tiers: [25, 100, 250] },
+  { id: 'crab-hunter', name: 'Crab Hunter', measure: 'crabs', tiers: [5, 10, 20] },
+  { id: 'rare-find', name: 'Rare Find', measure: 'rare', tiers: [1, 5, 10] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -168,26 +182,11 @@ for (const [name, { id, label }] of Object.entries(CLADES)) {
   console.log(`  ${name.padEnd(13)} ${String(ceilings[name]).padStart(4)} species  (${label})${warn}`);
 }
 
-// --- Full record-count distribution -----------------------------------
-// Record counts arrive free on the observers endpoint, so this metric gets the
-// WHOLE population rather than a sample. That matters: the distribution is
-// strongly bimodal (a lot of people record once at one event, a few record
-// hundreds), and the quartile sample below over-weights the extreme top —
-// taking one page per quartile gives page 1, the very keenest, a full quarter
-// of the sample. Sampling made Rock Pooler's silver and gold read as equally
-// hard when they are not.
-const allCounts = [];
-for (let page = 1; page <= 6; page++) {
-  const r = await api(`observations/observers?project_id=${UMBRELLA}&per_page=200&page=${page}`);
-  if (!r?.results?.length) break;
-  allCounts.push(...r.results.map((x) => x.observation_count));
-}
-allCounts.sort((a, b) => a - b);
-// iNat caps this endpoint at 500 results, so the least active participants are
-// invisible here however many pages we ask for. A bronze tier reading 100% is
-// therefore expected and not a problem — the people it is aimed at are in the
-// missing tail.
-const truncated = allCounts.length < (observers?.total_results ?? 0);
+// The full record-count distribution used to be fetched here, six pages of
+// the observers endpoint, because Rock Pooler was a record count and those
+// counts arrive free on that endpoint. It became a rarity-points SUM on
+// 2026-10-06, which can only be worked out per observer, so every badge now
+// uses the quartile sample below and those six calls bought nothing.
 
 // --- Per-observer measurements ----------------------------------------
 // Sample across the WHOLE population, not the first few pages. The observers
@@ -210,7 +209,7 @@ for (const page of pages) {
 }
 console.log(`\n(sampled pages ${pages.join(', ')} of ${lastPage}, ${perPage} observers each)`);
 
-const measures = { records: [], species: [], 'clade:Brachyura': [], rare: [] };
+const measures = { records: [], points: [], species: [], crabs: [], rare: [] };
 /** Every dataset-backed rarity score seen, for the --rare-bars table. */
 const rarityByObserver = [];
 for (const row of sample) {
@@ -218,9 +217,22 @@ for (const row of sample) {
   measures.records.push(row.observation_count);
 
   const all = await api(`observations/species_counts?project_id=${UMBRELLA}&user_id=${uid}&per_page=200`);
-  const taxa = (all?.results ?? []).map((r) => r.taxon.id);
+  const rows = all?.results ?? [];
+  const taxa = rows.map((r) => r.taxon.id);
   measures.species.push(all?.total_results ?? 0);
   rarityByObserver.push(taxa.map((t) => rarity.points.get(t)).filter((v) => typeof v === 'number'));
+
+  // Rock Pooler is now a SUM of rarity points, not a count of records. Each
+  // taxon contributes its score once per observation, which is what
+  // species_counts' `count` gives us. Unknown taxa contribute nothing rather
+  // than the 200 fallback, matching the award engine.
+  //
+  // Two caveats this cannot measure: iNat has no grade filter on this
+  // endpoint, so these totals run HIGHER than the research-grade-only figure
+  // the app awards on, and a taxon missing from the dataset is simply
+  // skipped. Treat the result as an upper bound.
+  measures.points.push(rows.reduce(
+    (sum, r) => sum + (rarity.points.get(r.taxon.id) ?? 0) * (r.count ?? 1), 0));
 
   // Rare finds are computed from OUR dataset, not iNat: a species counts only
   // if the dataset scores it >= RARE_AT. Fallback-scored (unknown) taxa are
@@ -229,24 +241,25 @@ for (const row of sample) {
   // rarity and top the badge.
   measures.rare.push(taxa.filter((t) => (rarity.points.get(t) ?? 0) >= RARE_AT).length);
 
-  const crab = await api(`observations/species_counts?project_id=${UMBRELLA}&user_id=${uid}&taxon_id=${CLADES.Brachyura.id}&per_page=0`);
-  measures['clade:Brachyura'].push(crab?.total_results ?? 0);
+  // Both crab clades in one call: iNat accepts a comma-separated taxon_id.
+  const crab = await api(`observations/species_counts?project_id=${UMBRELLA}&user_id=${uid}&taxon_id=${CRAB_TAXA}&per_page=0`);
+  measures.crabs.push(crab?.total_results ?? 0);
 }
 
 console.log(`\nLADDERS (${sample.length} observers spread across the population, ` +
   `${sample[0]?.observation_count} down to ${sample[sample.length - 1]?.observation_count} records).`);
 console.log('The test that matters: every tier reached by someone, bronze not automatic.');
 for (const b of BADGES) {
-  // Rock Pooler uses the full population; the rest use the sample.
-  const values = b.measure === 'records' ? allCounts : measures[b.measure];
-  if (b.measure === 'records') {
-    console.log(`\n  (${b.name} uses all ${allCounts.length} observers the API will return` +
-      (truncated ? `, of ${observers.total_results} — the quietest ${observers.total_results - allCounts.length} are not listed` : '') + ')');
+  const values = measures[b.measure];
+  if (b.measure === 'points') {
+    console.log('\n  (Rock Pooler sums rarity points, which iNat cannot filter by ' +
+      'grade on this endpoint, so these totals run HIGHER than the ' +
+      'research-grade-only figure the app awards on. Upper bound.)');
   }
   report(b.name, b.tiers, values,
-    b.measure === 'clade:Brachyura' ? ceilings.Brachyura :
+    b.measure === 'crabs' ? ceilings.Brachyura + ceilings.Anomura :
       b.measure === 'species' ? species?.total_results : undefined,
-    b.measure === 'records' && truncated);
+    false);
 }
 
 if (showRareBars) {
