@@ -35,15 +35,30 @@
 
   <circle cx="36" cy="36" r="28" [attr.fill]="discFill" />
 
-  <!-- The glyph is drawn on its own 24-unit box. scale(26/24) puts it across
-       26 units of the 72 and scales the 1.8 stroke with it, so the icon is
-       geometrically identical to the handoff's 26px, stroke-1.8 icon. -->
-  <path
-    [attr.d]="glyph"
-    transform="translate(36 36) scale(1.0833) translate(-12 -12)"
-    fill="none"
-    [attr.stroke]="ink"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round" />
+  <!-- The glyph is drawn on its own 24-unit box; the transform centres and
+       sizes it. See GLYPH_SCALE in the component for why it is 1.4 and what
+       that does to the stroke, which scales with it. -->
+  <g [attr.transform]="glyphTransform">
+    <!-- Stroked by default. `filled` is for artwork whose shapes ARE its
+         lines, which stroking would outline rather than draw: the crab.
+         A filled glyph can still take a stroke, in `bulk`, to thicken its
+         lines — the same ink, so it reads as weight rather than an edge. -->
+    <path
+      [attr.d]="glyph"
+      [attr.fill]="filled ? ink : 'none'"
+      [attr.stroke]="filled && !bulk ? 'none' : ink"
+      [attr.stroke-width]="filled ? bulk : 1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round" />
+
+    <!-- Filled, and sharing the glyph's transform so it lands in the same
+         coordinate space. Only the starfish uses it, for its body dots:
+         they are smaller across than the 1.8 stroke, so drawing them as
+         outlines would merge them into one blob. -->
+    <path
+      *ngIf="detail"
+      [attr.d]="detail"
+      [attr.fill]="ink"
+      stroke="none" />
+  </g>
 </svg>

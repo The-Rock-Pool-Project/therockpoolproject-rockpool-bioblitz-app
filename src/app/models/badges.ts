@@ -1,3 +1,5 @@
+import { CRAB_GLYPH } from './glyph-crab';
+
 /**
  * Achievement badges — definitions and the tier arithmetic.
  *
@@ -38,14 +40,63 @@ export const TIERS_PER_BADGE = 3;
  * renders around 34px, where the published weight is the one that looks right.
  */
 export const GLYPHS: Record<string, string> = {
-  // Rock Pooler — document-text. Kept from when this badge counted records;
-  // it now counts rarity points, so the picture is a loose fit and worth
-  // revisiting. Not changed here because the at-a-glance rarity chip beside
-  // it is already a star, and Rare Find owns the sparkles.
-  bucket: 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 ' +
-    '13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 ' +
-    '2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 ' +
-    '1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
+  /**
+   * Rock Pooler — THE BRAND STARFISH, not a Heroicon.
+   *
+   * The one deliberate departure from the Heroicons rule, at the client's
+   * request (2026-10-06): this is the starfish from the app icon, so the
+   * badge for overall contribution carries the project's own mark.
+   *
+   * Taken from the vector in assets/logo-color.svg rather than traced from
+   * assets/icons/icon-512.png, so it is the real artwork. The logo draws it
+   * as a white knockout inside a rounded tile; this is that silhouette's
+   * outline alone, with the tile and the four body dots dropped, rescaled
+   * from the logo's 162-unit box onto the 24-unit one. It spans x 2.34..21.66
+   * and y 2.00..22.00, the same band the published icons occupy, so the mark
+   * needs no special-casing.
+   *
+   * The four body dots live separately in `starfishDots`, because they have
+   * to be FILLED. As strokes they would inherit this path's 1.8 width, which
+   * is wider than the dots themselves, and merge into one blob.
+   *
+   * Absolute throughout, unlike the relative Heroicons paths, because it was
+   * produced by baking a transform into the logo's own coordinates.
+   */
+  starfish: 'M21.403 7.74 C19.698 8.91 18.537 10.231 17.951 11.713 C17.801 12.094 ' +
+    '17.853 12.526 18.078 12.869 L20.979 17.272 C21.603 18.22 20.653 19.413 ' +
+    '19.593 19.015 C18.273 17.823 16.593 17.195 14.641 16.991 C14.28 16.952 ' +
+    '13.921 17.056 13.634 17.277 C11.978 18.553 10.895 19.977 10.418 21.556 ' +
+    'C9.711 22.443 8.285 21.907 8.335 20.773 L8.571 15.489 C8.589 15.089 ' +
+    '8.407 14.704 8.083 14.468 C6.779 13.517 5.186 13.022 3.397 12.838 ' +
+    'C2.63 12.759 2.128 11.962 2.423 11.249 C2.55 10.944 2.808 10.688 3.188 ' +
+    '10.583 C4.842 9.91 6.55 9.436 8.314 9.163 C8.639 9.073 8.87 8.783 8.885 ' +
+    '8.445 C9.189 6.95 9.205 5.097 9.122 3.12 C9.172 1.986 10.642 1.58 11.264 ' +
+    '2.527 C12.098 4.156 13.061 5.653 14.194 6.975 C14.379 7.258 14.726 7.387 ' +
+    '15.052 7.298 C16.547 6.65 18.288 6.205 20.177 5.879 C21.269 5.576 22.108 ' +
+    '6.851 21.403 7.738 L21.403 7.74 Z',
+
+  /**
+   * The starfish's four body dots, FILLED rather than stroked.
+   *
+   * Drawn as arc pairs from the centres and radii measured off the logo, not
+   * as the logo's own bezier blobs, so the radii are legible numbers that can
+   * be nudged. They are NOT uniform — 0.513 to 0.843 — and that is the
+   * artwork, not sloppiness; the app icon has one noticeably larger dot.
+   *
+   * Kept at artwork size. Rendered at 1x, 2x and 3x before choosing: the mark
+   * is 72 CSS px, so a phone rasterises this at 144 or 216, where these read
+   * clearly. Enlarging them to survive 1x made the body look crowded at 3x,
+   * which is what almost everyone actually sees.
+   *
+   * Contains negative numbers, unlike the glyphs: they are arc displacements,
+   * not positions. Do not feed this to a 0..24 bounds check written for the
+   * stroked paths.
+   */
+  starfishDots: 'M9.406 12.778 a0.682 0.682 0 1 0 1.364 0 a0.682 0.682 0 1 0 ' +
+    '-1.364 0 Z M8.683 10.278 a0.843 0.843 0 1 0 1.686 0 a0.843 0.843 0 1 0 ' +
+    '-1.686 0 Z M11.194 11.174 a0.691 0.691 0 1 0 1.382 0 a0.691 0.691 0 1 0 ' +
+    '-1.382 0 Z M11.707 13.195 a0.513 0.513 0 1 0 1.026 0 a0.513 0.513 0 1 0 ' +
+    '-1.026 0 Z',
   // Naturalist — magnifying-glass. Was a hand lens; same idea, published set.
   lens: 'm21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z',
   // Regular — calendar.
@@ -56,27 +107,17 @@ export const GLYPHS: Record<string, string> = {
   pin: 'M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M19.5 10.5c0 7.142-7.5 11.25-7.5 ' +
     '11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z',
   /**
-   * Crab Hunter — domed shell, two eye stalks, two raised claws, two legs.
+   * Crab Hunter — the project's own crab, from assets/icon/taxon/
+   * taxonomy-crab.svg. FILLED, not stroked; see glyph-crab.ts for the
+   * reasoning, the provenance and the one trade-off it carries.
    *
-   * THE ONE GLYPH STILL DRAWN BY HAND. Heroicons has no crab and the brand
-   * pack we hold contains no vectors at all, so the original is with Elixel;
-   * if it arrives, this is the one to swap.
-   *
-   * Chosen from four candidates rendered side by side at 140 / 72 / 28px. A
-   * rounder body read as a skull, and anything with four legs plus pincer
-   * prongs turned to mush below 72px. Fewer, bolder parts won.
-   *
-   * Re-expressed on the 24-unit box when the others moved to Heroicons, so it
-   * needs no special-casing in the mark: the drawing spans x 2..22 and y
-   * 6.46..17.54, which is the same band the published icons occupy. Generated
-   * from the original -13..13 path rather than retyped — scaled by 20/28 and
-   * centred — so the shape that was picked is the shape that shipped.
+   * It replaced a hand-drawn glyph on 2026-10-06. That one existed only
+   * because no vector was thought to exist: "Heroicons has no crab and the
+   * brand pack we hold contains no vectors at all, so the original is with
+   * Elixel; if it arrives, this is the one to swap." It had been with us the
+   * whole time, in the taxon icon set.
    */
-  crab: 'M6.286 13.964 A5.714 5.714 0 0 1 17.714 13.964 Z ' +
-    'M9.857 8.964 V6.464 M14.143 8.964 V6.464 ' +
-    'M6.286 11.107 L3.429 8.964 L2 10.393 M3.429 8.964 L3.071 6.464 ' +
-    'M17.714 11.107 L20.571 8.964 L22 10.393 M20.571 8.964 L20.929 6.464 ' +
-    'M8.429 13.964 L7 17.536 M15.571 13.964 L17 17.536',
+  crab: CRAB_GLYPH,
   /**
    * Rare Find — sparkles.
    *
@@ -107,6 +148,38 @@ export interface BadgeDefinition {
   /** Bronze, silver, gold. Ascending. */
   thresholds: [number, number, number];
   glyph: string;
+  /**
+   * Paint the glyph as a FILL instead of a 1.8-unit stroke.
+   *
+   * For artwork whose shapes are the lines themselves rather than outlines
+   * to be stroked. Only the crab is like this; stroking it would draw an
+   * outline around each of its lines.
+   */
+  filled?: boolean;
+  /**
+   * Size multiplier on top of the mark's shared GLYPH_SCALE. Default 1.
+   *
+   * Only the crab raises it. Its ink is narrower than the rest (17.3 of its
+   * 24-unit box, against roughly 19 to 20) and its lines are thinner, so at
+   * the shared scale it reads smaller than its siblings.
+   */
+  glyphScale?: number;
+  /**
+   * Thicken a filled glyph by stroking it in its own ink. Default 0.
+   *
+   * Only the crab uses it, to bring its thin artwork lines up toward the
+   * 1.8 stroke every other glyph carries. A stroke grows a filled shape on
+   * every side, so this closes gaps as it rises; see the badge entry for
+   * where that starts to bite.
+   */
+  bulk?: number;
+  /**
+   * Optional filled path drawn over the glyph, in the same ink.
+   *
+   * Only the starfish uses it, for its body dots. Anything smaller than the
+   * 1.8-unit stroke has to be filled or it disappears into its own outline.
+   */
+  detail?: string;
 }
 
 export const BADGES: BadgeDefinition[] = [
@@ -116,7 +189,8 @@ export const BADGES: BadgeDefinition[] = [
     // appears in the at-a-glance row above, which the client accepted.
     key: 'points', name: 'Rock Pooler', recognises: 'rarity points earned',
     unit: 'points', one: 'point', verb: 'Earn',
-    thresholds: [100, 1000, 10000], glyph: GLYPHS['bucket'],
+    thresholds: [100, 1000, 10000], glyph: GLYPHS['starfish'],
+    detail: GLYPHS['starfishDots'],
   },
   {
     key: 'species', name: 'Naturalist', recognises: 'different species found',
@@ -136,7 +210,25 @@ export const BADGES: BadgeDefinition[] = [
   {
     key: 'crabs', name: 'Crab Hunter', recognises: 'different crab species',
     unit: 'crab species', one: 'crab species', verb: 'Find',
-    thresholds: [5, 10, 20], glyph: GLYPHS['crab'],
+    // 1.35 lands it at 68% of the disc where the rest sit at 50%. It needs
+    // the extra because its ink is narrower and its lines thinner, so it
+    // reads smaller than its siblings at a matched scale.
+    //
+    // THE CEILING IS 1.51. Its ink is 17.3 x 20 units centred in the box, so
+    // the bbox corner sits 13.22 units from the middle, and 13.22 * 1.4 * b
+    // reaches the disc's 28-unit radius at b = 1.51. Past that the claws and
+    // legs cross into the progress ring. 1.5 still looks fine because no ink
+    // sits exactly at the corner; 1.65 crowds the edge and goes cramped at
+    // 72px. Rendered at 60, 68, 75 and 82% before choosing.
+    //
+    // `bulk` thickens it toward the set's weight: its artwork lines are
+    // ~0.68 glyph units against the others' 1.8 stroke, so even at the
+    // larger scale it renders about half as heavy. 0.35 closes most of that
+    // gap. IT CANNOT GO MUCH FURTHER: a stroke grows a filled shape on every
+    // side, so the legs, which sit close together, start merging around 0.5
+    // and are a single blob by 0.65. Rendered at 0, 0.2, 0.35, 0.5 and 0.65.
+    thresholds: [5, 10, 20], glyph: GLYPHS['crab'], filled: true,
+    glyphScale: 1.35, bulk: 0.35,
   },
   {
     key: 'rare', name: 'Rare Find', recognises: 'uncommon species found',
@@ -156,6 +248,20 @@ export const BADGES: BadgeDefinition[] = [
 
 /** The raw per-participant measurements the badges are computed from. */
 export type BadgeValues = Record<BadgeKey, number>;
+
+/**
+ * Everything the state document can tell us, which is the six badge
+ * measurements plus one more.
+ *
+ * `records` is a plain count of records at any grade. NO BADGE USES IT —
+ * Rock Pooler counts rarity points as of 2026-10-06. It survives because the
+ * at-a-glance row shows a record count and falls back to our own figure when
+ * iNaturalist is unreachable, and dropping it would silently zero that
+ * headline rather than degrade it.
+ */
+export interface ParticipantTotals extends BadgeValues {
+  records: number;
+}
 
 /**
  * The `userBadgeState/{uid}` document, as the client reads it.
@@ -215,7 +321,7 @@ export function pruneToLeaves(taxa: Record<string, string>): number {
  * @param state the `userBadgeState/{uid}` document, or an empty object
  * @return the measurements, every key present and zero by default
  */
-export function valuesFromBadgeState(state: StoredBadgeState): BadgeValues {
+export function valuesFromBadgeState(state: StoredBadgeState): ParticipantTotals {
   const counts = Object.keys(state.recordsByEvent ?? {})
     .map((k) => (state.recordsByEvent as Record<string, number>)[k]);
   const points = Object.keys(state.pointsByEvent ?? {})
@@ -223,6 +329,8 @@ export function valuesFromBadgeState(state: StoredBadgeState): BadgeValues {
 
   return {
     points: points.reduce((n, v) => n + (v ?? 0), 0),
+    // Not a badge. The headline row's fallback — see ParticipantTotals.
+    records: counts.reduce((n, v) => n + (v ?? 0), 0),
     // From recordsByEvent, never pointsByEvent: attendance is all-grades, so
     // an event where nothing was verified still counts as one attended.
     events: counts.filter((v) => v > 0).length,

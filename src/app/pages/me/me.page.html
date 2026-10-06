@@ -79,6 +79,10 @@
                one set. What tells them apart is the icon. -->
           <app-badge-mark
             [glyph]="badge.glyph"
+            [filled]="!!badge.filled"
+            [glyphScale]="badge.glyphScale || 1"
+            [bulk]="badge.bulk || 0"
+            [detail]="badge.detail || ''"
             [tier]="badge.tier"
             [progress]="badge.prog"
             [size]="72"></app-badge-mark>

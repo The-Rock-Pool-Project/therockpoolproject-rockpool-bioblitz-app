@@ -76,6 +76,40 @@
 	--rockpool-w3: #E4E6F6;
 	--rockpool-w4: #D7D7E6;
 
+	/* Award tiers. Silver and Gold are the client's medal values (2026-10-06)
+	   and are the only colours in this file not from the brand guidelines.
+	   Bronze stayed Golden Shore at the client's request on the same day,
+	   after seeing #CD7F32: it is --ion-color-tertiary, a published brand
+	   value, kept here so all three tiers read from one place.
+
+	   Used by the badge disc, its progress ring and the tier pill, which is
+	   why they are tokens rather than hexes repeated in
+	   badge-mark.component.ts and me.page.scss.
+
+	   Against Midnight Tide #191D2D, the glyph and the pill text on all three:
+
+	       Bronze  #F79824   7.55
+	       Silver  #BEBEBE   9.00
+	       Gold    #FFD700  11.93
+
+	   All clear 4.5:1, so the 12px pill text is fine on each.
+
+	   Against the Tidal Blue card: 1.86 / 2.22 / 2.94. None reaches 3:1 as a
+	   non-text graphic, which was equally true of the set these replace
+	   (1.86 / 2.89 / 2.45). Acceptable ONLY because the pill states the tier
+	   in words underneath — colour never carries the tier alone here.
+
+	   THE PAIR TO KNOW ABOUT: Bronze and Silver are 1.19:1 against each
+	   other, the closest of any combination tried, so in greyscale or to a
+	   viewer with colour-vision deficiency they are near enough the same
+	   swatch. Keeping Golden Shore for bronze buys a more visible ring
+	   against the blue (1.86 against #CD7F32's 1.31) and costs this. It is a
+	   known, accepted trade, not an oversight — do not "fix" one without
+	   re-measuring the other. */
+	--rockpool-tier-bronze: #F79824;
+	--rockpool-tier-silver: #BEBEBE;
+	--rockpool-tier-gold: #FFD700;
+
 	/* Brand tints and shades from the Feb 2025 guidelines that had no token
 	   until the achievements work needed them. All are published brand values,
 	   not new colours. */

@@ -173,16 +173,23 @@ ion-content {
     line-height: 1.4;
     color: var(--ion-color-dark, #191d2d);
 
+    // The same three tokens the disc uses in badge-mark.component.ts. Pill
+    // and disc must not drift: they sit a few pixels apart and name the same
+    // tier. Midnight on each measures 7.55 / 9.00 / 11.93, so this 12px text
+    // clears 4.5:1 on all three.
+    //
+    // This pill is NOT decorative. Bronze and Silver are 1.19:1 against each
+    // other, so the words are what actually distinguish the tiers.
     &--bronze {
-      background: var(--ion-color-tertiary, #f79824);
+      background: var(--rockpool-tier-bronze, #f79824);
     }
 
     &--silver {
-      background: var(--rockpool-w4, #d7d7e6);
+      background: var(--rockpool-tier-silver, #bebebe);
     }
 
     &--gold {
-      background: var(--rockpool-gold-tint, #fdbd19);
+      background: var(--rockpool-tier-gold, #ffd700);
     }
 
     &--none {

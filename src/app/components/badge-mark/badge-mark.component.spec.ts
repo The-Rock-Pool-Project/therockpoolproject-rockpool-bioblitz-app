@@ -24,10 +24,14 @@ describe('BadgeMarkComponent', () => {
         c.tier = tier;
         return c.discFill;
       });
+      // The client's medal colours (2026-10-06). These must stay in step
+      // with --rockpool-tier-* in theme/variables.scss and with the tier
+      // pill in me.page.scss, which sits a few pixels below the disc and
+      // names the same tier.
       expect(fills).toEqual([
         jasmine.stringContaining('#f79824'),
-        jasmine.stringContaining('#d7d7e6'),
-        jasmine.stringContaining('#fdbd19'),
+        jasmine.stringContaining('#bebebe'),
+        jasmine.stringContaining('#ffd700'),
       ]);
     });
 

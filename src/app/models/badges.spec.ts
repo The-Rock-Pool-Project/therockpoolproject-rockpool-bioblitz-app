@@ -1,5 +1,6 @@
 import {
   BADGES,
+  GLYPHS,
   deriveBadges,
   pruneToLeaves,
   summariseBadges,
@@ -34,6 +35,84 @@ describe('BADGES', () => {
     expect(tiers('hubs')).toEqual([2, 3, 5]);
     expect(tiers('crabs')).toEqual([5, 10, 20]);
     expect(tiers('rare')).toEqual([1, 5, 10]);
+  });
+
+  it('gives Rock Pooler the brand starfish, drawn inside the 24-unit box', () => {
+    // The one glyph that is not a Heroicon, at the client's request. It was
+    // produced by baking a transform into the logo's own 162-unit
+    // coordinates, so every number in it is absolute. Re-exporting from
+    // logo-color.svg without re-baking that transform would leave the path
+    // at logo scale, where it would draw far outside the disc and simply
+    // vanish from the card rather than error.
+    const d = BADGES.find((b) => b.key === 'points')!.glyph;
+    expect(d).toBe(GLYPHS['starfish']);
+
+    const numbers = (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers.filter((n) => n < 0 || n > 24)).toEqual([]);
+  });
+
+  it('boosts only the crab, and only enough to match its siblings', () => {
+    // Its ink is narrower than the rest and its lines thinner, so at the
+    // shared scale it reads smaller even though its box is the same size.
+    // The boost makes it LOOK the same size, not bigger.
+    const boosted = BADGES.filter((b) => b.glyphScale);
+    expect(boosted.map((b) => b.key)).toEqual(['crabs']);
+    expect(boosted[0].glyphScale).toBe(1.35);
+  });
+
+  it('keeps the crab boost under the geometric ceiling', () => {
+    // The crab's ink is 17.3 x 20 units centred in its box, so its bbox
+    // corner is 13.22 units out. At GLYPH_SCALE 1.4 that corner reaches the
+    // disc's 28-unit radius at a boost of 1.51, past which the claws and
+    // legs cross into the progress ring.
+    const boost = BADGES.find((b) => b.key === 'crabs')!.glyphScale ?? 1;
+    expect(boost).toBeLessThan(1.51);
+  });
+
+  it('thickens only the crab, and stops short of merging its legs', () => {
+    // A stroke grows a filled shape on every side, so bulk closes the gaps
+    // between the crab's legs as it rises: they start merging around 0.5
+    // and are one blob by 0.65.
+    const bulked = BADGES.filter((b) => b.bulk);
+    expect(bulked.map((b) => b.key)).toEqual(['crabs']);
+    expect(bulked[0].bulk).toBeLessThan(0.5);
+  });
+
+  it('only ever bulks a glyph that is filled', () => {
+    // Bulk is a stroke on a filled shape. On a stroked glyph it would fight
+    // the 1.8 stroke-width rather than add to it.
+    expect(BADGES.filter((b) => b.bulk && !b.filled)).toEqual([]);
+  });
+
+  it('fills the crab and strokes everything else', () => {
+    // The crab is the project's own artwork, where the shapes ARE the lines.
+    // Stroking it would draw an outline around each line rather than the
+    // line itself, which looks like a crab-shaped ghost.
+    expect(BADGES.filter((b) => b.filled).map((b) => b.key)).toEqual(['crabs']);
+  });
+
+  it('keeps the crab inside the 24-unit box after its rescale', () => {
+    // Taken from a 73-unit source file and rescaled by baking a transform
+    // into its coordinates. Re-exporting it without that step would leave
+    // the path at source scale, drawing far outside the disc and vanishing
+    // from the card rather than erroring.
+    const d = BADGES.find((b) => b.key === 'crabs')!.glyph;
+    const numbers = (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers.filter((n) => n < 0 || n > 24)).toEqual([]);
+  });
+
+  it('gives the starfish filled dots, and gives nothing else a detail path', () => {
+    // The dots must be FILLED. Every other glyph is an outline stroked at
+    // 1.8 units, and the dots are 1.0 to 1.7 units across, so stroking them
+    // would merge all four into one blob inside the starfish body.
+    const withDetail = BADGES.filter((b) => b.detail);
+    expect(withDetail.map((b) => b.key)).toEqual(['points']);
+    expect(withDetail[0].detail).toBe(GLYPHS['starfishDots']);
+
+    // Four dots, so four subpaths.
+    expect((GLYPHS['starfishDots'].match(/M/g) ?? []).length).toBe(4);
   });
 
   it('describes Rock Pooler in points, not records', () => {
@@ -177,9 +256,21 @@ describe('valuesFromBadgeState', () => {
     }).species).toBe(5);
   });
 
+  it('keeps a plain record count that no badge uses', () => {
+    // The at-a-glance row shows records and falls back to this when
+    // iNaturalist is unreachable. Rock Pooler stopped counting records on
+    // 2026-10-06, so without this the headline would silently read zero.
+    const v = valuesFromBadgeState({
+      recordsByEvent: { a: 12, b: 3 },
+      pointsByEvent: { a: 340, b: 85 },
+    });
+    expect(v.records).toBe(15);
+    expect(v.points).toBe(425);
+  });
+
   it('reads all zeroes from an empty document rather than throwing', () => {
     expect(valuesFromBadgeState({})).toEqual({
-      points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
+      points: 0, records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
     });
   });
 });

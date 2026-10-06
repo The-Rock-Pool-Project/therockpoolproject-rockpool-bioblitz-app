@@ -4,32 +4,51 @@ import { Component, Input } from '@angular/core';
  * Tier colours, indexed so TIER_FILL[tier] lines up with TIER_NAMES in
  * models/badges.ts. Index 0 is unused.
  *
- * Per the badge-cards handoff (variant 2a, 2026-09-28): Gold #FDBD19, Silver
- * #D7D7E6, Bronze #F79824. All three were already tokens — the handoff's
- * values and the theme's are the same colours, so nothing new was introduced.
+ * Silver and Gold are the client's medal values (2026-10-06); Bronze stayed
+ * Golden Shore at their request the same day. Defined once in
+ * theme/variables.scss, where the measurements and the trade-off live,
+ * because the tier pill in me.page.scss has to match these exactly.
  *
  * Midnight Tide on each, which is both the icon and the pill text:
  *
  *     Bronze  #F79824   7.55
- *     Silver  #D7D7E6  11.76
- *     Gold    #FDBD19   9.94
+ *     Silver  #BEBEBE   9.00
+ *     Gold    #FFD700  11.93
  *
- * WORTH KNOWING: Gold and Bronze are 1.32:1 against EACH OTHER — both are
- * Golden Shore family, and they separate by hue rather than by lightness. A
- * deutan or protan viewer will not reliably tell one from the other, and in
- * greyscale they are the same swatch. Nothing rests on it, because the pill
- * under the disc says the tier in words; but colour alone does not carry the
- * tier here, whatever the palette is trying to do.
+ * Bronze and Silver are 1.19:1 against EACH OTHER, so colour alone does not
+ * separate them in greyscale or for a deutan/protan viewer. Nothing rests on
+ * it, because the pill under the disc says the tier in words — but it is the
+ * reason that pill is not decorative and should not be removed.
  */
 const TIER_FILL = [
   '',
-  'var(--ion-color-tertiary, #f79824)',
-  'var(--rockpool-w4, #d7d7e6)',
-  'var(--rockpool-gold-tint, #fdbd19)',
+  'var(--rockpool-tier-bronze, #f79824)',
+  'var(--rockpool-tier-silver, #bebebe)',
+  'var(--rockpool-tier-gold, #ffd700)',
 ];
 
 /** The unearned disc: a wash of the card's own blue, not a colour of its own. */
 const MUTED_FILL = 'rgba(255, 255, 255, 0.12)';
+
+/**
+ * How far the 24-unit glyph box is scaled inside the 72-unit mark.
+ *
+ * 1.4, raised from the handoff's 1.0833 on 2026-10-06 at the client's
+ * request. The glyphs fill 20 of their 24 units, so this puts the ink at
+ * 1.4 * 20 = 28 units across a 56-unit disc: HALF THE DIAMETER. The handoff's
+ * value gave 39%, which left the discs looking empty.
+ *
+ * The client asked about 95%. That needs a scale of 2.66, where the glyph
+ * box (63.8) is wider than the disc it sits on and the crab's claws cross
+ * into the progress ring. Rendered at 39, 46, 54, 61, 71 and 95% before
+ * settling here.
+ *
+ * NOTE THE STROKE SCALES TOO. `stroke-width` is declared inside this
+ * transform, so the 1.8 becomes 2.52 on the 72-unit box. That is a feature
+ * for the crab, whose lines were too thin, and the reason not to go much
+ * past 1.4 for the rest: at 1.7 the calendar and the map pin turn heavy.
+ */
+const GLYPH_SCALE = 1.4;
 
 /**
  * The badge mark: an icon on a tier-coloured disc, inside a progress ring.
@@ -56,6 +75,47 @@ const MUTED_FILL = 'rgba(255, 255, 255, 0.12)';
 export class BadgeMarkComponent {
   /** SVG path data on a 24-unit box. See GLYPHS in models/badges.ts. */
   @Input() glyph = '';
+
+  /**
+   * Paint the glyph as a FILL rather than the usual 1.8-unit stroke.
+   *
+   * Only the crab sets it. Its artwork's shapes are its lines, so stroking
+   * would draw an outline around each line instead of the line itself.
+   */
+  @Input() filled = false;
+
+  /**
+   * Per-glyph size multiplier on top of GLYPH_SCALE. 1 leaves it alone.
+   *
+   * Only the crab raises it, to 1.21. Its ink is narrower than the others
+   * (17.3 of its 24-unit box against roughly 19 to 20) and its lines are
+   * thinner, so at the shared scale it reads smaller than its siblings even
+   * though its box is the same size.
+   */
+  @Input() glyphScale = 1;
+
+  /**
+   * Thicken a FILLED glyph by stroking it in the same ink. 0 leaves it alone.
+   *
+   * Only the crab uses it. Its artwork's lines are about 0.68 glyph units
+   * where every other glyph is stroked at 1.8, so even allowing for its
+   * larger scale it renders at roughly half their weight.
+   *
+   * Has a ceiling, because a stroke grows a filled shape on EVERY side and
+   * the crab's legs are close together: two shapes a gap g apart meet once
+   * the bulk reaches g. Measured by eye at the shipped scale, the leg
+   * cluster starts closing around 0.5 and is a blob by 0.65.
+   */
+  @Input() bulk = 0;
+
+  /**
+   * Optional FILLED path drawn over the glyph, on the same 24-unit box.
+   *
+   * Exists for the starfish's body dots. Everything else here is an outline
+   * stroked at 1.8, and the dots are smaller across than that, so stroking
+   * them would merge them into a single blob inside the starfish.
+   */
+  @Input() detail = '';
 
   /** 0 unearned, 1 bronze, 2 silver, 3 gold. Drives the whole palette. */
   @Input() tier = 0;
@@ -87,6 +147,21 @@ export class BadgeMarkComponent {
     return this.earned ?
       'var(--ion-color-dark, #191d2d)' :
       'var(--rockpool-ocean-pale, #d1f4ff)';
+  }
+
+  /**
+   * Centre the glyph's own 24-unit box in the 72-unit mark, at size.
+   *
+   * The two translates are what centre it: a glyph path is drawn from (0,0)
+   * of its own box, so without the -12 it would hang down and right of the
+   * disc. Built here rather than in the template so the scale is one number
+   * in one place.
+   *
+   * @return an SVG transform for the glyph group
+   */
+  get glyphTransform(): string {
+    const s = GLYPH_SCALE * (this.glyphScale || 1);
+    return `translate(36 36) scale(${s}) translate(-12 -12)`;
   }
 
   /**

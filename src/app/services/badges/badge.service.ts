@@ -3,15 +3,15 @@ import { Firestore, doc, getDoc } from '@angular/fire/firestore';
 import { Auth } from '@angular/fire/auth';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import {
-  BadgeValues,
+  ParticipantTotals,
   RebuildUserBadgesResult,
   StoredBadgeState,
   valuesFromBadgeState,
 } from 'src/app/models/badges';
 
 /** Everything zero — a participant with no records yet, and the safe default. */
-const NO_VALUES: BadgeValues = {
-  points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
+const NO_VALUES: ParticipantTotals = {
+  points: 0, records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
 };
 
 /**
@@ -27,9 +27,9 @@ export class BadgeService {
   private firestore: Firestore = inject(Firestore);
   private auth: Auth = inject(Auth);
   private functions: Functions = inject(Functions);
-  private cached: BadgeValues | null = null;
+  private cached: ParticipantTotals | null = null;
 
-  async getBadgeValues(): Promise<BadgeValues> {
+  async getBadgeValues(): Promise<ParticipantTotals> {
     if (this.cached) return this.cached;
 
     const uid = this.auth.currentUser?.uid;

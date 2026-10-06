@@ -4,7 +4,7 @@ import {
   BADGES,
   BadgeProgress,
   BadgeSummary,
-  BadgeValues,
+  ParticipantTotals,
   deriveBadges,
   summariseBadges,
 } from 'src/app/models/badges';
@@ -71,9 +71,15 @@ export class MePage implements OnInit {
   /** Per-badge tier counts from the last run; the thing to read before writing. */
   public tierSpread: SpreadRow[] = [];
 
-  /** The six measurements, kept so the headline row can fall back to them. */
-  private values: BadgeValues = {
-    records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
+  /**
+   * The measurements, kept so the headline row can fall back to them.
+   *
+   * ParticipantTotals rather than BadgeValues because the row shows a record
+   * COUNT, which stopped being a badge metric when Rock Pooler became a
+   * rarity-points sum on 2026-10-06.
+   */
+  private values: ParticipantTotals = {
+    points: 0, records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0,
   };
 
   public loading = true;
@@ -288,7 +294,7 @@ export class MePage implements OnInit {
     ];
   }
 
-  private apply(values: BadgeValues): void {
+  private apply(values: ParticipantTotals): void {
     this.values = values;
     this.badges = deriveBadges(values);
     this.summary = summariseBadges(this.badges);

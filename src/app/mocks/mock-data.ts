@@ -1,5 +1,5 @@
 import { FirebaseObservation } from '../models/firebase-observation.model';
-import { BadgeValues } from '../models/badges';
+import { ParticipantTotals } from '../models/badges';
 import { TeamStats, UserStats, CreatureStats } from '../models/stats.model';
 import { AppEvent } from '../models/event-domain';
 
@@ -502,7 +502,7 @@ export const MOCK_HUB_STATS = MOCK_HUB_SEEDS.map((seed, index) => ({
  */
 const BADGE_FIXTURES = {
   /** Brand-new participant: nothing recorded, nothing earned. */
-  new: { points: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 },
+  new: { points: 0, records: 0, species: 0, events: 0, hubs: 0, crabs: 0, rare: 0 },
   /**
    * The established sample, chosen because it produces one of every state on
    * a single screen: two golds (events, hubs), two silvers (points, species),
@@ -517,15 +517,20 @@ const BADGE_FIXTURES = {
    */
   established: {
     points: 1240,   // silver at 1,000; gold at 10,000 is years away
+    // Not a badge. Feeds the at-a-glance row when iNaturalist is unreachable,
+    // so it has to be consistent with the points above: 1,240 points over 178
+    // records is ~7 a record, about right when the median taxon scores 14 and
+    // most of what gets recorded is common.
+    records: 178,
     species: 142,   // silver at 100; gold at 250 is above the project best
     events: 12,     // gold at 10
     hubs: 5,        // gold at 5, which is half the hubs with a place id
     crabs: 3,       // unearned; bronze at 5
     rare: 2,        // bronze at 1, silver at 5
   },
-} satisfies Record<string, BadgeValues>;
+} satisfies Record<string, ParticipantTotals>;
 
 /** Flip this one word to switch fixture. */
 const MOCK_BADGE_STATE: keyof typeof BADGE_FIXTURES = 'established';
 
-export const MOCK_BADGE_VALUES: BadgeValues = BADGE_FIXTURES[MOCK_BADGE_STATE];
+export const MOCK_BADGE_VALUES: ParticipantTotals = BADGE_FIXTURES[MOCK_BADGE_STATE];

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BadgeValues, RebuildUserBadgesResult } from '../models/badges';
+import { ParticipantTotals, RebuildUserBadgesResult } from '../models/badges';
 import { MOCK_BADGE_VALUES } from './mock-data';
 
 /**
@@ -11,7 +11,7 @@ import { MOCK_BADGE_VALUES } from './mock-data';
  */
 @Injectable()
 export class MockBadgeService {
-  async getBadgeValues(): Promise<BadgeValues> {
+  async getBadgeValues(): Promise<ParticipantTotals> {
     return { ...MOCK_BADGE_VALUES };
   }
 
