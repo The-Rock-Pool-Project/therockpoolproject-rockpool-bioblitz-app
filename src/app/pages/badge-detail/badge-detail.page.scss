@@ -1,0 +1,245 @@
+@use "../../../theme/mixins.scss";
+
+// The card. Capped rather than fixed, so a short badge gets a short box and
+// a long one stops at 86svh with its body scrolling. `--max-height` on the
+// modal does the capping; this matches it so the flex column knows where it
+// ends and the body can take the overflow.
+.sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 90svh;
+  background: var(--ion-color-light, #fff);
+}
+
+.sheet__head {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 20px 52px 18px 22px;
+  background: var(--ion-color-primary, #2176ff);
+  color: #fff;
+}
+
+.sheet__title {
+  margin: 0;
+  font-family: var(--rockpool-heading);
+  font-size: mixins.rem(21);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
+
+// White on Tidal Blue is 4.12:1. The title clears the 3:1 large-text bar;
+// this 14px line does not, and is the same debt team-modal records for its
+// own subtitle. It repeats the badge's one-line description, which is also
+// in the button that opened this, so nothing is lost if it is hard to read.
+.sheet__sub {
+  margin: 3px 0 0;
+  font-size: mixins.rem(14);
+  color: #fff;
+  opacity: 0.92;
+}
+
+.sheet__close {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // 40px, so the target clears the 44px guidance once the 4px of padding
+  // around it is counted.
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: mixins.rem(22);
+  cursor: pointer;
+  appearance: none;
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+
+  &:active {
+    background: rgba(255, 255, 255, 0.28);
+  }
+}
+
+// The only scrolling region, so the title and the button never move.
+.sheet__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  // Bottom padding deep enough that the last line clears the footer rather
+  // than stopping flush against it.
+  padding: 16px 18px 20px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet__foot {
+  flex: 0 0 auto;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--ion-color-light, #fff);
+  // Light, because the box no longer scrolls at any size worth planning for:
+  // this separates the button from the copy, it is not a "more below" hint.
+  // If content ever outgrows the box again it still does that job.
+  box-shadow: 0 -10px 14px -12px rgba(25, 29, 45, 0.16);
+}
+
+// The tier row's own ground: the marks need a dark surface to read against.
+// Proportions matter here: this panel is nearly as wide as the box, so tight
+// vertical padding made it read as a squashed band rather than a panel. The
+// marks carry it, so they get room above and below. Padding does the work
+// the heading used to, now that there isn't one.
+.ladder {
+  padding: 16px 6px 14px;
+  border-radius: 18px;
+  background: var(--ion-color-primary, #2176ff);
+  text-align: center;
+
+  // No gap: the columns butt up so the dividers below sit exactly between
+  // them rather than floating in a gutter.
+  &__row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__standing {
+    margin: 14px 6px 0;
+    padding-top: 13px;
+    // TWO LINES RESERVED, so every badge's box is the same height. This
+    // line runs to one for "12 events" and two for "3 of 5 crab species.
+    // 2 more crab species for Bronze.", and without the floor the modal
+    // jumped 14px between badges.
+    //
+    // Line-height is 1.5, so two lines is 3em — PLUS the padding above,
+    // because box-sizing is border-box here and a bare 3em would have the
+    // padding eat into it. That was the bug: 3em alone left the two-line
+    // case still 14px taller than the one-line case.
+    min-height: calc(3em + 13px);
+    // A hairline rather than a gap alone: the standing line is about the
+    // participant, the row above is about the ladder, and without a divider
+    // the two read as one block of small blue-on-blue text.
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: mixins.rem(13);
+    line-height: 1.5;
+    color: #fff;
+  }
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 6px;
+
+  // Hairlines between the three, matching the rule above the standing line.
+  // On the second and third only, so the panel's own edges stay clean.
+  & + & {
+    border-left: 1px solid rgba(255, 255, 255, 0.26);
+  }
+
+  &__name {
+    margin: 10px 0 0;
+    font-family: var(--rockpool-heading);
+    font-size: mixins.rem(14);
+    font-weight: 700;
+    color: #fff;
+  }
+
+  &__need {
+    margin: 3px 0 0;
+    font-size: mixins.rem(12);
+    color: var(--rockpool-ocean-pale, #d1f4ff);
+  }
+
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+// SHORT SCREENS. At 846px tall nothing scrolls; at 667 (an iPhone SE, the
+// shortest phone worth planning for) the box overflowed by 69px — and by
+// exactly 69 for all six badges, so it is this layout's fixed height, not
+// the copy. Everything below buys that back.
+//
+// Measured, not guessed: the trims are roughly 8px from the head, 22 from
+// the subtitle, 12 from the ladder's padding, 6 from its heading, 10 from
+// the standing rule, 8 from the body and 8 from the marks.
+@media (max-height: 720px) {
+  .sheet__head {
+    padding: 16px 52px 14px 22px;
+  }
+
+  // The first thing to go: it repeats the badge's one-line description,
+  // which is also on the card that opened this and is said again, at more
+  // length, in the sentence below the ladder.
+  .sheet__sub {
+    display: none;
+  }
+
+  .sheet__body {
+    padding: 12px 18px 16px;
+  }
+
+  .ladder {
+    padding: 12px 6px 10px;
+
+    &__standing {
+      margin-top: 11px;
+      padding-top: 10px;
+      // Tracks the padding above it, for the border-box reason in the base.
+      min-height: calc(3em + 10px);
+    }
+  }
+
+  // The mark takes its size as an input, so this is the one way to shrink it
+  // from CSS. Its geometry is a 72-unit viewBox, so it scales cleanly.
+  .step app-badge-mark svg {
+    width: 56px;
+    height: 56px;
+  }
+
+  .prose__body {
+    margin-top: 12px;
+  }
+}
+
+.prose {
+  &__body {
+    margin: 16px 2px 0;
+    font-size: mixins.rem(14);
+    line-height: 1.5;
+    color: var(--ion-color-dark, #191d2d);
+    // THREE LINES RESERVED, for the same reason as the standing line above:
+    // this sentence is the only part that differs per badge, and it runs to
+    // two lines or three. The 135-character cap on `howScored` is what
+    // guarantees three is the ceiling at 375px and up; the spec enforces it.
+    min-height: 4.5em;
+  }
+
+  // Set apart from the scoring copy above it, because it qualifies that copy
+  // rather than continuing it: every badge's text says the community has to
+  // agree, and this is what that means.
+  // A quiet footnote rather than a callout box. It qualifies the sentence
+  // above it and is the same for every badge, so it should not compete with
+  // the copy that differs.
+  &__note {
+    margin: 8px 2px 0;
+    font-size: mixins.rem(12.5);
+    line-height: 1.45;
+    color: var(--rockpool-grey, #535c7d);
+  }
+}

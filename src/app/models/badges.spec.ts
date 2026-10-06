@@ -1,4 +1,5 @@
 import {
+  AGREED_NOTE,
   BADGES,
   GLYPHS,
   deriveBadges,
@@ -125,6 +126,65 @@ describe('BADGES', () => {
   });
 });
 
+describe('howScored copy', () => {
+  it('gives every badge an explanation, and keeps it short', () => {
+    // The detail modal renders this for whichever badge was tapped, so a
+    // missing one is a blank section rather than an error.
+    //
+    // The CEILING is what matters now: the box must fit without scrolling
+    // (client, 2026-10-06), and this sentence is the only part of it that
+    // varies by badge. Around 130 characters is three lines at 390px, which
+    // is what the layout has room for.
+    for (const b of BADGES) {
+      expect(b.howScored).withContext(b.key).toBeTruthy();
+      expect(b.howScored.length).withContext(b.key).toBeGreaterThan(40);
+      expect(b.howScored.length).withContext(b.key).toBeLessThan(135);
+    }
+  });
+
+  it('says hermit crabs COUNT, because they do', () => {
+    // Anomura was added beside Brachyura on 2026-10-06. planning/story 8.3.md
+    // still says hermit crabs and squat lobsters are excluded; it predates
+    // the change and is wrong. This is the assertion that stops that stale
+    // sentence being copied back in.
+    const crab = BADGES.find((b) => b.key === 'crabs')!.howScored;
+    expect(crab).toContain('Hermit crabs');
+    expect(crab).not.toContain('do not count');
+  });
+
+  it('quotes the rarity bar the server actually uses', () => {
+    // RARE_AT in functions/src/badges.ts is 50. It was 60 until 2026-10-06,
+    // and story 8.3 still says 60. If the server bar moves, this fails and
+    // the sentence gets moved with it.
+    expect(BADGES.find((b) => b.key === 'rare')!.howScored).toContain('50 or more');
+  });
+
+  it('only promises verification where the badge actually requires it', () => {
+    // Regular and Wanderer count every record whatever its grade. Telling a
+    // participant otherwise would have them waiting for an agreement that
+    // was never needed.
+    for (const key of ['events', 'hubs']) {
+      expect(BADGES.find((b) => b.key === key)!.howScored)
+        .withContext(key).toContain('agreed or not');
+    }
+  });
+});
+
+describe('AGREED_NOTE', () => {
+  it('explains that somebody ELSE has to agree', () => {
+    // The line verify-strip dropped and parked here on purpose: "the piece a
+    // participant can misread: that somebody ELSE has to agree with the ID.
+    // That belongs in the badge help modal (story 8.3), not in a strip."
+    expect(AGREED_NOTE).toContain('somebody else');
+  });
+
+  it('stays short enough not to push the box into scrolling', () => {
+    // The modal must fit without scrolling (client, 2026-10-06). This note
+    // appears on all six, so a sentence added here costs six screens.
+    expect(AGREED_NOTE.length).toBeLessThan(90);
+  });
+});
+
 describe('deriveBadges', () => {
   it('is unearned below bronze', () => {
     const b = badge({ points: 99 }, 'points');
@@ -151,6 +211,23 @@ describe('deriveBadges', () => {
   it('groups thousands so 10,000 is readable', () => {
     expect(badge({ points: 1240 }, 'points').progressText)
       .toBe('1,240 of 10,000 points');
+  });
+
+  it('splits the progress into a figure and a noun for the card', () => {
+    // The card sets these two apart in size and stacks them. As one string
+    // it wrapped wherever width ran out, which split "uncommon species"
+    // across two lines and read as a mistake.
+    const b = badge({ rare: 2 }, 'rare');
+    expect(b.figure).toBe('2 of 5');
+    expect(b.noun).toBe('uncommon species');
+    // The whole sentence survives for the accessible name and the modal.
+    expect(b.progressText).toBe('2 of 5 uncommon species');
+  });
+
+  it('drops the "of" from the figure at gold', () => {
+    const b = badge({ species: 400 }, 'species');
+    expect(b.figure).toBe('400');
+    expect(b.noun).toBe('species');
   });
 
   it('drops the "of" at gold and still groups', () => {

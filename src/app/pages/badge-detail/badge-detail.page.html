@@ -1,0 +1,88 @@
+<!--
+  A box, not a takeover. No ion-header / ion-content / ion-footer: those are
+  built to fill a screen, and fighting them for an auto-height modal costs
+  more than laying the card out directly. See `.box-modal` in global.scss for
+  the sizing, and `.sheet__body` below for the one part that scrolls.
+-->
+<div class="sheet">
+  <header class="sheet__head">
+    <button
+      type="button"
+      class="sheet__close"
+      (click)="closeModal()"
+      aria-label="Close">
+      <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+    </button>
+
+    <h2 id="badge-detail-title" class="sheet__title">{{ badge.name }}</h2>
+    <p class="sheet__sub">{{ badge.recognises }}</p>
+  </header>
+
+  <!-- The only scrolling region, so the head and the button stay put. -->
+  <div class="sheet__body">
+    <!--
+      THE ROW SITS ON BLUE, not on the card's white. The mark draws its track
+      at rgba(255,255,255,0.18) and its unearned disc at
+      rgba(255,255,255,0.12), both hard-coded, so on a light ground an
+      unearned tier is very nearly invisible — and unearned is the case this
+      screen exists for.
+    -->
+    <!--
+      No visible heading: three marks labelled Bronze, Silver and Gold say
+      what this is. The name stays as an aria-label, because a screen reader
+      reaches the steps one at a time and the grouping is the part it cannot
+      see.
+    -->
+    <section class="ladder" aria-label="The three tiers">
+      <ol class="ladder__row">
+        <li class="step" *ngFor="let step of steps">
+          <app-badge-mark
+            [glyph]="badge.glyph"
+            [filled]="!!badge.filled"
+            [glyphScale]="badge.glyphScale || 1"
+            [bulk]="badge.bulk || 0"
+            [detail]="badge.detail || ''"
+            [tier]="step.markTier"
+            [progress]="0"
+            [size]="64"></app-badge-mark>
+
+          <!--
+            The tier name is text, not implied by colour. Bronze and silver
+            are 1.19:1 against each other, so colour alone cannot carry it.
+          -->
+          <p class="step__name">{{ step.name }}</p>
+          <p class="step__need">{{ step.requirement }}</p>
+          <!--
+            Visually hidden, not deleted. The disc's colour carries this on
+            screen, but the mark is aria-hidden, so without this line a
+            screen reader hears "Bronze, 100 pts" with no way to tell a tier
+            held from one still to earn.
+          -->
+          <span class="step__sr-only">{{ step.held ? 'Earned' : 'Not yet earned' }}</span>
+        </li>
+      </ol>
+
+      <p class="ladder__standing">{{ standing }}</p>
+    </section>
+
+    <!--
+      No "How it is scored" heading: the sentence sits under a panel titled
+      THE THREE TIERS, so what it is doing is already obvious, and the box
+      must not scroll. Same reason there is one note rather than story 8.3's
+      three rules — the other two are already in the page footnote beneath
+      the grid this opened from.
+    -->
+    <section class="prose">
+      <p class="prose__body">{{ badge.howScored }}</p>
+      <p class="prose__note">{{ agreedNote }}</p>
+    </section>
+  </div>
+
+  <footer class="sheet__foot">
+    <ion-button
+      expand="block"
+      shape="round"
+      color="tertiary"
+      (click)="closeModal()">Got it</ion-button>
+  </footer>
+</div>

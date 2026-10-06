@@ -11,6 +11,10 @@ import { StatBarModule } from 'src/app/components/stat-bar/stat-bar.module';
 import { VerifyStripModule } from 'src/app/components/verify-strip/verify-strip.module';
 import { MePage } from './me.page';
 import { LatestBioblitzModule } from 'src/app/components/latest-bioblitz/latest-bioblitz.module';
+// Imported explicitly, the way event-info does for TeamModalPage. Every lazy
+// module is preloaded anyway (PreloadAllModules), so teams and guide get away
+// without it, but naming the dependency is better than relying on that.
+import { BadgeDetailPageModule } from 'src/app/pages/badge-detail/badge-detail.module';
 
 @NgModule({
   imports: [
@@ -23,6 +27,7 @@ import { LatestBioblitzModule } from 'src/app/components/latest-bioblitz/latest-
     BadgeMarkModule,
     StatBarModule,
     VerifyStripModule,
+    BadgeDetailPageModule,
   ],
   declarations: [MePage]
 })

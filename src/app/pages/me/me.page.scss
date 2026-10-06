@@ -103,6 +103,17 @@ ion-content {
   }
 }
 
+// Sits between the section head and the grid, so it reads as an instruction
+// for the cards rather than a second note about the tally above. The head's
+// own padding already supplies the space above it.
+.badges-hint {
+  margin: 0 0 10px;
+  padding: 0 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ach-muted);
+}
+
 .badges {
   list-style: none;
   margin: 0;
@@ -110,6 +121,11 @@ ion-content {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
+  // EVERY CARD THE SAME HEIGHT, not just the two sharing a row. Progress
+  // text wraps for some badges and not others — "2 of 5 uncommon species"
+  // takes two lines where "3 of 5 crab species" takes one — which left the
+  // tier pills sitting at different heights down the grid.
+  grid-auto-rows: 1fr;
 }
 
 // Per the badge-cards handoff (design_handoff_badge_cards, variant 2a
@@ -140,6 +156,32 @@ ion-content {
   color: #fff;
   text-align: center;
 
+  // It is a <button> now, so the browser's defaults have to be unpicked:
+  // without these it arrives with a border, a system font and centred text
+  // it did not have as an <li>.
+  width: 100%;
+  // And a grid item stretches where a button inside one does not: when the
+  // card became a button it started shrinking to its content, so a card
+  // whose progress text wrapped grew taller than its neighbour. The <li> is
+  // the grid item now; this makes the button fill it.
+  height: 100%;
+  border: 0;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+
+  // The same press treatment as the hub rows, so a tap behaves the way the
+  // rest of the app does rather than inventing a third idiom.
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+
+  &:active {
+    filter: brightness(0.94);
+  }
+
   &__name {
     margin: 14px 0 0;
     font-family: var(--rockpool-heading);
@@ -151,14 +193,50 @@ ion-content {
   }
 
   &__progress {
-    margin: 4px 0 0;
-    font-size: 12px;
+    margin: 6px 0 0;
+  }
+
+  // The figure carries the card, so it gets the size. Kept just under the
+  // 16px name above it: at 18px it started competing with the badge's own
+  // title for the first look.
+  &__figure {
+    display: block;
+    font-family: var(--rockpool-heading);
+    font-size: 17px;
+    font-weight: 700;
+    // Tight, because the noun sits directly beneath and the two should read
+    // as one block rather than two stacked lines.
+    line-height: 1.15;
+    color: #fff;
+  }
+
+  &__noun {
+    display: block;
+    margin-top: 1px;
+    font-size: 11.5px;
+    line-height: 1.25;
     color: var(--rockpool-ocean-pale, #d1f4ff);
   }
 
+  // Narrow phones. At 320px the cards come out 139px wide, where the longest
+  // figure — "1,240 of 10,000" — wraps to two lines and breaks after "of".
+  // Measured: it fits on one line at 15px and not at 16. Every card grows
+  // together either way, so this is legibility rather than alignment.
+  @media (max-width: 360px) {
+    &__figure {
+      font-size: 15px;
+    }
+  }
+
+  // `margin-top: auto` pins the pill to the bottom of the card, so the pills
+  // line up across the grid instead of each sitting wherever its own
+  // progress text happened to end. The padding keeps the 12px gap the
+  // handoff asks for when a card has no slack to give.
   &__foot {
     display: flex;
-    margin: 12px 0 0;
+    margin: 0;
+    margin-top: auto;
+    padding-top: 12px;
   }
 
   // The tier, in words. An earned pill is filled with the tier's own colour;

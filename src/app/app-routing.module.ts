@@ -90,6 +90,12 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/team-modal/team-modal.module').then( m => m.TeamModalPageModule)
   },
   {
+    // Presented as a modal from the Achievements grid, never navigated to.
+    // The route exists because that is how every modal page here is wired.
+    path: 'badge-detail',
+    loadChildren: () => import('./pages/badge-detail/badge-detail.module').then( m => m.BadgeDetailPageModule)
+  },
+  {
     path: 'verify',
     ...(!isFake && { canActivate: [AuthGuard, memberGuard], data: { authGuardPipe: redirectToLogin } }),
     loadChildren: () => import('./pages/verify/verify.module').then( m => m.VerifyPageModule)

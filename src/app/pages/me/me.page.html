@@ -71,10 +71,34 @@
         </p>
       </div>
 
+      <!--
+        The cards give no sign they are tappable — no chevron, no underline,
+        nothing but a press state you only see once you have already pressed.
+        This is the same job .headline__hint does on the hub page ("Tap
+        records, species or people to open them on iNaturalist").
+
+        aria-hidden because it is duplication for a screen reader, not help:
+        every card's accessible name already ends "How to earn this."
+      -->
+      <p class="badges-hint" aria-hidden="true">
+        Tap a badge to see how to earn it
+      </p>
+
       <!-- Two-column grid. Nothing is hard-coded to six badges: adding a
            seventh adds a row. -->
       <ul class="badges">
-        <li class="badge" *ngFor="let badge of badges; trackBy: trackByKey">
+        <li *ngFor="let badge of badges; trackBy: trackByKey">
+          <!--
+            A button, not a link: it opens a dialog rather than navigating.
+            The mark is aria-hidden and the three lines below read as loose
+            text, so the button carries its own label naming the badge, the
+            tier held and what tapping does.
+          -->
+          <button
+            type="button"
+            class="badge"
+            (click)="openBadge(badge)"
+            [attr.aria-label]="badgeLabel(badge)">
           <!-- Disc and ring take the TIER's colour, so the six cards read as
                one set. What tells them apart is the icon. -->
           <app-badge-mark
@@ -87,7 +111,16 @@
             [progress]="badge.prog"
             [size]="72"></app-badge-mark>
           <p class="badge__name">{{ badge.name }}</p>
-          <p class="badge__progress">{{ badge.progressText }}</p>
+          <!--
+            Two lines on purpose, rather than one string left to wrap where
+            it likes. The figure is the thing worth reading at a glance, so
+            it gets the size; the unit sits under it, quiet. Split in the
+            model so the card and its accessible name cannot disagree.
+          -->
+          <p class="badge__progress">
+            <span class="badge__figure">{{ badge.figure }}</span>
+            <span class="badge__noun">{{ badge.noun }}</span>
+          </p>
           <!-- What you hold, not what is next. The pill is the only place the
                tier is stated in words, and Gold and Bronze are 1.32:1 against
                each other, so it is doing more work than it looks like. -->
@@ -97,6 +130,7 @@
               [ngClass]="'badge__tier--' + (badge.tierText || 'none').toLowerCase()">
               {{ badge.tierText || 'Not yet' }}</span>
           </p>
+          </button>
         </li>
       </ul>
 

@@ -39,11 +39,19 @@ Design
 
     And two definitions worth stating plainly:
 
-        - Crab Hunter counts true crabs (Brachyura), so hermit crabs and
-          squat lobsters do not count.
-        - Rare Find counts species scoring 60 or more on the project's 1-100
+        - Crab Hunter counts true crabs (Brachyura) AND Anomura, so hermit
+          crabs, squat lobsters and porcelain crabs DO count. It is species
+          level only: a record left at genus does not count.
+        - Rare Find counts species scoring 50 or more on the project's 1-100
           rarity scale, and excludes records iNaturalist could not identify
           to species.
+
+    CORRECTED 2026-10-06. Both of the above said the opposite when this
+    story was written against the September rules: Brachyura only, and a bar
+    of 60. Ben's "BRPC Badge levels" (2026-10-05) added Anomura — nine of its
+    27 crab species are Anomura — and the client set the bar to 50. The copy
+    now lives in `howScored` on each badge in src/app/models/badges.ts, with
+    specs asserting both of these facts, so the two cannot drift again.
 
     src/app/pages/me/
 
@@ -54,17 +62,28 @@ Design
         - Reuse app-badge-mark for each row's glyph so the modal and the grid
           show the same marks.
 
-    OPEN QUESTION, deliberately not answered here: Ben is reviewing the
-    thresholds and may send different numbers, and the tier names are still
-    unsettled (bronze/silver/gold is a placeholder the client has already
-    pushed back on once). Because the modal reads BADGES rather than copying
-    it, neither change breaks this story — but there is no point polishing
-    the copy until both land.
+    BUILT DIFFERENTLY, 2026-10-06. The client asked for one modal PER BADGE,
+    opened by tapping its card, showing bronze/silver/gold in a row — not a
+    single sheet listing all six behind a question mark. So:
+
+        - src/app/pages/badge-detail/ is a modal page of its own, presented
+          with componentProps from the card that was tapped.
+        - The badge card is now a <button>; there is no header help button.
+        - The tier row passes the mark `tier: 0` for a step not yet reached,
+          which is how three states render without BadgeMarkComponent
+          learning anything new.
+        - The row sits on a Tidal Blue panel because the mark's track and
+          unearned disc are translucent white and vanish on a light ground.
+
+    OPEN QUESTION, now closed: Ben's thresholds landed on 2026-10-05 and the
+    client kept bronze/silver/gold on 2026-10-06, so the copy was safe to
+    write.
 
 Acceptance criteria
 
-    Given the achievements page, when the question mark is tapped, then a
-    modal lists all six badges with their three thresholds.
+    Given the achievements page, when a badge card is tapped, then a modal
+    shows that badge's three thresholds as a bronze/silver/gold row, with the
+    tiers already earned distinguished from those not.
 
     Given a threshold is changed in src/app/models/badges.ts, then the modal
     shows the new value with no other edit.

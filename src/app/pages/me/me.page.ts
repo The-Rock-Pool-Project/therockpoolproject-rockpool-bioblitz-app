@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { ToastController } from '@ionic/angular';
+import { ModalController, ToastController } from '@ionic/angular';
+import { BadgeDetailPage } from 'src/app/pages/badge-detail/badge-detail.page';
 import {
   BADGES,
   BadgeProgress,
@@ -50,6 +51,7 @@ export class MePage implements OnInit {
   private badgeService = inject(BadgeService);
   private authService = inject(AuthService);
   private toastCtrl = inject(ToastController);
+  private modalCtrl = inject(ModalController);
   private inatCounts = inject(InatCountsService);
   private statsService = inject(StatsService);
   private userService = inject(UserService);
@@ -326,5 +328,44 @@ export class MePage implements OnInit {
 
   trackByKey(_index: number, badge: BadgeProgress): string {
     return badge.key;
+  }
+
+  /**
+   * The accessible name for a badge card.
+   *
+   * The card is a button wrapping a mark that is `aria-hidden` and three
+   * loose lines of text, so without this a screen reader announces something
+   * like "Crab Hunter 3 of 5 crab species Not yet, button" with no hint that
+   * it opens anything.
+   *
+   * @param badge the badge the card is showing
+   * @return a sentence naming the badge, the tier held and the action
+   */
+  badgeLabel(badge: BadgeProgress): string {
+    const held = badge.tierText ? `${badge.tierText} earned` : 'not yet earned';
+    return `${badge.name}, ${held}, ${badge.progressText}. How to earn this.`;
+  }
+
+  /**
+   * Open the detail modal for one badge.
+   *
+   * Hands over the `BadgeProgress` the card is already drawn from rather than
+   * a key to look up, so the modal cannot show a tier the card behind it
+   * disagrees with.
+   *
+   * @param badge the badge whose card was tapped
+   * @return resolves once the modal has been dismissed
+   */
+  async openBadge(badge: BadgeProgress): Promise<void> {
+    const modal = await this.modalCtrl.create({
+      component: BadgeDetailPage,
+      componentProps: { badge },
+      // A box, not the full-screen takeover every other modal here uses:
+      // this is a paragraph and three marks, and a whole screen for that
+      // left two thirds of the viewport empty.
+      cssClass: 'box-modal',
+    });
+    await modal.present();
+    await modal.onDidDismiss();
   }
 }

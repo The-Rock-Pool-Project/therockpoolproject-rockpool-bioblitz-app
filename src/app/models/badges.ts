@@ -141,10 +141,33 @@ export interface BadgeDefinition {
   recognises: string;
   /** Plural unit, e.g. "species". */
   unit: string;
+  /**
+   * Short form of `unit`, for the tier row where three sit side by side.
+   * Falls back to `unit`.
+   *
+   * "10,000 points" wrapped onto two lines in a third of the box width and
+   * threw that column out of line with its neighbours; "10,000 pts" does
+   * not. Only set where the full unit does not fit.
+   */
+  unitShort?: string;
   /** Singular unit, for "1 more record and it's yours". */
   one: string;
   /** Imperative used in the Next-up copy: "Earn 100 points to reach Bronze." */
   verb: string;
+  /**
+   * How the badge is actually scored, for the detail modal.
+   *
+   * Lives here, beside the thresholds it describes, so the two cannot drift.
+   * They have drifted before: `planning/story 8.3.md` was written against the
+   * September rules and now states two things that are false — that Crab
+   * Hunter excludes hermit crabs and squat lobsters, and that Rare Find's bar
+   * is 60. Both changed on 2026-10-06. Copy kept away from the code is copy
+   * that goes stale quietly.
+   *
+   * Second person, one idea per sentence, no jargon — the house style of
+   * team-modal and the hub page hints.
+   */
+  howScored: string;
   /** Bronze, silver, gold. Ascending. */
   thresholds: [number, number, number];
   glyph: string;
@@ -188,28 +211,49 @@ export const BADGES: BadgeDefinition[] = [
     // SUM of rarity points across research-grade records. The same figure
     // appears in the at-a-glance row above, which the client accepted.
     key: 'points', name: 'Rock Pooler', recognises: 'rarity points earned',
-    unit: 'points', one: 'point', verb: 'Earn',
+    unit: 'points', unitShort: 'pts', one: 'point', verb: 'Earn',
+    howScored:
+      'Rarer finds score more points than common ones. Points are added ' +
+      'once your find has been agreed.',
     thresholds: [100, 1000, 10000], glyph: GLYPHS['starfish'],
     detail: GLYPHS['starfishDots'],
   },
   {
     key: 'species', name: 'Naturalist', recognises: 'different species found',
     unit: 'species', one: 'species', verb: 'Find',
+    // The second sentence is leaf pruning in plain words. Without it a
+    // participant who refines "a crab" to "shore crab" sees their species
+    // count stay put and reasonably assumes something is broken.
+    howScored:
+      'Different species across the whole project, counted once each. Pin a ' +
+      'record down to a species later and it still counts once.',
     thresholds: [25, 100, 250], glyph: GLYPHS['lens'],
   },
   {
     key: 'events', name: 'Regular', recognises: 'events attended',
     unit: 'events', one: 'event', verb: 'Attend',
+    howScored:
+      'Separate events you have recorded at. Turning up is what counts, so ' +
+      'every record counts here, agreed or not.',
     thresholds: [2, 5, 10], glyph: GLYPHS['cal'],
   },
   {
     key: 'hubs', name: 'Wanderer', recognises: 'different hubs visited',
     unit: 'hubs', one: 'hub', verb: 'Visit',
+    howScored:
+      'Different hubs you have recorded at. Every record counts here too, ' +
+      'agreed or not.',
     thresholds: [2, 3, 5], glyph: GLYPHS['pin'],
   },
   {
     key: 'crabs', name: 'Crab Hunter', recognises: 'different crab species',
-    unit: 'crab species', one: 'crab species', verb: 'Find',
+    unit: 'crab species', unitShort: 'species', one: 'crab species', verb: 'Find',
+    // SAYS HERMIT CRABS COUNT, because they do. Anomura was added alongside
+    // Brachyura on 2026-10-06, and nine of the 27 species in Ben's list are
+    // Anomura. planning/story 8.3.md still says the opposite; it is wrong.
+    howScored:
+      'Hermit crabs, squat lobsters and porcelain crabs all count. Records ' +
+      'have to be agreed and named to a species.',
     // 1.35 lands it at 68% of the disc where the rest sit at 50%. It needs
     // the extra because its ink is narrower and its lines thinner, so it
     // reads smaller than its siblings at a matched scale.
@@ -232,10 +276,41 @@ export const BADGES: BadgeDefinition[] = [
   },
   {
     key: 'rare', name: 'Rare Find', recognises: 'uncommon species found',
-    unit: 'uncommon species', one: 'uncommon species', verb: 'Find',
+    unit: 'uncommon species', unitShort: 'species', one: 'uncommon species',
+    verb: 'Find',
+    // "50 or more", matching RARE_AT in functions/src/badges.ts. story 8.3
+    // says 60; that was true until 2026-10-06 and is not any more. If the
+    // server bar moves again, this sentence moves with it.
+    howScored:
+      'Species scoring 50 or more on the rarity scale, which runs 1 to 100. ' +
+      'Each counts once, and has to be agreed.',
     thresholds: [1, 5, 10], glyph: GLYPHS['star'],
   },
 ];
+
+/**
+ * What "agreed" means, shown in the detail modal under the scoring copy.
+ *
+ * ON LOAN FROM verify-strip, which deliberately dropped it — see its class
+ * docstring: "The explanation it lost was the useful half of it, and the
+ * piece a participant can misread: that somebody ELSE has to agree with the
+ * ID. That belongs in the badge help modal (story 8.3), not in a strip."
+ * planning/story 8.4.md:203 repeats the warning. This is that home.
+ *
+ * IT IS ONE SENTENCE, NOT THE THREE story 8.3 listed. The other two — that
+ * counts cover your whole history, and that a tier is never taken away — are
+ * already in `MePage.footnote`, directly under the grid this modal opens
+ * from. Repeating them in all six modals was duplication, and it was what
+ * pushed the box past the viewport.
+ *
+ * The box must not scroll (client, 2026-10-06), so every line here is paying
+ * rent. Which badges wait for agreement is no longer stated here either:
+ * each badge's own `howScored` says it, and Regular and Wanderer say
+ * "agreed or not" in as many words.
+ */
+export const AGREED_NOTE =
+  '“Agreed” means somebody else on iNaturalist has confirmed your ' +
+  'find.';
 
 /**
  * NOTE on falling figures. Four of the six badges count research-grade
@@ -385,6 +460,19 @@ export interface BadgeProgress extends BadgeDefinition {
   /** "12 of 25 species", or "1,240 points" at gold. Thousands are grouped. */
   progressText: string;
   /**
+   * `progressText` split so the card can set the two halves apart.
+   *
+   * `figure` is the numbers alone ("12 of 25", or "1,240" at gold) and
+   * `noun` the unit under it. The card wants the figure big and the noun
+   * small on its own line; as one string it wrapped wherever it happened to
+   * run out of width, which put "uncommon" and "species" on separate lines
+   * and read as a mistake. `progressText` stays for the places that want
+   * the whole thing in a sentence: the card's accessible name, and the
+   * modal's standing line.
+   */
+  figure: string;
+  noun: string;
+  /**
    * The tier currently HELD — "Bronze", "Silver", "Gold" — or empty when
    * none is. Deliberately what you have, not what comes next: a card full of
    * "Bronze next" reads as a list of things you have failed to do, which is
@@ -429,6 +517,8 @@ export function deriveBadges(values: Partial<BadgeValues>): BadgeProgress[] {
       progressText: gold ?
         `${fmt(value)} ${b.unit}` :
         `${fmt(value)} of ${fmt(next as number)} ${b.unit}`,
+      figure: gold ? fmt(value) : `${fmt(value)} of ${fmt(next as number)}`,
+      noun: b.unit,
       tierText: tier === 0 ? '' : TIER_NAMES[tier],
     };
   });

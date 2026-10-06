@@ -44,6 +44,29 @@
   --border-radius: 0;
 }
 
+// A content-sized box rather than a takeover. The first modal here not to be
+// full-screen, for the badge explainer: it is a paragraph and a row of three
+// marks, and a whole screen for that left two thirds of the viewport empty.
+//
+// `--height: auto` needs Ionic's documented recipe. The modal's shadow part
+// and the .ion-page wrapper inside it are both absolutely positioned flex
+// containers by default, which stretch to the viewport and defeat the auto
+// height; `contain: content` is what lets them shrink to what is in them.
+.box-modal {
+  --width: min(92vw, 380px);
+  --height: auto;
+  --max-height: 90svh;
+  --border-radius: 22px;
+  --box-shadow: 0 18px 50px rgba(25, 29, 45, 0.35);
+
+  &::part(content),
+  .ion-page {
+    position: relative;
+    display: block;
+    contain: content;
+  }
+}
+
 body {
     // Tidal Blue, matching the manifest and the boot screen so the launch
     // sequence never flashes grey.
