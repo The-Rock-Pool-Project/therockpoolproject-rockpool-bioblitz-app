@@ -77,16 +77,69 @@ async function nextJoinRotationIndex(
  * @param {number} placeId - iNat project place id.
  * @return {Promise<string | undefined>} Matching hub doc id, if any.
  */
+/**
+ * Coerce a hand-entered place id to a number.
+ *
+ * Defined here rather than imported from hubStats, which did not exist when
+ * this function was written and is not deployed everywhere this one is.
+ * Same rules as that copy: empty and non-positive values are no id at all.
+ *
+ * @param {unknown} value the raw stored or incoming value
+ * @return {number | undefined} the place id, or undefined if there isn't one
+ */
+export function toPlaceId(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/**
+ * Match a place id against a list of hubs, coercing both sides.
+ *
+ * Pure so the coercion can be tested without Firestore, which is where the
+ * bug lived: a typed `where("inatPlaceId", "==", 222420)` query silently
+ * matches nothing when the stored value is the STRING "222420", and Firestore
+ * gives no error for that. Every event with a place then fell through to the
+ * pilot group.
+ *
+ * @param {Array} hubs hub id and its raw stored place id
+ * @param {number} placeId the event's place id
+ * @return {string | undefined} the matching hub id, if exactly one matches
+ */
+export function matchHubByPlaceId(
+  hubs: Array<{ id: string; inatPlaceId: unknown }>,
+  placeId: number,
+): string | undefined {
+  const wanted = toPlaceId(placeId);
+  if (wanted === undefined) return undefined;
+  const hit = hubs.find((h) => toPlaceId(h.inatPlaceId) === wanted);
+  return hit?.id;
+}
+
+/**
+ * Resolve a hub from an event's iNaturalist place id.
+ *
+ * Reads the whole `hubs` collection rather than querying by field. It is a
+ * handful of documents, and the values are hand-entered in the console, so
+ * they arrive as numbers or strings depending on who typed them. Coercing in
+ * code is the only thing that survives that; `hubStats` and `hubInatCounts`
+ * already do exactly this, and this function being the odd one out is what
+ * sent every normal event to the pilot list.
+ *
+ * @param {FirebaseFirestore.Firestore} db Firestore instance
+ * @param {number} placeId the event's place id
+ * @return {Promise<string | undefined>} the hub id, or undefined
+ */
 async function findHubByPlaceId(
   db: FirebaseFirestore.Firestore,
   placeId: number,
 ): Promise<string | undefined> {
   try {
-    const snap = await db.collection("hubs")
-      .where("inatPlaceId", "==", placeId)
-      .limit(1)
-      .get();
-    return snap.empty ? undefined : snap.docs[0].id;
+    const snap = await db.collection("hubs").get();
+    return matchHubByPlaceId(
+      snap.docs.map((d) => ({ id: d.id, inatPlaceId: d.data().inatPlaceId })),
+      placeId,
+    );
   } catch (err) {
     logger.warn(`findHubByPlaceId(${placeId}) failed`, err);
     return undefined;
@@ -179,8 +232,12 @@ export const onEventJoin = onCall(
       // back to a place-id lookup against hubs/{id}.inatPlaceId, mirroring
       // the Shiny app's reference list. Undefined → pilot/testing route.
       let resolvedHub = payload.eventHub ?? "";
-      if (!resolvedHub && !isNational && typeof eventPlaceId === "number") {
-        resolvedHub = await findHubByPlaceId(db, eventPlaceId) ?? "";
+      // Coerced, not type-checked. The stored hub place ids are hand-entered
+      // strings, and there is no reason to assume the incoming one is
+      // cleaner than they are.
+      const placeId = toPlaceId(eventPlaceId);
+      if (!resolvedHub && !isNational && placeId !== undefined) {
+        resolvedHub = await findHubByPlaceId(db, placeId) ?? "";
       }
 
       // Build the PDF-aligned subscriber field set. hub_* only populated
