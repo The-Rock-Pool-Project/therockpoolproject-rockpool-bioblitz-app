@@ -122,20 +122,40 @@
   // 18.66px bold, which is not a footer. Logged with the sweep at the end of
   // planning/story 7.3.md.
   &__figures {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
+    // Four equal columns, number above word, all left-aligned. Stacking is
+    // what lets the type grow again: inline, "97 rarity points" had to fit
+    // on one line beside three other pairs and was down to 11.5px; in its
+    // own column the label only has to clear its own width.
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
     margin: auto 0 0;
-    padding: 10px 16px;
+    padding: 11px 16px 12px;
     list-style: none;
     background: var(--ion-color-primary, #2176ff);
-    font-size: 12.5px;
-    line-height: 1.4;
+    text-align: left;
+
+    li {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+    }
 
     strong {
       font-family: var(--rockpool-heading);
       font-weight: 700;
+      font-size: 16px;
+      line-height: 1.15;
+      // Tabular, so the four numbers sit on a common grid rather than
+      // drifting by digit width.
       font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      margin-top: 1px;
+      font-size: 11px;
+      line-height: 1.25;
     }
   }
 }

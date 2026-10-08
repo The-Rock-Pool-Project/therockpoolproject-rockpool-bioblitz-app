@@ -39,9 +39,11 @@
     <!-- Plain text, no icon chips: the at-a-glance row above this card is
          already a row of chips, and two of them read as one component
          repeated. -->
+    <!-- Number above the word, the four left-aligned into columns. -->
     <ul class="latest__figures">
       <li *ngFor="let f of figures">
-        <strong>{{ f.value | number }}</strong> {{ f.label }}
+        <strong>{{ f.value | number }}</strong>
+        <span>{{ f.label }}</span>
       </li>
     </ul>
   </a>
