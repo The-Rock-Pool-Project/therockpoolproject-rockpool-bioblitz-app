@@ -41,7 +41,7 @@ const PTS = {
   [TID.seaweed]: 7,
 };
 
-function makeDataset(fallback = 200): ScoringDataset {
+function makeDataset(fallback = 0): ScoringDataset {
   const rows = Object.entries(PTS).map(([id, pts]) => ({
     taxonId: Number(id),
     points: pts,
@@ -212,15 +212,20 @@ describe('scoreObservations — algorithm edge cases', () => {
     assert.equal(u.keptVerified[0].taxonId, TID.shoreCrab);
   });
 
-  it('Unknown taxon → fallbackUnknown (200) applied, source=fallback, still counted', () => {
+  it('Unknown taxon → fallbackUnknown (0) applied, source=fallback, STILL COUNTED', () => {
     const observations: RawObservation[] = [
       obs({ id: 'o1', taxonId: 99999, taxonAncestry: '1/99' }),
     ];
     const result = scoreObservations(observations, dataset);
     const u = result.perUser.get('userA')!;
-    assert.equal(u.total, 200);
+    // The fallback became 0 on 2026-10-08 (client decision). A zero total is
+    // now ambiguous on its own — it is also what a DROPPED record would give
+    // — so the kept-length and source assertions are what prove the
+    // observation was counted and merely scored nothing.
+    assert.equal(u.kept.length, 1, 'fallback obs is kept, not discarded');
+    assert.equal(u.total, 0);
     assert.equal(u.kept[0].source, 'fallback');
-    assert.equal(u.kept[0].points, 200);
+    assert.equal(u.kept[0].points, 0);
   });
 
   it('Empty input → empty result, no crash', () => {
@@ -234,7 +239,7 @@ describe('scoreObservations — algorithm edge cases', () => {
 
 // June 2026 client clarification: when a leaf taxon misses the dataset and
 // its rank is subspecies / variety / complex, walk one level up the ancestry
-// chain. Other missing-taxon ranks (species, etc.) still get the 200
+// chain. Other missing-taxon ranks (species, etc.) still get the 0
 // fallback unchanged.
 describe('scoreObservations — rank-aware parent walk for missing taxa', () => {
   const dataset = makeDataset();
@@ -286,7 +291,7 @@ describe('scoreObservations — rank-aware parent walk for missing taxa', () => 
     assert.equal(u.kept[0].source, 'taxonParent');
   });
 
-  it('Subspecies whose parent ALSO misses dataset → 200 fallback (only one level walked)', () => {
+  it('Subspecies whose parent ALSO misses dataset → 0 fallback (only one level walked)', () => {
     const observations: RawObservation[] = [
       obs({
         id: 'o1',
@@ -297,11 +302,12 @@ describe('scoreObservations — rank-aware parent walk for missing taxa', () => 
       }),
     ];
     const u = scoreObservations(observations, dataset).perUser.get('userA')!;
-    assert.equal(u.total, 200);
+    assert.equal(u.kept.length, 1, 'fallback obs is kept, not discarded');
+    assert.equal(u.total, 0);
     assert.equal(u.kept[0].source, 'fallback');
   });
 
-  it('Species (NOT fine-rank) missing from dataset → 200 fallback, no walk', () => {
+  it('Species (NOT fine-rank) missing from dataset → 0 fallback, no walk', () => {
     const observations: RawObservation[] = [
       obs({
         id: 'o1',
@@ -311,11 +317,12 @@ describe('scoreObservations — rank-aware parent walk for missing taxa', () => 
       }),
     ];
     const u = scoreObservations(observations, dataset).perUser.get('userA')!;
-    assert.equal(u.total, 200);
+    assert.equal(u.kept.length, 1, 'fallback obs is kept, not discarded');
+    assert.equal(u.total, 0);
     assert.equal(u.kept[0].source, 'fallback');
   });
 
-  it('Missing rank field → no walk → 200 (backwards compat: legacy obs docs)', () => {
+  it('Missing rank field → no walk → 0 (backwards compat: legacy obs docs)', () => {
     const observations: RawObservation[] = [
       obs({
         id: 'o1',
@@ -325,7 +332,8 @@ describe('scoreObservations — rank-aware parent walk for missing taxa', () => 
       }),
     ];
     const u = scoreObservations(observations, dataset).perUser.get('userA')!;
-    assert.equal(u.total, 200);
+    assert.equal(u.kept.length, 1, 'fallback obs is kept, not discarded');
+    assert.equal(u.total, 0);
     assert.equal(u.kept[0].source, 'fallback');
   });
 

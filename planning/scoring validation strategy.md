@@ -36,7 +36,7 @@ Create `packages/scoring-engine/` (or `shared/scoring/` if monorepo tooling not 
 // Inputs — mirrors shape of the R reference obs_df
 type ScoringDataset = {
   lookup: Map<number, number>;       // taxonId -> points (1-100)
-  fallbackUnknown: number;           // R ref uses 200 — confirm with client
+  fallbackUnknown: number;           // 0 since 2026-10-08 (R ref used 200)
 };
 type RawObservation = {
   id: string;
@@ -92,7 +92,7 @@ New dataset shape at `src/assets/data/rarity_scores.json`:
 
 **Community taxon ancestry**: community taxon is a different taxon ID than author taxon, so its ancestry isn't on the observation. R ref's `com_nodes()` (definition not in extract) fetches this. We replicate by either (a) caching community taxon ancestries in a Firestore `/taxa/{id}` lookup populated lazily on first sync, or (b) calling iNat `/taxa/:id` per distinct `community_taxon_id` during sync. Prefer (a) — fewer API calls, works offline in the demo.
 
-**Unknown-taxon fallback**: R ref sets `Score2.1 = 200` for observations with a `taxon_id` that's not in the rarity dataset. 200 is out-of-range (scale is 1-100); this is a sentinel to flag "unknown rare thing". **Confirm with client whether to carry 200 literally or treat unknowns as 0/excluded.**
+**Unknown-taxon fallback**: R ref sets `Score2.1 = 200` for observations with a `taxon_id` that's not in the rarity dataset. 200 is out-of-range (scale is 1-100); this is a sentinel to flag "unknown rare thing". **ANSWERED 2026-10-08: zero.** The client asked for it directly — "records with no IDs listed as 200 points is not ideal ... it's misleading as probably not one of them will actually get 200 points". `scripts/build-rarity-dataset.js` now emits `fallbackUnknown: 0`. This is a DELIBERATE DIVERGENCE from `app.R:440-460`: our totals will be lower than the R app's wherever a record's taxon is missing from the rarity list. Do not treat that gap as a parity bug.
 
 ### Step 3 — Fix backend ingestion (`functions/src/syncObservations.ts`)
 
@@ -141,7 +141,7 @@ End-to-end tests (new file `packages/scoring-engine/__tests__/scoring.spec.ts`):
 - Verification: obs with `communityTaxonId = null` excluded from verified, included in total.
 - Verification with community taxon != author taxon: Score2.1 uses community taxon points (app.R:454).
 - Higher-level taxon with dataset entry scores correctly.
-- Unknown taxon: fallback points applied (test both 200 and 0 pending client decision).
+- Unknown taxon: fallback points applied — **0**, decided 2026-10-08. Pinned by four assertions in `engine.spec.ts` and by `userC`/`team2` totals of 45 (not 245) in the r-parity fixture.
 - **Parity test against R reference**: feed a fixture observation set through both our engine and an R Shiny snapshot; assert equal totals per user + team.
 
 Manual run:
@@ -182,6 +182,6 @@ Phase A and B ship before any production scoring change — client validates on 
 ## Outstanding Items to Confirm with Client
 
 1. **Export of `rarity_scores2.1.RData`** as CSV/JSON (or permission for us to export it ourselves).
-2. **Unknown-taxon fallback**: literal 200, or 0/excluded?
+2. ~~**Unknown-taxon fallback**: literal 200, or 0/excluded?~~ **CLOSED 2026-10-08 — zero.** See the Step 2 note above for the consequences.
 3. **Era switch**: reference app branches on `observed_on < 2026-01-31`. Rock Pool's live events are all post-switch — confirm we don't need a dual-era mode in our engine.
 4. **Community taxon ancestry source**: cached `/taxa/{id}` lookup vs live fetch — either works; flagging as implementation decision during Phase A.

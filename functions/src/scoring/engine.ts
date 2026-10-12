@@ -95,7 +95,7 @@ function effectiveAncestry(obs: RawObservation, branch: ScoreBranch): string {
 
 /**
  * Decide how many points an observation contributes, mirroring the R reference
- * verbatim. Quoting `app.R:453-459`:
+ * EXCEPT in the fallback value. Quoting `app.R:453-459`:
  *
  *     if (!is.na(community_taxon_id))  Score2.1 <- rarity_scores2.1$Score100[match(community_taxon_id, ...)]
  *     else                              Score2.1 <- rarity_scores2.1$Score100[match(taxon_id, ...)]
@@ -104,7 +104,14 @@ function effectiveAncestry(obs: RawObservation, branch: ScoreBranch): string {
  * Order of preference:
  *   1. `communityTaxonId` if set AND present in the dataset → community-taxon points.
  *   2. `taxonId` if present in the dataset → author-taxon points.
- *   3. Fallback (default 200) — flags an unknown taxon for review.
+ *   3. Fallback — **0 for us, 200 in the R line quoted above.**
+ *
+ * THE ONE PLACE WE DIVERGE FROM THE R APP. The client replaced the 200 with
+ * zero on 2026-10-08, because a record nobody had identified was being shown
+ * as the top find and was never going to be worth 200. Our totals are
+ * therefore lower than the R app's wherever a taxon is missing from the
+ * rarity list; that is intended, not a parity bug. See
+ * planning/scoring validation strategy.md, Outstanding Item 2.
  *
  * The `source` field on the returned record tells callers which branch fired,
  * which the demo UI surfaces as a "(community)" / "(fallback)" tag.

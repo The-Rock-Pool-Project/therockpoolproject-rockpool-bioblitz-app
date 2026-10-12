@@ -105,12 +105,13 @@ const FINE_RANKS_FOR_PARENT_WALK = new Set<string>([
  *   1. Direct dataset hit on `taxonId`.
  *   2. If rank is subspecies/variety/complex, walk to the last id in
  *      `ancestry` and try that.
- *   3. Fallback (200).
+ *   3. Fallback (0 since 2026-10-08; it was 200, the R reference's
+ *      out-of-range sentinel, until the client asked for zero).
  *
  * @param {number | null | undefined} taxonId iNat taxon ID
  * @param {string | undefined} rank lowercase iNat rank, e.g. "species"
  * @param {string | null | undefined} ancestry slash-separated ancestry chain
- * @return {number} points in the 1-100 range, or `fallbackUnknown` (200)
+ * @return {number} points in the 1-100 range, or `fallbackUnknown` (0)
  */
 function pointsForTaxon(
   taxonId: number | null | undefined,

@@ -182,7 +182,10 @@ function buildPresets(
       id: 'unknown-fallback',
       title: `Unknown taxon → fallback (${dataset.fallbackUnknown})`,
       specRef: 'app.R:453-459',
-      description: `Observation of a taxon ID not present in rarity_scores2.1. Fallback value ${dataset.fallbackUnknown} applied (R reference parity).`,
+      // NOT parity any more, and this page exists for sign-off, so it must
+      // not claim otherwise. The R app scores an unknown taxon 200; the
+      // client chose 0 on 2026-10-08.
+      description: `Observation of a taxon ID not present in rarity_scores2.1. Fallback value ${dataset.fallbackUnknown} applied — the one place we DIVERGE from the R reference, which uses 200 here. Client decision, 2026-10-08.`,
       dataset,
       observations: [
         obs(

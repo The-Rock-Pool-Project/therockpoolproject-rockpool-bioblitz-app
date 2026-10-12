@@ -54,14 +54,17 @@ export interface DatasetFile {
  *
  * @param rows              Raw rows in the order they appear on disk.
  * @param version           Dataset version tag (propagates to scoring output).
- * @param fallbackUnknown   Score for unknown taxa. Defaults to 200 (R parity).
+ * @param fallbackUnknown   Score for unknown taxa. Defaults to 0. It was 200,
+ *                          the R reference's out-of-range sentinel, until the
+ *                          client chose 0 on 2026-10-08 — see
+ *                          planning/scoring validation strategy.md, item 2.
  * @param onConflict        Invoked when duplicates disagree. The first value
  *                          stays in the lookup; the later one is reported.
  */
 export function loadDatasetFromJson(
   rows: readonly DatasetRow[],
   version: string,
-  fallbackUnknown = 200,
+  fallbackUnknown = 0,
   onConflict?: (taxonId: TaxonId, kept: number, ignored: number) => void
 ): ScoringDataset {
   const lookup = new Map<TaxonId, number>();

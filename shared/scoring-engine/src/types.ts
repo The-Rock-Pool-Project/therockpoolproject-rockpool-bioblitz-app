@@ -26,9 +26,19 @@ export interface ScoringDataset {
   /** Map of `taxonId → points`. Points are 1-100 in `rarity_scores2.1`. */
   lookup: ReadonlyMap<TaxonId, number>;
   /**
-   * Score awarded to taxa not present in `lookup`. The R reference uses
-   * **200** as a deliberate out-of-range sentinel (the valid range is 1-100)
-   * to flag unknown taxa for manual review.
+   * Score awarded to taxa not present in `lookup`. **0** since 2026-10-08.
+   *
+   * It was 200: the R reference's deliberate out-of-range sentinel (the valid
+   * range is 1-100) flagging unknown taxa for manual review. The client asked
+   * for 0 instead, because a record nobody has identified was being shown as
+   * the highest-scoring find on the screen and would never actually be worth
+   * 200. That closes Outstanding Item 2 in
+   * planning/scoring validation strategy.md and is a deliberate divergence
+   * from app.R:440-460.
+   *
+   * To detect a fallback, read `source === "fallback"` on the scored
+   * observation. Do NOT compare points against this value: 0 is a legitimate
+   * total, where 200 could never be.
    */
   fallbackUnknown: number;
   /**

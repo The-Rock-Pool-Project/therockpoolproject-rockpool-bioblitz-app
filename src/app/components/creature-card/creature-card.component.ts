@@ -30,7 +30,7 @@ export class CreatureCardComponent implements OnInit {
 
   /**
    * Rarity points for this creature, on the 1-100 scale from
-   * `rarity_scores.json`. Falls back to 200 for taxa outside the dataset,
+   * `rarity_scores.json`. Falls back to 0 for taxa outside the dataset,
    * mirroring the cloud-function aggregation.
    */
   get ukScore(): number {

@@ -1,5 +1,5 @@
 {
-  "description": "R-parity fixture for scoring engine. Expected totals hand-computed by tracing league tab module.R:147-162 over the synthetic taxonomy. When the client's R app is runnable locally, re-run against rarity_scores2.1.RData with these same taxon IDs + ancestries to verify byte-identical output.",
+  "description": "R-parity fixture for scoring engine. Expected totals hand-computed by tracing league tab module.R:147-162 over the synthetic taxonomy. When the client's R app is runnable locally, re-run against rarity_scores2.1.RData with these same taxon IDs + ancestries to verify byte-identical output. ONE DELIBERATE DIVERGENCE: the unknown-taxon fallback is 0 here, not the R app's 200 (client decision 2026-10-08, closing Outstanding Item 2 in planning/scoring validation strategy.md). Observation o14 is the only dataset miss, so userC and team2 total 45 where the R app would give 245; every other number is unchanged.",
   "taxonomy": {
     "1": {"name": "Animalia"},
     "10": {"name": "Crustacea"},
@@ -18,7 +18,7 @@
   },
   "dataset": {
     "datasetVersion": "r-parity-v1",
-    "fallbackUnknown": 200,
+    "fallbackUnknown": 0,
     "rows": [
       {"taxonId": 100, "points": 5},
       {"taxonId": 101, "points": 15},
@@ -57,11 +57,11 @@
     "perUser": {
       "userA": {"total": 80, "verified": 80, "keptCount": 5, "keptVerifiedCount": 5},
       "userB": {"total": 82, "verified": 52, "keptCount": 5, "keptVerifiedCount": 4},
-      "userC": {"total": 245, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
+      "userC": {"total": 45, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
     },
     "perTeam": {
       "team1": {"total": 92, "verified": 92, "keptCount": 6, "keptVerifiedCount": 6},
-      "team2": {"total": 245, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
+      "team2": {"total": 45, "verified": 45, "keptCount": 4, "keptVerifiedCount": 3}
     }
   }
 }

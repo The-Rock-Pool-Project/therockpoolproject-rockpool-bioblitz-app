@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import rarityDataset from "../src/assets/rarity_scores.json";
 import {
   awardsToWrite,
   foldObservations,
@@ -333,15 +334,28 @@ describe("foldObservations", () => {
   });
 
   it("EXCLUDES fallback-scored records from rare finds", () => {
-    // fallbackUnknown is 200, above the real 1-100 range. Ben's doc would
-    // have these count; the client's ruling on 2026-10-06 keeps them out,
-    // because the rarity list is 37,810 curated taxa rather than all of
-    // iNaturalist, so a verified gull can still miss it.
-    const out = foldObservations([obs({ taxonId: 30, score: 200 })]);
+    // An unknown taxon scores 0 as of 2026-10-08, when the client replaced
+    // the R reference's 200 ("probably not one of them will actually get 200
+    // points"). It is excluded by failing the rare bar, where it used to need
+    // an explicit sentinel guard, because 200 sat ABOVE the 1-100 range and
+    // would otherwise have topped the badge.
+    const out = foldObservations([obs({ taxonId: 30, score: 0 })]);
     expect(out.get("alice")?.rareSpecies.size).to.equal(0);
     // ...but it still counts as a record and a species.
     expect(out.get("alice")?.records).to.equal(1);
     expect(out.get("alice")?.speciesTaxa.size).to.equal(1);
+  });
+
+  it("keeps the dataset fallback below the rare bar, which is what excludes it", () => {
+    // THE REAL INVARIANT, now that the explicit sentinel guard is gone.
+    // Rare Find only ignores unidentified records because an unknown taxon
+    // scores below RARE_AT. Raise the fallback back above 50 and a record
+    // nobody has identified silently tops the badge again — with nothing in
+    // badges.ts to stop it. This is the thing that fails if that happens.
+    expect(
+      (rarityDataset as { fallbackUnknown: number }).fallbackUnknown,
+      "unknown taxa must score below the rare bar, or badges.ts needs its guard back",
+    ).to.be.lessThan(50);
   });
 
   it("skips an observation with no user", () => {

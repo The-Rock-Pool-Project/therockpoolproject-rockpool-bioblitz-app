@@ -3,7 +3,6 @@
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
-import rarityDataset from "./assets/rarity_scores.json";
 
 /**
  * Achievement badges — the award engine.
@@ -56,22 +55,23 @@ const CRAB_CLADES = [BRACHYURA, ANOMURA] as const;
 const RARE_AT = 50;
 
 /**
- * Score assigned to a taxon the dataset does not know.
+ * NO FALLBACK GUARD HERE ANY MORE, and that is not an omission.
  *
- * Read from the dataset rather than hardcoded. It is 200, ABOVE the real
- * 1-100 range, so an unidentifiable record would outrank every genuine find
- * and top the Rare Find badge. Records scored this way are excluded.
+ * A taxon the dataset does not know used to score 200 — above the real 1-100
+ * range — so an unidentifiable record outranked every genuine find and would
+ * have topped Rare Find. This file carried an explicit
+ * `score !== FALLBACK_SCORE` guard to keep those out.
  *
- * BEN'S DOC SAYS THE OPPOSITE: it treats the 200 fallback as a real score, so
- * any taxon missing from the list would qualify as rare. Client decision,
- * 2026-10-06: "only include verified scores here, that way if it is unknown
- * it won't be verified". The Research Grade filter does most of that work,
- * but not all of it — the rarity list is 37,810 curated taxa, not the whole
- * of iNaturalist, so a gull or a cliff plant photographed at an event can be
- * Research Grade and still miss the list. Hence BOTH guards, not just the
- * grade one.
+ * The client set that fallback to 0 on 2026-10-08. An unknown taxon now
+ * scores below RARE_AT on its own, so the guard had become a comparison
+ * against 0 that could never exclude anything. The behaviour is unchanged:
+ * Rare Find still ignores records nobody has identified. It is simply the
+ * rare bar doing the work rather than a sentinel.
+ *
+ * If the fallback is ever raised back above RARE_AT, this needs a real guard
+ * again — and it should test `source === "fallback"` from the scoring engine,
+ * not a magic number.
  */
-const FALLBACK_SCORE: number = (rarityDataset as { fallbackUnknown: number }).fallbackUnknown;
 
 /** A badge's three thresholds, ascending. */
 type Tiers = readonly [number, number, number];
@@ -358,9 +358,10 @@ export function foldObservations(
       c.crabSpecies.add(taxonId);
     }
 
-    // Fallback-scored records are excluded: see FALLBACK_SCORE.
+    // An unknown taxon scores 0 and so fails this bar on its own; see the
+    // note where the old fallback guard used to live.
     const score = obs.score as number | undefined;
-    if (typeof score === "number" && score >= RARE_AT && score !== FALLBACK_SCORE) {
+    if (typeof score === "number" && score >= RARE_AT) {
       c.rareSpecies.add(taxonId);
     }
   }
@@ -561,8 +562,10 @@ export async function rebuildAllUserBadges(
         CRAB_CLADES.some((clade) => isInClade(ancestry, clade))) {
       u.crabSpecies.add(taxonId);
     }
+    // Same as the per-event path: an unknown taxon scores 0 and fails this
+    // bar without needing a fallback guard.
     const score = obs.score as number | undefined;
-    if (typeof score === "number" && score >= RARE_AT && score !== FALLBACK_SCORE) {
+    if (typeof score === "number" && score >= RARE_AT) {
       u.rareSpecies.add(taxonId);
     }
   });

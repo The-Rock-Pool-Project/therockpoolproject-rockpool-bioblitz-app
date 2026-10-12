@@ -1,7 +1,17 @@
 #!/usr/bin/env node
 // Convert client-provided rarity_scores2.1.1.csv -> shared/scoring-engine/fixtures/rarity_scores.json.
 // CSV cols: taxon_id, observations_count, Score, Score100, name, preferred_common_name, comb_names, ancestry.
-// We keep (taxonId, points, name?, commonName?, ancestry?). Fallback for unknown taxa = 200 (R ref).
+// We keep (taxonId, points, name?, commonName?, ancestry?).
+//
+// FALLBACK FOR UNKNOWN TAXA = 0, NOT the R reference's 200. Client decision,
+// 2026-10-08: "records with no IDs listed as 200 points is not ideal ... it's
+// misleading as probably not one of them will actually get 200 points".
+//
+// This closes Outstanding Item 2 in planning/scoring validation strategy.md,
+// which carried 200 over from app.R:440-460 provisionally and asked the client
+// to choose between "literal 200, or 0/excluded". It is therefore a deliberate
+// divergence from the R app, not a parity bug — see that file before
+// reconciling our totals against Ben's.
 
 'use strict';
 
@@ -30,7 +40,7 @@ const OUT_ASSET = path.resolve(
 );
 
 const DATASET_VERSION = 'rarity_scores2.1.1';
-const FALLBACK_UNKNOWN = 200;
+const FALLBACK_UNKNOWN = 0;
 
 // Minimal CSV row parser supporting quoted fields.
 function parseCsvLine(line) {

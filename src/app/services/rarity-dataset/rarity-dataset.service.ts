@@ -77,7 +77,7 @@ export class RarityDatasetService {
    *   1. Direct hit on `taxonId`.
    *   2. For subspecies, variety or complex, the last id in `ancestry`
    *      (one level only).
-   *   3. `fallbackUnknown` (200).
+   *   3. `fallbackUnknown` (0 since 2026-10-08, was 200).
    *
    * Returns `0` until `load()` has finished (called in `AppComponent`).
    */

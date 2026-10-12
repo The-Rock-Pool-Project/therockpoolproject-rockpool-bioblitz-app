@@ -147,7 +147,9 @@ function immediateParentId(ancestry: string | null | undefined): TaxonId | null 
  *   3. `taxonId` hits the dataset → author-taxon points.
  *   4. `taxonId` missed AND `taxonRank` ∈ fine-ranks → walk to the last id in
  *      `taxonAncestry`; if hit, use those points.
- *   5. Otherwise → `fallbackUnknown` (200).
+ *   5. Otherwise → `fallbackUnknown`, which is **0** here and 200 in the R
+ *      app. The one deliberate divergence: client decision 2026-10-08, see
+ *      planning/scoring validation strategy.md, Outstanding Item 2.
  *
  * The `source` field on the returned record tells callers which branch fired,
  * which the demo UI surfaces as a "(community)" / "(parent)" / "(fallback)"
