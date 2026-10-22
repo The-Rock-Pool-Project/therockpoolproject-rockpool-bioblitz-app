@@ -11,7 +11,7 @@
 | **sendFinalResults** | Scheduled (daily 01:00 UTC) | Email final Bioblitz results and CSV for events that ended 4 days ago |
 | **deleteAccount** | Callable (HTTPS) | Anonymize user data and delete Firebase Auth account |
 | **onMemberRegistration** | Firestore `onCreate` `members/{uid}` | Sync new RPP member to MailerLite and assign to Members welcome group |
-| **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events that ended 4 days ago, rotating across 5 groups |
+| **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events dated 5 days ago, rotating across whatever groups are configured |
 | **onEventJoin** | Callable (HTTPS) | Fire hub-specific MailerLite confirmation when a user joins an event |
 
 All callable functions run in **europe-west2**; scheduled functions use **UTC**.
@@ -158,27 +158,36 @@ All callable functions run in **europe-west2**; scheduled functions use **UTC**.
 
 ## triggerPostEventFollowUp
 
-**Overview:** Scheduled function that runs **daily at 09:00 UTC** (one hour after `sendFinalResults`). For events that ended 4 days ago and have not yet had follow-up sent, it cycles every participant through unassign → 1s wait → reassign on a follow-up group, which forces the linked MailerLite automation to re-fire. A five-group rotation works around MailerLite's 24-hour-per-automation-per-subscriber cooldown so two events ending on the same day cannot collide.
+**Overview:** Scheduled function that runs **daily at 09:00 UTC** (one hour after `sendFinalResults`). For events dated 5 days ago that have not yet had follow-up sent, it cycles every participant through unassign → 1s wait → reassign on a follow-up group, which forces the linked MailerLite automation to re-fire. Rotating across several groups works around MailerLite's 24-hour-per-automation-per-subscriber cooldown so two events ending on the same day cannot collide.
+
+> **The rotation is an optimisation, not a precondition.** It used to require five
+> group ids before it would run at all. The client's workspace has exactly one
+> follow-up group, so between the new app's launch and 2026-10-22 the function
+> woke every day, logged `followUpGroupIds has 1 entries; need at least 5` at
+> WARN, and returned without sending anything. One group id is now enough to
+> run; five are merely recommended.
 
 **Process:**
 
-- Load `config/mailerlite` Firestore doc; require `followUpGroupIds: string[]` of length ≥ 5. If the doc is missing or under-filled, log a warning and exit.
-- Compute the day window for "4 days ago" in UTC (start-of-day → start-of-next-day).
-- Query `events` where `date` falls in that window. Skip events with `followUpEmailSent === true`.
-- For each remaining event, pick a rotation index `(eventCounter % 5)` and use `followUpGroupIds[index]` as that event's group.
+- Load `config/mailerlite` Firestore doc; require `followUpGroupIds: string[]` of length ≥ **1**. Log at ERROR and exit only when it is empty; below 5, warn and carry on.
+- Compute the UTC window ending 4 days back and spanning `followUpLookbackDays` days (default 1, which is the single day 5 days ago).
+- Query `events` where `date` falls in that window, oldest first. Skip events with `followUpEmailSent === true`. Process at most 10 events per run; the rest follow on subsequent daily runs.
+- For each remaining event, pick a rotation index `(eventCounter % followUpGroupIds.length)` and use `followUpGroupIds[index]` as that event's group.
 - For each participant email in `event.members`:
     - `findSubscriber(email)` — skip if not found in MailerLite.
     - `unassignFromGroup(subscriberId, groupId)`
     - `await sleep(1000)` — respect rate limits / cooldown semantics.
     - `assignToGroup(subscriberId, groupId)` — re-firing the automation tied to that group.
     - `await sleep(1000)` between participants.
-- After all participants processed, write `{ followUpEmailSent: true, followUpAutomationIndex: index }` to the event doc (server-side via `firebase-admin`; bypasses client rules by design).
+- After all participants are processed, write `{ followUpEmailSent: true, followUpAutomationIndex: index }` to the event doc (server-side via `firebase-admin`; bypasses client rules by design) **only if at least one participant was successfully reassigned**, or the event had no members at all.
+
+  Every function in `services/mailerlite.ts` returns `null`/`false` on failure rather than throwing, so a missing API key, a 401 or a dead group id would otherwise mark the event done having sent nothing. The marker is permanent and the window moves on, so that silently destroys the event's only chance of a follow-up. A *partial* success still marks: re-running would re-email everyone who did receive it.
 
 The five-automation rotation is a workaround for the current MailerLite plan's per-automation cooldown. It is scheduled for removal in Phase 2 once transactional email moves to SMTP/SendGrid.
 
 **Secrets:** `MAILERLITE_API_KEY` (bound via `defineSecret`).
-**Config:** Firestore doc `config/mailerlite` → `followUpGroupIds: string[]` (length 5).
-**Region:** europe-west2. **Schedule:** `0 9 * * *` UTC. **Timeout:** 300s. **Memory:** 512MiB.
+**Config:** Firestore doc `config/mailerlite` → `followUpGroupIds: string[]` (≥ 1, five recommended) and optional `followUpLookbackDays: number` (default 1).
+**Region:** europe-west2. **Schedule:** `0 9 * * *` UTC. **Timeout:** 540s. **Memory:** 512MiB.
 
 ---
 
@@ -286,7 +295,9 @@ joinGroupIds:     ["<id1>", "<id2>", "<id3>", "<id4>", "<id5>"]
 
 Both arrays require **at least 5 entries** (MailerLite's per-automation cooldown is 24h; five rotation slots cover five same-day events per subscriber). Add more entries if you need a larger rotation window — the rotation size is taken from the array length, so a 7-id array gives a 7-slot rotation with no code change. Adding entries means creating that many MailerLite automations (one per group), each wired to the same shared template.
 
-When the array is missing or has fewer than 5 entries, the relevant function logs a warning and exits cleanly without erroring the caller.
+`joinGroupIds` must have at least 5 entries or `onEventJoin` logs a warning and exits. `followUpGroupIds` needs only **1**; below 5 `triggerPostEventFollowUp` warns about same-day collisions but still runs. Requiring 5 there is what silently stopped every follow-up email from launch until 2026-10-22.
+
+`followUpLookbackDays` (optional, default 1) widens the follow-up query window backwards without moving its end, so a run that was skipped or failed is picked up later instead of being lost. Raise it temporarily to drain a backlog, then set it back to 1.
 
 The subcollection `config/mailerlite/rotations/` (docs: `join`) holds atomic counters and is created automatically on first call — no manual setup needed.
 
