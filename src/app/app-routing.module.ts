@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { AuthGuard, redirectLoggedInTo, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 import { environment } from 'src/environments/environment';
+
 import { adminGuard } from './guards/admin.guard';
 import { memberGuard } from './guards/member.guard';
 
