@@ -21,7 +21,7 @@
     "test:onjoin": "mocha --node-option=import=tsx test/onEventJoin.test.ts --timeout 20000"
   },
   "engines": {
-    "node": "20"
+    "node": "24"
   },
   "main": "lib/index.js",
   "dependencies": {
