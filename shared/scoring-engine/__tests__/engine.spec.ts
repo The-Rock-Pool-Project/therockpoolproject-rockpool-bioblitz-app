@@ -358,3 +358,87 @@ describe('scoreObservations — rank-aware parent walk for missing taxa', () => 
     assert.equal(u.keptVerified[0].source, 'communityTaxonParent');
   });
 });
+
+/**
+ * The unknown-taxon fallback, split by quality grade (client, 2026-11-10:
+ * "Yes it should be 200 points now it's reached research grade").
+ *
+ * History, because the value has moved twice. `app.R:440-460` scored any
+ * taxon missing from the rarity list as 200 — deliberately out of range on a
+ * 1-100 scale, a sentinel for "unknown rare thing". On 2026-10-08 the client
+ * asked for 0, objecting to "records with no IDs listed as 200 points". That
+ * was implemented as a blanket zero, which also silenced the case the
+ * sentinel was FOR: a community-agreed species too rare to be in the list.
+ *
+ * So the fallback now depends on the record, not on the branch. Keying it on
+ * the branch would score the same observation 200 as verified and 0 as
+ * potential, making actual exceed potential on the "X of Y" figures.
+ */
+describe('unknown-taxon fallback by quality grade', () => {
+  const dataset = makeDataset();
+  const UNKNOWN = 99999;
+  const UNKNOWN_ANC = '1/99';
+
+  it('research grade → 200, the R sentinel', () => {
+    const u = scoreObservations(
+      [obs({ id: 'o1', taxonId: UNKNOWN, taxonAncestry: UNKNOWN_ANC, researchGrade: true })],
+      dataset
+    ).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+    assert.equal(u.kept[0].points, 200);
+  });
+
+  it('NOT research grade → 0, which is what the client objected to in October', () => {
+    const u = scoreObservations(
+      [obs({ id: 'o1', taxonId: UNKNOWN, taxonAncestry: UNKNOWN_ANC, researchGrade: false })],
+      dataset
+    ).perUser.get('userA')!;
+    assert.equal(u.total, 0);
+    assert.equal(u.kept[0].source, 'fallback');
+  });
+
+  it('grade absent → 0, so a legacy obs doc cannot inflate itself to 200', () => {
+    const u = scoreObservations(
+      [obs({ id: 'o1', taxonId: UNKNOWN, taxonAncestry: UNKNOWN_ANC })],
+      dataset
+    ).perUser.get('userA')!;
+    assert.equal(u.total, 0);
+  });
+
+  it('scores the SAME in both branches, so actual never exceeds potential', () => {
+    // The invariant the "X of Y" pair on the league table depends on.
+    const u = scoreObservations(
+      [obs({
+        id: 'o1',
+        taxonId: UNKNOWN,
+        taxonAncestry: UNKNOWN_ANC,
+        communityTaxonId: UNKNOWN,
+        communityTaxonAncestry: UNKNOWN_ANC,
+        researchGrade: true,
+      })],
+      dataset
+    ).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.verified, 200);
+    assert.ok(u.verified <= u.total, 'verified must never exceed total');
+  });
+
+  it('a research-grade SPECIES still gets no parent walk, it gets the sentinel', () => {
+    // Pholoe inornata (obs 413575190): rank species, absent from the list,
+    // genus Pholoe present at 81. The walk is for fine ranks only, so this
+    // resolves to 200 rather than to the genus score.
+    const u = scoreObservations(
+      [obs({
+        id: 'o1',
+        taxonId: UNKNOWN,
+        taxonAncestry: `1/10/${TID.crab}`,
+        taxonRank: 'species',
+        researchGrade: true,
+      })],
+      dataset
+    ).perUser.get('userA')!;
+    assert.equal(u.total, 200);
+    assert.equal(u.kept[0].source, 'fallback');
+  });
+});

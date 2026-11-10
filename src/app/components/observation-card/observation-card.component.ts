@@ -101,6 +101,7 @@ export class ObservationCardComponent {
       this.observation?.taxonId ?? null,
       this.observation?.taxonRank ?? null,
       this.observation?.taxonAncestry ?? null,
+      this.isVerified,
     );
   }
 }

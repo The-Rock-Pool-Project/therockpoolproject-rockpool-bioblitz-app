@@ -175,7 +175,14 @@ function assignPoints(
     }
   }
 
-  return { points: dataset.fallbackUnknown, source: "fallback" };
+  // Keyed on the record, not on the branch: see
+  // ScoringDataset.fallbackUnknownResearch for why both branches must agree.
+  return {
+    points: obs.researchGrade ?
+      dataset.fallbackUnknownResearch :
+      dataset.fallbackUnknown,
+    source: "fallback",
+  };
 }
 
 /**

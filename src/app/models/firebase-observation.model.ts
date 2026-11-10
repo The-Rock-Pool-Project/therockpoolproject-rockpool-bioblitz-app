@@ -22,6 +22,12 @@ export interface FirebaseObservation {
   timestamp: Date;
   score: number;
   actualScore: number | null;
+  /**
+   * iNat `quality_grade`, e.g. `"research"` or `"needs_id"`. Written by the
+   * sync since 2026-11-10, because it decides the unknown-taxon fallback;
+   * older docs lack it, where `actualScore != null` says the same thing.
+   */
+  qualityGrade?: string | null;
   inatUrl?: string;
   eventId?: string;
   teamId?: string;

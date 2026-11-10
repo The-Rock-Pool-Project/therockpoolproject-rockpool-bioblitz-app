@@ -36,7 +36,8 @@ Create `packages/scoring-engine/` (or `shared/scoring/` if monorepo tooling not 
 // Inputs — mirrors shape of the R reference obs_df
 type ScoringDataset = {
   lookup: Map<number, number>;       // taxonId -> points (1-100)
-  fallbackUnknown: number;           // 0 since 2026-10-08 (R ref used 200)
+  fallbackUnknown: number;           // 0 — records below research grade
+  fallbackUnknownResearch: number;   // 200 — research grade (R ref sentinel)
 };
 type RawObservation = {
   id: string;
@@ -92,7 +93,16 @@ New dataset shape at `src/assets/data/rarity_scores.json`:
 
 **Community taxon ancestry**: community taxon is a different taxon ID than author taxon, so its ancestry isn't on the observation. R ref's `com_nodes()` (definition not in extract) fetches this. We replicate by either (a) caching community taxon ancestries in a Firestore `/taxa/{id}` lookup populated lazily on first sync, or (b) calling iNat `/taxa/:id` per distinct `community_taxon_id` during sync. Prefer (a) — fewer API calls, works offline in the demo.
 
-**Unknown-taxon fallback**: R ref sets `Score2.1 = 200` for observations with a `taxon_id` that's not in the rarity dataset. 200 is out-of-range (scale is 1-100); this is a sentinel to flag "unknown rare thing". **ANSWERED 2026-10-08: zero.** The client asked for it directly — "records with no IDs listed as 200 points is not ideal ... it's misleading as probably not one of them will actually get 200 points". `scripts/build-rarity-dataset.js` now emits `fallbackUnknown: 0`. This is a DELIBERATE DIVERGENCE from `app.R:440-460`: our totals will be lower than the R app's wherever a record's taxon is missing from the rarity list. Do not treat that gap as a parity bug.
+**Unknown-taxon fallback**: R ref sets `Score2.1 = 200` for observations with a `taxon_id` that's not in the rarity dataset. 200 is out-of-range (scale is 1-100); this is a sentinel to flag "unknown rare thing". **ANSWERED TWICE — the current rule is a SPLIT BY QUALITY GRADE, settled 2026-11-10.**
+
+- **Not research grade → 0.** Asked for on 2026-10-08: "records with no IDs listed as 200 points is not ideal ... it's misleading as probably not one of them will actually get 200 points".
+- **Research grade → 200.** Confirmed on 2026-11-10: "Yes it should be 200 points now it's reached research grade".
+
+The October answer was implemented as a blanket zero, which read more into it than was said. The objection names records with no IDs; it does not cover a community-agreed species that is simply too rare to be in the rarity list, which is the case the sentinel exists for. That gap surfaced on observation 413575190 (*Pholoe inornata*, rank species, absent from the list, genus *Pholoe* present at 81): research grade on iNat and scoring nothing.
+
+`scripts/build-rarity-dataset.js` emits both values, and the engine chooses between them per OBSERVATION on `RawObservation.researchGrade`, never per branch — a branch-keyed choice would score one record 200 as verified and 0 as potential, so actual would exceed potential on the league table. The sync persists `qualityGrade` on each observation document so a re-score can tell which applies; documents written before 2026-11-10 fall back to `actualScore != null`.
+
+Residual divergence from `app.R:440-460`: our totals are still lower than the R app's for records BELOW research grade whose taxon is missing. That gap is deliberate. Above research grade we now match.
 
 ### Step 3 — Fix backend ingestion (`functions/src/syncObservations.ts`)
 
@@ -141,7 +151,7 @@ End-to-end tests (new file `packages/scoring-engine/__tests__/scoring.spec.ts`):
 - Verification: obs with `communityTaxonId = null` excluded from verified, included in total.
 - Verification with community taxon != author taxon: Score2.1 uses community taxon points (app.R:454).
 - Higher-level taxon with dataset entry scores correctly.
-- Unknown taxon: fallback points applied — **0**, decided 2026-10-08. Pinned by four assertions in `engine.spec.ts` and by `userC`/`team2` totals of 45 (not 245) in the r-parity fixture.
+- Unknown taxon: fallback points applied — **0 below research grade, 200 at research grade**, split decided 2026-11-10. Pinned by the `unknown-taxon fallback by quality grade` suite in `engine.spec.ts`, alongside the four older assertions that still cover the 0 case. The `userC`/`team2` totals of 45 (not 245) in the r-parity fixture are unchanged, because the fixture's observations carry no `researchGrade` flag and so take the 0 branch.
 - **Parity test against R reference**: feed a fixture observation set through both our engine and an R Shiny snapshot; assert equal totals per user + team.
 
 Manual run:
@@ -182,6 +192,6 @@ Phase A and B ship before any production scoring change — client validates on 
 ## Outstanding Items to Confirm with Client
 
 1. **Export of `rarity_scores2.1.RData`** as CSV/JSON (or permission for us to export it ourselves).
-2. ~~**Unknown-taxon fallback**: literal 200, or 0/excluded?~~ **CLOSED 2026-10-08 — zero.** See the Step 2 note above for the consequences.
+2. ~~**Unknown-taxon fallback**: literal 200, or 0/excluded?~~ **CLOSED 2026-11-10 — 0 below research grade, 200 at research grade.** Closed once already on 2026-10-08 as a blanket zero; reopened when that was found to zero the sentinel's intended case too. See the Step 2 note above.
 3. **Era switch**: reference app branches on `observed_on < 2026-01-31`. Rock Pool's live events are all post-switch — confirm we don't need a dual-era mode in our engine.
 4. **Community taxon ancestry source**: cached `/taxa/{id}` lookup vs live fetch — either works; flagging as implementation decision during Phase A.

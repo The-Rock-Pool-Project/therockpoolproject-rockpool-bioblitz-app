@@ -105,20 +105,26 @@ const FINE_RANKS_FOR_PARENT_WALK = new Set<string>([
  *   1. Direct dataset hit on `taxonId`.
  *   2. If rank is subspecies/variety/complex, walk to the last id in
  *      `ancestry` and try that.
- *   3. Fallback (0 since 2026-10-08; it was 200, the R reference's
- *      out-of-range sentinel, until the client asked for zero).
+ *   3. Fallback, which depends on the record's quality grade: 200 once it is
+ *      research grade (the R reference's out-of-range sentinel, confirmed by
+ *      the client on 2026-11-10), 0 before that.
  *
  * @param {number | null | undefined} taxonId iNat taxon ID
  * @param {string | undefined} rank lowercase iNat rank, e.g. "species"
  * @param {string | null | undefined} ancestry slash-separated ancestry chain
- * @return {number} points in the 1-100 range, or `fallbackUnknown` (0)
+ * @param {boolean} researchGrade whether iNat calls the record research grade
+ * @return {number} points in the 1-100 range, or the matching fallback
  */
 function pointsForTaxon(
   taxonId: number | null | undefined,
   rank?: string,
   ancestry?: string | null,
+  researchGrade = false,
 ): number {
-  if (taxonId == null) return DATASET.fallbackUnknown;
+  const fallback = researchGrade ?
+    DATASET.fallbackUnknownResearch :
+    DATASET.fallbackUnknown;
+  if (taxonId == null) return fallback;
   const direct = DATASET.lookup.get(taxonId);
   if (direct != null) return direct;
   if (rank && FINE_RANKS_FOR_PARENT_WALK.has(rank.toLowerCase()) && ancestry) {
@@ -131,7 +137,7 @@ function pointsForTaxon(
       break;
     }
   }
-  return DATASET.fallbackUnknown;
+  return fallback;
 }
 
 /** Firestore collection caching community-taxon ancestry strings fetched
@@ -692,8 +698,11 @@ async function processEventObservations(
     // parent-walk fallback for subspecies/variety/complex and the 200
     // fallback otherwise) so observation cards can show a sensible value
     // without re-loading the dataset client-side.
-    const score = pointsForTaxon(taxonId, taxonRank ?? undefined, taxonAncestry);
-    const actualScore: number | null = obs.quality_grade === "research" ? score : null;
+    // One source of truth for the grade: it now chooses the unknown-taxon
+    // fallback as well as gating actualScore, and the two must not disagree.
+    const isResearchGrade = obs.quality_grade === "research";
+    const score = pointsForTaxon(taxonId, taxonRank ?? undefined, taxonAncestry, isResearchGrade);
+    const actualScore: number | null = isResearchGrade ? score : null;
     const photo = obs.taxon && obs.taxon.default_photo && obs.taxon.default_photo.license_code ? obs.taxon.default_photo.medium_url : null;
     const communityTaxonId: number | null =
       typeof (obs as { community_taxon_id?: number }).community_taxon_id === "number" ?
@@ -724,6 +733,11 @@ async function processEventObservations(
       taxonImg: photo,
       score,
       actualScore,
+      // Persisted because re-scoring (recalculateStatsForEvent, and any
+      // rebuild) works from this document and cannot ask iNat again. Before
+      // this field, grade was only inferable from `actualScore != null`,
+      // which is circular now that grade decides the fallback.
+      qualityGrade: obs.quality_grade ?? null,
       timestamp: obs.created_at,
       updatedAt: obs.updated_at, // Store the iNat updated timestamp
       teamId: team ? team.teamId : null,
@@ -750,6 +764,9 @@ async function processEventObservations(
         (existingData.communityTaxonAncestry ?? null) !== communityTaxonAncestry ||
         (existingData.communityTaxonRank ?? null) !== communityTaxonRank ||
         (existingData.userName ?? null) !== userName ||
+        // A record reaching research grade changes both its score and its
+        // chip, and `updatedAt` alone would not always catch it.
+        (existingData.qualityGrade ?? null) !== (obs.quality_grade ?? null) ||
         // Backfills `inatUserId` onto observations stored before it existed,
         // the first time their event re-syncs.
         (existingData.inatUserId ?? null) !== inatUserId ||
@@ -928,6 +945,12 @@ async function recalculateStatsForEvent(
       communityTaxonAncestry: typeof obs.communityTaxonAncestry === "string" ? obs.communityTaxonAncestry : null,
       communityTaxonRank: typeof obs.communityTaxonRank === "string" && obs.communityTaxonRank.length > 0 ? obs.communityTaxonRank : undefined,
       observedAt: typeof obs.timestamp === "string" ? obs.timestamp : new Date(0).toISOString(),
+      // `qualityGrade` for documents written since 2026-11-10. Older ones
+      // predate the field, so fall back to actualScore being present, which
+      // is what the sync set for a research-grade record at the time.
+      researchGrade: typeof obs.qualityGrade === "string" ?
+        obs.qualityGrade === "research" :
+        obs.actualScore != null,
     });
   }
 

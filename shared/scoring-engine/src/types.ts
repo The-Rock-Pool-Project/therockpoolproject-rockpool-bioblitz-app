@@ -39,8 +39,29 @@ export interface ScoringDataset {
    * To detect a fallback, read `source === "fallback"` on the scored
    * observation. Do NOT compare points against this value: 0 is a legitimate
    * total, where 200 could never be.
+   *
+   * Since 2026-11-10 this applies ONLY to records that have not reached
+   * research grade. See {@link fallbackUnknownResearch}.
    */
   fallbackUnknown: number;
+  /**
+   * Score awarded to a research-grade record whose taxon is not in `lookup`.
+   * **200**, restoring the R reference's out-of-range sentinel for the case
+   * it was designed for.
+   *
+   * The October decision that set {@link fallbackUnknown} to 0 was taken on
+   * the client's objection to "records with no IDs listed as 200 points".
+   * That is a statement about UNIDENTIFIED records, and applying it to every
+   * miss also zeroed the opposite case: a community-agreed species simply too
+   * rare to appear in the rarity list, which is exactly what the sentinel is
+   * for. The client confirmed the split on 2026-11-10: "Yes it should be 200
+   * points now it's reached research grade".
+   *
+   * Selected per OBSERVATION, on {@link RawObservation.researchGrade}, not per
+   * branch. A branch-keyed fallback would score one record 200 as verified and
+   * 0 as potential, so actual would exceed potential on the league table.
+   */
+  fallbackUnknownResearch: number;
   /**
    * Free-form tag identifying the dataset version. We use `rarity_scores2.1`.
    * Stored on every {@link ScoringResult} so leaderboards can record which
@@ -94,6 +115,16 @@ export interface RawObservation {
    * batch endpoint and cached in `taxonAncestry/{id}` Firestore docs.
    */
   communityTaxonRank?: string;
+  /**
+   * Whether iNaturalist considers this record research grade.
+   *
+   * Read only when the taxon misses the rarity dataset, to choose between
+   * {@link ScoringDataset.fallbackUnknownResearch} and
+   * {@link ScoringDataset.fallbackUnknown}. Optional, and absent counts as
+   * NOT research grade, so an observation document written before the field
+   * existed cannot inflate itself to the 200 sentinel.
+   */
+  researchGrade?: boolean;
   /** ISO 8601 timestamp. Used as the stable-sort key during dedup. */
   observedAt: string;
 }
