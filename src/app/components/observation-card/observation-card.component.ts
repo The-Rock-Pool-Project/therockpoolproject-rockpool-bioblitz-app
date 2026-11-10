@@ -46,6 +46,22 @@ export class ObservationCardComponent {
     return this.userService.isOwnObservation(this.observation?.userId);
   }
 
+  /**
+   * Research grade on iNaturalist.
+   *
+   * Keyed off `actualScore` being PRESENT, not truthy. The sync writes null
+   * when a record is not research grade and the points value when it is, so
+   * zero is a real, verified score for any taxon outside the bundled rarity
+   * dataset (fallbackUnknown became 0 on 2026-10-08). The truthiness test
+   * this replaces labelled every one of those records "Unverified".
+   *
+   * `!= null` so a document written before the field existed reads as
+   * unverified rather than throwing the chip off.
+   */
+  get isVerified(): boolean {
+    return this.observation?.actualScore != null;
+  }
+
   /** Hidden in the guide and verification views. */
   get canShare(): boolean {
     if (this.isGuide || this.verify) return false;
@@ -73,10 +89,14 @@ export class ObservationCardComponent {
   /**
    * Rarity points. Prefers the persisted `observation.score` so the card
    * matches the league table; live lookup is for legacy docs without one.
+   *
+   * Presence, not truth, for the same reason as `isVerified`: a persisted 0
+   * is the right answer for a taxon outside the dataset, and treating it as
+   * missing sent the card to the live lookup for a value it already had.
    */
   get score(): number {
     const persisted = this.observation?.score;
-    if (typeof persisted === 'number' && persisted > 0) return persisted;
+    if (typeof persisted === 'number') return persisted;
     return this.rarityDataset.pointsForTaxon(
       this.observation?.taxonId ?? null,
       this.observation?.taxonRank ?? null,

@@ -7,8 +7,8 @@
       *ngIf="observation?.scientificName && observation?.scientificName !== observation?.name"
     >{{ observation?.scientificName }}</p>
     <div class="observation__meta" *ngIf="!isGuide">
-      <span class="observation__chip" [class.is-verified]="observation?.actualScore" [class.is-unverified]="!observation?.actualScore">
-        {{ observation?.actualScore ? 'Verified' : 'Unverified' }}
+      <span class="observation__chip" [class.is-verified]="isVerified" [class.is-unverified]="!isVerified">
+        {{ isVerified ? 'Verified' : 'Unverified' }}
       </span>
       <span class="observation__by" *ngIf="observation?.userId" [class.is-you]="isOwnRecord">
         by {{ isOwnRecord ? 'you' : (observation?.userName || observation?.userId) }}
@@ -41,5 +41,5 @@
     [score]="score"
     slot="end">
   </app-points-circle>
-  <ion-button *ngIf="verify && !observation?.actualScore" slot="end" shape="round" color="tertiary" (click)="openInat()">Verify<ion-icon name="arrow-forward"></ion-icon></ion-button>
+  <ion-button *ngIf="verify && !isVerified" slot="end" shape="round" color="tertiary" (click)="openInat()">Verify<ion-icon name="arrow-forward"></ion-icon></ion-button>
 </ion-item>
