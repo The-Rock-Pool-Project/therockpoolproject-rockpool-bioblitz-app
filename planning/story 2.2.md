@@ -43,6 +43,7 @@ Technical notes:
 - **Given** the upsert succeeds, **when** the function completes, **then** the subscriber is a member of the "Members" group `166974912524715765` and MailerLite's welcome automation has triggered.
 - **Given** MailerLite is unreachable or returns 5xx, **when** `onMemberRegistration` runs, **then** the error is logged to Cloud Logging and the function returns success — the primary Firestore write is unaffected.
 - **Given** an event ended 5 days ago and `followUpEmailSent` is false, **when** the `triggerPostEventFollowUp` scheduled function runs, **then** every participant is re-assigned to a follow-up group with a ≥1-second delay between API calls, and `followUpEmailSent` is set to true.
+  - *Amended 2026-11-16:* "5 days ago" is superseded by "yesterday" at the client's request. `FOLLOW_UP_OFFSET_DAYS` went from 4 to 0; everything else in this criterion still holds. The rotation criterion below is unaffected, because all of a day's events still land in a single daily run.
 - **Given** two events end on the same day with shared participants, **when** the follow-up runs, **then** it uses different automations (via the five-group rotation) so no subscriber hits the 24-hour cooldown.
 - **Given** the MailerLite API key, **when** I grep the repo, **then** it appears only via `process.env.MAILERLITE_API_KEY` or `defineSecret` — never committed in plain text.
 - **Given** the Firebase Emulator with a mocked MailerLite endpoint, **when** I run the unit tests, **then** all three functions pass happy-path and failure-path tests.

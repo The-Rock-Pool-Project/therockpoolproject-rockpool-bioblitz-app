@@ -32,7 +32,10 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const admin = require(path.join(REPO_ROOT, "functions/node_modules/firebase-admin"));
 
 // Must match FOLLOW_UP_OFFSET_DAYS in functions/src/triggerPostEventFollowUp.ts.
-const FOLLOW_UP_OFFSET_DAYS = 4;
+// Dropped from 4 to 0 on 2026-11-16 when the follow-up moved from five days
+// after the event to the morning after. If these drift, the audit reports the
+// wrong set of events as still eligible.
+const FOLLOW_UP_OFFSET_DAYS = 0;
 
 function parseArgs(argv) {
   const positional = [];

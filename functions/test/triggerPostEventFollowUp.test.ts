@@ -20,17 +20,34 @@ import {
  * The rotation only dodges MailerLite's 24h per-automation cooldown when one
  * subscriber attends two events ending the same day. It is an optimisation,
  * so one group is enough to run, and these tests pin that down.
+ *
+ * RETIMED 2026-11-16 at the client's request: the follow-up used to go out
+ * five days after the event (FOLLOW_UP_OFFSET_DAYS 4 + a 1-day lookback). It
+ * now goes out the morning after, so the window below is yesterday rather
+ * than five days back. `events/{slug}.date` is the event START, the only time
+ * stored on the doc, so "the day after" is as close to the finish as we can
+ * get without deriving an end from iNaturalist.
  */
 
 describe("followUpWindow", () => {
   // 09:00 UTC on 2026-10-22, the run that logged the gate warning in prod.
   const now = new Date("2026-10-22T09:00:00.000Z");
 
-  it("with the default lookback reproduces the original single-day window", () => {
-    // The pre-fix code did `now - 5 days` at UTC midnight, then +1 day.
+  it("with the default lookback covers exactly the previous UTC day", () => {
+    // Offset 0 + a 1-day lookback. Before 2026-11-16 this was offset 4, which
+    // put the same run on 2026-10-17 instead.
     const { startIso, endIso } = followUpWindow(now, 1);
-    expect(startIso).to.equal("2026-10-17T00:00:00.000Z");
-    expect(endIso).to.equal("2026-10-18T00:00:00.000Z");
+    expect(startIso).to.equal("2026-10-21T00:00:00.000Z");
+    expect(endIso).to.equal("2026-10-22T00:00:00.000Z");
+  });
+
+  it("puts an event on the morning after it ran", () => {
+    // The whole point of the retiming, pinned directly so nobody can move the
+    // offset back without a test going red. An event at 10:30 on the 21st is
+    // picked up by the 09:00 run on the 22nd, roughly 22 hours later.
+    const eventDate = new Date("2026-10-21T10:30:00Z").toISOString();
+    const { startIso, endIso } = followUpWindow(now, 1);
+    expect(eventDate >= startIso && eventDate < endIso).to.equal(true);
   });
 
   it("defaults to a one-day window when no lookback is given", () => {
@@ -39,9 +56,9 @@ describe("followUpWindow", () => {
 
   it("widens backwards, holding the end fixed, so a missed day is reachable", () => {
     const { startIso, endIso } = followUpWindow(now, 30);
-    expect(startIso).to.equal("2026-09-18T00:00:00.000Z");
+    expect(startIso).to.equal("2026-09-22T00:00:00.000Z");
     // The end never moves: an event is never followed up early.
-    expect(endIso).to.equal("2026-10-18T00:00:00.000Z");
+    expect(endIso).to.equal("2026-10-22T00:00:00.000Z");
   });
 
   it("falls back to one day for nonsense lookbacks", () => {
@@ -59,16 +76,16 @@ describe("followUpWindow", () => {
 
   it("brackets a normal iNat-derived event date", () => {
     // `deriveDates` always produces new Date(d1).toISOString().
-    const eventDate = new Date("2026-10-17T10:30:00Z").toISOString();
+    const eventDate = new Date("2026-10-21T10:30:00Z").toISOString();
     const { startIso, endIso } = followUpWindow(now, 1);
     expect(eventDate >= startIso && eventDate < endIso).to.equal(true);
   });
 
   it("puts a BST event on the previous UTC day", () => {
-    // 00:30 British Summer Time on the 18th is 23:30 UTC on the 17th, so it
-    // is picked up by the run that covers the 17th, not the 18th.
-    const eventDate = new Date("2026-10-18T00:30:00+01:00").toISOString();
-    expect(eventDate).to.equal("2026-10-17T23:30:00.000Z");
+    // 00:30 British Summer Time on the 22nd is 23:30 UTC on the 21st, so it
+    // is picked up by the run that covers the 21st, not the 22nd.
+    const eventDate = new Date("2026-10-22T00:30:00+01:00").toISOString();
+    expect(eventDate).to.equal("2026-10-21T23:30:00.000Z");
     const { startIso, endIso } = followUpWindow(now, 1);
     expect(eventDate >= startIso && eventDate < endIso).to.equal(true);
   });
@@ -77,16 +94,16 @@ describe("followUpWindow", () => {
     // Lexicographic: "" sorts before "T", so a bare "2026-10-17" sits just
     // below "2026-10-17T00:00:00.000Z". Legacy Webflow-era docs carry exactly
     // this shape. They are not invisible, but they are off by one day.
-    const legacy = "2026-10-17";
+    const legacy = "2026-10-21";
 
     // Excluded from the window for its own date ...
     const ownDay = followUpWindow(now, 1);
-    expect(ownDay.startIso).to.equal("2026-10-17T00:00:00.000Z");
+    expect(ownDay.startIso).to.equal("2026-10-21T00:00:00.000Z");
     expect(legacy >= ownDay.startIso).to.equal(false);
 
     // ... and caught by the preceding day's window instead, one run early.
     const dayBefore = followUpWindow(new Date("2026-10-21T09:00:00.000Z"), 1);
-    expect(dayBefore.startIso).to.equal("2026-10-16T00:00:00.000Z");
+    expect(dayBefore.startIso).to.equal("2026-10-20T00:00:00.000Z");
     expect(legacy >= dayBefore.startIso && legacy < dayBefore.endIso).to.equal(true);
   });
 

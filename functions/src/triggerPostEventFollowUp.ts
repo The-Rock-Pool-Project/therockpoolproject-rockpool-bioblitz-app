@@ -19,10 +19,19 @@ import {
 const IDEAL_ROTATION_SIZE = 5;
 const PARTICIPANT_DELAY_MS = 1000;
 
-// Window ends this many days back. `sendFinalResults` uses 4, so a 1-day
-// lookback puts this on events dated 5 days ago, the day after the admin
-// results email. Matches the acceptance criteria in planning/story 2.2.md.
-const FOLLOW_UP_OFFSET_DAYS = 4;
+// Window ends this many days back. Zero, plus the 1-day default lookback,
+// puts this on events dated YESTERDAY: a participant hears from us the
+// morning after the event instead of five days later (client request,
+// 2026-11-16, superseding the 5-day timing in planning/story 2.2.md).
+//
+// `events/{slug}.date` is the event START and is the only time on the doc, so
+// "the morning after" is as close to the finish as we can get without
+// deriving an end from iNaturalist. Depending on the hour an event ran, the
+// email lands 9 to 33 hours later.
+//
+// Note this deliberately inverts the old ordering: `sendFinalResults` still
+// emails the ADMIN their CSV at 4 days, so participants now hear first.
+const FOLLOW_UP_OFFSET_DAYS = 0;
 const DEFAULT_LOOKBACK_DAYS = 1;
 
 // Each participant costs ~2s of sleep, so a 540s run clears roughly 250 of
@@ -59,8 +68,9 @@ export interface FollowUpOutcome {
  * Compute the [start, end) ISO date window for events awaiting follow-up.
  *
  * `lookbackDays` of 1 yields exactly one UTC day, ending FOLLOW_UP_OFFSET_DAYS
- * back. A larger value widens the window backwards so a run that was skipped
- * or failed is picked up again later, rather than being lost forever.
+ * back — with the offset at 0, that day is yesterday. A larger value widens
+ * the window backwards so a run that was skipped or failed is picked up again
+ * later, rather than being lost forever.
  *
  * @param {Date} now - Current time.
  * @param {number} lookbackDays - How many days the window spans; min 1.
@@ -195,7 +205,8 @@ async function runEventFollowUp(
 
 /**
  * Scheduled function that runs daily and triggers the post-event follow-up
- * email for events dated FOLLOW_UP_OFFSET_DAYS + lookback days ago. Uses a
+ * email for events dated yesterday (FOLLOW_UP_OFFSET_DAYS + lookback days
+ * ago, which with the offset at 0 is the previous UTC day). Uses a
  * rotation of the group ids in `config/mailerlite.followUpGroupIds` so the
  * same automation is not reused within MailerLite's 24h cooldown when
  * multiple events end on the same day. The rotation workaround is scheduled

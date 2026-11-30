@@ -11,7 +11,7 @@
 | **sendFinalResults** | Scheduled (daily 01:00 UTC) | Email final Bioblitz results and CSV for events that ended 4 days ago |
 | **deleteAccount** | Callable (HTTPS) | Anonymize user data and delete Firebase Auth account |
 | **onMemberRegistration** | Firestore `onCreate` `members/{uid}` | Sync new RPP member to MailerLite and assign to Members welcome group |
-| **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events dated 5 days ago, rotating across whatever groups are configured |
+| **triggerPostEventFollowUp** | Scheduled (daily 09:00 UTC) | Re-trigger MailerLite follow-up automation for events dated yesterday, rotating across whatever groups are configured |
 | **onEventJoin** | Callable (HTTPS) | Fire hub-specific MailerLite confirmation when a user joins an event |
 
 All callable functions run in **europe-west2**; scheduled functions use **UTC**.
@@ -158,7 +158,9 @@ All callable functions run in **europe-west2**; scheduled functions use **UTC**.
 
 ## triggerPostEventFollowUp
 
-**Overview:** Scheduled function that runs **daily at 09:00 UTC** (one hour after `sendFinalResults`). For events dated 5 days ago that have not yet had follow-up sent, it cycles every participant through unassign → 1s wait → reassign on a follow-up group, which forces the linked MailerLite automation to re-fire. Rotating across several groups works around MailerLite's 24-hour-per-automation-per-subscriber cooldown so two events ending on the same day cannot collide.
+**Overview:** Scheduled function that runs **daily at 09:00 UTC**. For events dated **yesterday** that have not yet had follow-up sent, it cycles every participant through unassign → 1s wait → reassign on a follow-up group, which forces the linked MailerLite automation to re-fire. Rotating across several groups works around MailerLite's 24-hour-per-automation-per-subscriber cooldown so two events ending on the same day cannot collide.
+
+> **Retimed 2026-11-16.** This used to fire five days after the event, the day after `sendFinalResults` sent the admin their CSV. It now fires the morning after the event, so participants hear roughly three days *before* the admin summary. `events/{slug}.date` holds the event start, not its finish, so the delay from the event itself is 9 to 33 hours depending on the time of day it ran.
 
 > **The rotation is an optimisation, not a precondition.** It used to require five
 > group ids before it would run at all. The client's workspace has exactly one
